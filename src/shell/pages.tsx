@@ -1,0 +1,46 @@
+import { lazy, type ComponentType, type LazyExoticComponent } from 'react';
+
+/*
+ * Nav id -> screen. Each feature folder exports its screens from its index.ts
+ * (see FEATURES.md); screens load on demand so the first page stays small.
+ */
+type C = LazyExoticComponent<ComponentType>;
+const client = () => import('@/features/client');
+const consult = () => import('@/features/consultation');
+const staff = () => import('@/features/staff');
+const manager = () => import('@/features/manager');
+const admin = () => import('@/features/admin');
+
+const pick = <M,>(load: () => Promise<M>, key: keyof M): C =>
+  lazy(() => load().then((m) => ({ default: m[key] as unknown as ComponentType })));
+
+export const PAGES: Record<string, C> = {
+  'client.home': pick(client, 'ClientHome'),
+  'client.bookings': pick(client, 'ClientBookings'),
+  'client.journey': pick(client, 'ClientJourney'),
+  'consult.hub': pick(consult, 'ConsultHub'),
+  'stylist.today': pick(staff, 'StylistToday'),
+  'staff.academy': pick(staff, 'StaffAcademy'),
+  'staff.calendar': pick(staff, 'StaffCalendar'),
+  'staff.bookings': pick(staff, 'StaffBookings'),
+  'staff.services': pick(staff, 'StaffServices'),
+  'staff.leave': pick(staff, 'StaffLeave'),
+  'student.lessons': pick(staff, 'StudentLessons'),
+  'student.practice': pick(staff, 'StudentPractice'),
+  'manager.home': pick(manager, 'ManagerHome'),
+  'manager.roster': pick(manager, 'Roster'),
+  'manager.team': pick(manager, 'Team'),
+  'manager.approvals': pick(manager, 'Approvals'),
+  'manager.settings': pick(manager, 'SalonSettings'),
+  'manager.analytics': pick(manager, 'Analytics'),
+  'manager.clientview': pick(manager, 'ClientView'),
+  'admin.home': pick(admin, 'AdminHome'),
+  'admin.salons': pick(admin, 'Salons'),
+  'admin.ai': pick(admin, 'AiSettings'),
+  'admin.audit': pick(admin, 'AuditLog'),
+  'admin.tools': pick(admin, 'Tools'),
+};
+
+/** Extra routes (detail pages, flows) each feature adds under /app. */
+export const loadFeatureRoutes = () =>
+  Promise.all([client(), consult(), staff(), manager(), admin()]).then((mods) => mods.flatMap((m) => m.routes));

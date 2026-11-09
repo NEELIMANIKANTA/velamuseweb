@@ -1,0 +1,88 @@
+import type { LucideIcon } from 'lucide-react';
+import {
+  BarChart3, BookOpen, CalendarDays, ClipboardCheck, Cog, FileClock, GraduationCap, Home, LayoutDashboard, ListChecks,
+  Plane, Scissors, ShieldCheck, Sparkles, Store, Sun, User as UserIcon, Users, Video, Wrench, Armchair, Eye, Building2, Bot,
+} from 'lucide-react';
+import type { Role } from '@/lib/types';
+
+/** One place in the app. `primary` items appear in the phone's bottom bar (max 4 + Profile). */
+export interface NavItem {
+  id: string;
+  path: string; // under /app
+  label: string;
+  icon: LucideIcon;
+  primary?: boolean;
+}
+
+const profile: NavItem = { id: 'profile', path: 'profile', label: 'Profile', icon: UserIcon, primary: true };
+
+/** Same areas as the mobile app, per role. */
+export const NAV: Record<Role, NavItem[]> = {
+  ROLE_CLIENT: [
+    { id: 'client.home', path: 'home', label: 'Home', icon: Home, primary: true },
+    { id: 'client.bookings', path: 'bookings', label: 'Bookings', icon: CalendarDays, primary: true },
+    { id: 'client.journey', path: 'journey', label: 'Journey', icon: Sparkles, primary: true },
+    profile,
+  ],
+  ROLE_STUDENT: [
+    { id: 'student.lessons', path: 'lessons', label: 'Lessons', icon: BookOpen, primary: true },
+    { id: 'student.practice', path: 'practice', label: 'Practice', icon: Video, primary: true },
+    { id: 'consult.hub', path: 'consult', label: 'Consult', icon: Sparkles, primary: true },
+    { id: 'staff.leave', path: 'leave', label: 'My leave', icon: Plane },
+    profile,
+  ],
+  ROLE_STYLIST: [
+    { id: 'stylist.today', path: 'today', label: 'Today', icon: Sun, primary: true },
+    { id: 'consult.hub', path: 'consult', label: 'Clients', icon: Users, primary: true },
+    { id: 'staff.academy', path: 'academy', label: 'Academy', icon: GraduationCap, primary: true },
+    { id: 'staff.calendar', path: 'calendar', label: 'My calendar', icon: CalendarDays },
+    { id: 'staff.services', path: 'services', label: 'My services', icon: Scissors },
+    { id: 'staff.leave', path: 'leave', label: 'Leave', icon: Plane },
+    profile,
+  ],
+  ROLE_MANAGER: [
+    { id: 'manager.home', path: 'salon', label: 'Salon', icon: Store, primary: true },
+    { id: 'staff.bookings', path: 'bookings', label: 'Bookings', icon: CalendarDays, primary: true },
+    { id: 'staff.academy', path: 'academy', label: 'Academy', icon: GraduationCap, primary: true },
+    { id: 'manager.analytics', path: 'analytics', label: 'Analytics', icon: BarChart3, primary: true },
+    { id: 'manager.roster', path: 'roster', label: 'Roster', icon: Armchair },
+    { id: 'manager.team', path: 'team', label: 'Team', icon: Users },
+    { id: 'manager.approvals', path: 'approvals', label: 'Approvals', icon: ClipboardCheck },
+    { id: 'consult.hub', path: 'consult', label: 'Consultations', icon: Sparkles },
+    { id: 'staff.services', path: 'services', label: 'Services', icon: Scissors },
+    { id: 'manager.settings', path: 'hours', label: 'Hours & chairs', icon: Cog },
+    { id: 'manager.clientview', path: 'client-view', label: 'Client view', icon: Eye },
+    profile,
+  ],
+  ROLE_ADMIN: [
+    { id: 'admin.home', path: 'platform', label: 'Platform', icon: LayoutDashboard, primary: true },
+    { id: 'manager.team', path: 'users', label: 'Users', icon: Users, primary: true },
+    { id: 'manager.analytics', path: 'analytics', label: 'Analytics', icon: BarChart3, primary: true },
+    { id: 'admin.salons', path: 'salons', label: 'Salons', icon: Building2 },
+    { id: 'staff.bookings', path: 'bookings', label: 'Bookings', icon: CalendarDays },
+    { id: 'manager.approvals', path: 'approvals', label: 'Leave & approvals', icon: ListChecks },
+    { id: 'staff.services', path: 'services', label: 'Services', icon: Scissors },
+    { id: 'manager.settings', path: 'hours', label: 'Hours & chairs', icon: Cog },
+    { id: 'admin.ai', path: 'ai', label: 'AI settings', icon: Bot },
+    { id: 'admin.audit', path: 'audit', label: 'Audit log', icon: FileClock },
+    { id: 'admin.tools', path: 'tools', label: 'More tools', icon: Wrench },
+    { id: 'manager.clientview', path: 'client-view', label: 'Client view', icon: Eye },
+    profile,
+  ],
+};
+
+export const ROLE_ICON: Record<Role, LucideIcon> = {
+  ROLE_CLIENT: UserIcon,
+  ROLE_STUDENT: GraduationCap,
+  ROLE_STYLIST: Scissors,
+  ROLE_MANAGER: Store,
+  ROLE_ADMIN: ShieldCheck,
+};
+
+export function navFor(role: Role | undefined): NavItem[] {
+  return NAV[role ?? 'ROLE_CLIENT'] ?? NAV.ROLE_CLIENT;
+}
+
+export function homePath(role: Role | undefined): string {
+  return '/app/' + navFor(role)[0].path;
+}

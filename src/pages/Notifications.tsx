@@ -1,0 +1,85 @@
+import { useNavigate } from 'react-router-dom';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { Bell, CalendarCheck, CalendarDays, Clock, Plane, RotateCcw, ShieldCheck, Star } from 'lucide-react';
+import { api } from '@/lib/api';
+import { ago } from '@/lib/format';
+import { useAuth } from '@/lib/auth';
+import { navFor } from '@/shell/nav';
+import type { AppNotification } from '@/lib/types';
+import { Empty, Load, PageHeader } from '@/components/ui';
+
+const ICON: Record<string, typeof Bell> = {
+  REMINDER: Clock, WAITLIST: CalendarCheck, REBOOK: RotateCcw, PRACTICE: Star, CONSULTATION: ShieldCheck, LEAVE: Plane, BOOKING: CalendarDays,
+};
+
+/** Where a notification's link goes, for the current role (first tab that exists). */
+const TARGETS: Record<string, string[]> = {
+  bookings: ['bookings', 'calendar', 'today'],
+  book: ['home', 'bookings'],
+  calendar: ['calendar', 'bookings', 'today', 'salon'],
+  practice: ['practice', 'academy'],
+  consultations: ['consult'],
+  leave: ['leave', 'approvals', 'profile'],
+};
+
+export default function NotificationsPage() {
+  const qc = useQueryClient();
+  const navigate = useNavigate();
+  const { user } = useAuth();
+  const q = useQuery({ queryKey: ['notifications'], queryFn: () => api.get<{ items: AppNotification[]; unread: number }>('/notifications') });
+  const refresh = () => {
+    qc.invalidateQueries({ queryKey: ['notifications'] });
+    qc.invalidateQueries({ queryKey: ['unread'] });
+  };
+  const readAll = useMutation({ mutationFn: () => api.post('/notifications/read-all'), onSuccess: refresh });
+
+  async function open(n: AppNotification) {
+    if (!n.read) {
+      try {
+        await api.post(`/notifications/${n.id}/read`);
+      } catch {
+        /* still navigate */
+      }
+      refresh();
+    }
+    const paths = navFor(user?.activeRole).map((x) => x.path);
+    const target = (TARGETS[n.link ?? ''] ?? []).find((p) => paths.includes(p));
+    if (target) navigate(`/app/${target}`);
+  }
+
+  const hasUnread = (q.data?.items ?? []).some((n) => !n.read);
+  return (
+    <>
+      <PageHeader title="Notifications" sub="Booking changes, reminders, waitlist openings, grades and approvals."
+        actions={hasUnread && <button className="btn btn-ghost btn-sm" onClick={() => readAll.mutate()}>Mark all read</button>} />
+      <Load q={q}>
+        {(d) =>
+          d.items.length === 0 ? (
+            <Empty icon={<Bell size={40} />} title="No notifications yet" message="Booking changes and reminders show up here." />
+          ) : (
+            <div className="stack" style={{ maxWidth: 760 }}>
+              {d.items.map((n) => {
+                const Icon = ICON[n.kind] ?? CalendarDays;
+                return (
+                  <button key={n.id} className="card link" onClick={() => open(n)}
+                    style={{ textAlign: 'left', display: 'flex', gap: 14, alignItems: 'flex-start', background: n.read ? 'var(--card)' : 'var(--warm)' }}
+                    aria-label={`${n.read ? '' : 'Unread. '}${n.title}. ${n.body}`}>
+                    <span className="avatar"><Icon size={19} /></span>
+                    <span className="grow">
+                      <span className="row between">
+                        <span style={{ fontWeight: n.read ? 700 : 800 }}>{n.title}</span>
+                        {!n.read && <span style={{ width: 9, height: 9, borderRadius: 5, background: 'var(--champagne)' }} />}
+                      </span>
+                      <span className="small muted" style={{ display: 'block', marginTop: 3 }}>{n.body}</span>
+                      <span className="tiny soft" style={{ display: 'block', marginTop: 6 }}>{ago(n.createdAt)}</span>
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          )
+        }
+      </Load>
+    </>
+  );
+}
