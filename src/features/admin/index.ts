@@ -1,10 +1,12 @@
-import { stub } from '../_stub';
 import type { FeatureRoute } from '../routes';
+import AdminHome from './AdminHome';
+import Salons from './Salons';
+import SalonEdit from './SalonEdit';
+import AiSettings from './AiSettings';
+import AuditLog from './AuditLog';
+import Tools from './Tools';
 
-export const AdminHome = stub('AdminHome');
-export const Salons = stub('Salons');
-export const AiSettings = stub('AiSettings');
-export const AuditLog = stub('AuditLog');
-export const Tools = stub('Tools');
+export { AdminHome, Salons, AiSettings, AuditLog, Tools };
 
-export const routes: FeatureRoute[] = [];
+/** /app/salons/new adds a salon; /app/salons/:id edits one. */
+export const routes: FeatureRoute[] = [{ path: 'salons/:id', Component: SalonEdit }];

@@ -1,12 +1,17 @@
-import { stub } from '../_stub';
 import type { FeatureRoute } from '../routes';
+import ManagerHome from './ManagerHome';
+import Roster from './Roster';
+import Team from './Team';
+import Person from './Person';
+import Approvals from './Approvals';
+import SalonSettings from './SalonSettings';
+import Analytics from './Analytics';
+import ClientView from './ClientView';
 
-export const ManagerHome = stub('ManagerHome');
-export const Roster = stub('Roster');
-export const Team = stub('Team');
-export const Approvals = stub('Approvals');
-export const SalonSettings = stub('SalonSettings');
-export const Analytics = stub('Analytics');
-export const ClientView = stub('ClientView');
+export { ManagerHome, Roster, Team, Approvals, SalonSettings, Analytics, ClientView };
 
-export const routes: FeatureRoute[] = [];
+export const routes: FeatureRoute[] = [
+  { path: 'team/:userId', Component: Person },
+  // Admins reach the same person page from "Users".
+  { path: 'users/:userId', Component: Person },
+];

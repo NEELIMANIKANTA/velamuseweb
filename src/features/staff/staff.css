@@ -1,0 +1,68 @@
+/* Staff feature extras (uses the shared theme variables only). */
+
+/* pop-up menu */
+.staff-menu { position: relative; display: inline-block; }
+.staff-menu-trigger { display: inline-flex; align-items: center; gap: 4px; background: none; border: 0; padding: 2px; cursor: pointer; color: inherit; border-radius: 999px; }
+.staff-menu-list { position: absolute; right: 0; top: calc(100% + 6px); z-index: 30; min-width: 220px; max-width: min(300px, 86vw); background: var(--card); border: 1px solid var(--line); border-radius: 12px; box-shadow: var(--shadow-lg); padding: 6px; display: grid; }
+.staff-menu-list button { text-align: left; background: none; border: 0; padding: 10px 12px; border-radius: 8px; font: 600 14px var(--ui); color: var(--ink); cursor: pointer; }
+.staff-menu-list button:hover, .staff-menu-list button:focus-visible { background: var(--warm); }
+.staff-menu-list button.danger { color: var(--danger-text); }
+
+/* booking rows */
+.staff-time { width: 72px; flex: 0 0 auto; font-weight: 800; font-size: 13.5px; font-variant-numeric: tabular-nums; }
+.staff-row-main { flex: 1 1 auto; min-width: 0; }
+.staff-history { color: var(--danger-text); font-weight: 700; }
+@media (max-width: 560px) {
+  .staff-time { width: 60px; font-size: 12.5px; }
+}
+
+/* area tiles */
+.staff-tile { display: flex; gap: 12px; align-items: center; position: relative; }
+.staff-tile .ic { width: 42px; height: 42px; border-radius: 12px; background: var(--warm); color: var(--bronze); display: grid; place-items: center; flex: 0 0 auto; }
+.staff-badge { min-width: 22px; height: 22px; padding: 0 6px; border-radius: 999px; background: var(--danger); color: #fff; font: 800 12px var(--ui); display: inline-grid; place-items: center; }
+
+/* hero */
+.staff-hero { display: flex; align-items: center; gap: 16px; text-decoration: none; }
+.staff-hero .go { width: 46px; height: 46px; border-radius: 50%; background: var(--champagne); color: var(--on-accent); display: grid; place-items: center; flex: 0 0 auto; }
+.hero .progress { background: rgba(255, 255, 255, .14); }
+
+/* academy columns: library + grading side by side on wide screens */
+.staff-academy { display: grid; grid-template-columns: 5fr 4fr; gap: 24px; align-items: start; }
+.staff-academy .queue { order: 2; }
+@media (max-width: 900px) {
+  .staff-academy { grid-template-columns: 1fr; }
+  .staff-academy .queue { order: -1; }
+}
+
+/* video tiles */
+.staff-video { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; }
+.staff-video-thumb { position: relative; width: 96px; height: 64px; border-radius: 12px; border: 0; background: var(--espresso); color: #F5EFE7; display: grid; place-items: center; cursor: pointer; flex: 0 0 auto; }
+.staff-video-thumb:disabled { cursor: default; opacity: .6; }
+.staff-video-dur { position: absolute; right: 6px; bottom: 5px; font: 700 11px var(--ui); background: rgba(0, 0, 0, .55); color: #fff; padding: 1px 5px; border-radius: 6px; }
+.staff-video .grow { flex: 1 1 180px; }
+
+/* player */
+.staff-player { background: #000; border-radius: 14px; overflow: hidden; aspect-ratio: 16 / 9; display: grid; place-items: center; }
+.staff-player video { width: 100%; height: 100%; display: block; background: #000; }
+.staff-player-msg { color: #E8DED2; padding: 24px; text-align: center; }
+
+/* stars */
+.staff-stars { display: flex; gap: 4px; }
+.staff-stars button { background: none; border: 0; padding: 4px; cursor: pointer; color: var(--line-strong); border-radius: 8px; }
+.staff-stars button[aria-pressed="true"] { color: var(--champagne); }
+
+/* student pick list */
+.staff-picklist { max-height: 260px; overflow-y: auto; display: grid; gap: 4px; border: 1px solid var(--line); border-radius: 12px; padding: 6px 10px; }
+.staff-picklist .check { padding: 8px 0; align-items: center; }
+
+/* service cards */
+.staff-svc { display: grid; gap: 12px; }
+.staff-svc.off { opacity: .72; }
+.staff-svc .tags { display: flex; flex-wrap: wrap; gap: 6px; }
+.staff-tag { font: 700 11px var(--ui); padding: 3px 8px; border-radius: 6px; background: var(--warm); color: var(--muted); }
+.staff-cat { font: 800 10.5px var(--ui); letter-spacing: .5px; text-transform: uppercase; padding: 3px 8px; border-radius: 6px; background: var(--gold-light); color: var(--bronze); }
+.staff-strike { text-decoration: line-through; color: var(--soft); font-weight: 600; margin-left: 6px; }
+.staff-photo { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; }
+.staff-search { position: relative; flex: 1 1 240px; min-width: 0; }
+.staff-search svg { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); color: var(--muted); pointer-events: none; }
+.staff-search .input { padding-left: 38px; }

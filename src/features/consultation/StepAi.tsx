@@ -1,0 +1,608 @@
+// Step 07: photo-AI consent, Clarity AI analysis, risks, safety rules, stylist edits and student approval.
+import { useEffect, useRef, useState } from 'react';
+import { Link } from 'react-router-dom';
+import {
+  AlertTriangle, ChevronDown, ChevronUp, ClipboardCheck, Copy, KeyRound, Pencil, RefreshCw, ShieldCheck, Sparkles, Stethoscope, Utensils, Verified, X, Scissors, Leaf,
+} from 'lucide-react';
+import { ApiError, errorText } from '@/lib/api';
+import { useAuth } from '@/lib/auth';
+import { usd } from '@/lib/format';
+import { Banner, Card, Field, Modal, Pill, Spinner, Switch, useToast } from '@/components/ui';
+import { consultApi, hasActiveKey } from './data';
+import {
+  applyAiResults, applyApprovedResults, applySupervision, clarityScore, detectedConflicts, effectiveClientSummary, effectiveDietSuggestions,
+  effectiveIssuesPresent, effectiveTreatmentSuggestions, effectiveWhatToDoToday, fieldLabel, hasPhoto, hasUploadedImages, isMen,
+  photosSharedWithAi, toCaseRecord, uploadedImageCount, type ConsultState, type Photo,
+} from './model';
+import { jpegSrc, Label, NextBar, RiskItem, StepHead } from './parts';
+import { buildDynamicPrompt } from './prompt';
+import type { StepProps } from './StepsIntake';
+
+/** One analysis at a time per consultation (also stops React's dev double-run from calling the AI twice). */
+const inFlight = new Set<string>();
+
+const scoreColor = (n: number) => (n >= 85 ? 'var(--ok)' : n >= 70 ? 'var(--warn)' : 'var(--danger)');
+
+export function Step07({ s, set, next, back }: StepProps) {
+  const toast = useToast();
+  const { user } = useAuth();
+  const latest = useRef(s);
+  latest.current = s;
+  const [directive, setDirective] = useState('');
+  const [promptOpen, setPromptOpen] = useState(false);
+  const [reviewOpen, setReviewOpen] = useState(true);
+  const [busy, setBusy] = useState(false);
+  const [consentAsk, setConsentAsk] = useState<((v: boolean | null) => void) | null>(null);
+  const [edit, setEdit] = useState<null | 'issues' | 'today' | 'diet' | 'treat' | 'conclusion'>(null);
+  const [photo, setPhoto] = useState<{ title: string; p: Photo } | null>(null);
+
+  const student = s.performedByStudent;
+  const reviewLocked = student && (s.supervisionStatus === 'REQUESTED' || s.supervisionStatus === 'APPROVED');
+  const editable = !reviewLocked && !s.isSignedAndLocked;
+
+  const pendingConsent = useRef<((v: boolean | null) => void) | null>(null);
+  function askConsent(): Promise<boolean | null> {
+    return new Promise((resolve) => {
+      pendingConsent.current = resolve;
+      setConsentAsk(() => resolve);
+    });
+  }
+  // Leaving the step while the question is open: stop waiting, nothing is analyzed or recorded.
+  useEffect(() => () => pendingConsent.current?.(null), []);
+
+  async function runAnalysis(custom?: string) {
+    const key = latest.current.caseId;
+    if (inFlight.has(key)) return;
+    inFlight.add(key);
+    try {
+      await analyze(custom);
+    } finally {
+      inFlight.delete(key);
+    }
+  }
+
+  async function analyze(custom?: string) {
+    let st = latest.current;
+    if (st.performedByStudent) {
+      if (st.supervisionStatus === 'REQUESTED' || st.supervisionStatus === 'APPROVED') return; // with (or approved by) the supervisor
+      // Save the draft first: this counts toward the salon's daily student limit.
+      try {
+        await consultApi.save(toCaseRecord(st));
+      } catch (e) {
+        if (e instanceof ApiError && e.status > 0 && e.status < 500) {
+          toast(e.message, true);
+          return;
+        }
+      }
+    }
+    if (hasUploadedImages(st) && st.photoAiConsent == null) {
+      const allowed = await askConsent();
+      pendingConsent.current = null;
+      setConsentAsk(null);
+      if (allowed === null) return;
+      st = { ...latest.current, photoAiConsent: allowed };
+      set((x) => ({ ...x, photoAiConsent: allowed }));
+    }
+    set((x) => ({ ...x, isAiEvaluating: true, hasAiEvaluated: false, isAiKeyMissing: false, aiError: null }));
+    try {
+      const cfg = await consultApi.aiConfig();
+      if (!hasActiveKey(cfg)) {
+        set((x) => ({
+          ...x, isAiEvaluating: false, hasAiEvaluated: false, isAiKeyMissing: true,
+          aiError: 'No AI API Key is configured. Please enter a Google Gemini or OpenAI API key to run trichology and chemistry analysis.',
+        }));
+        return;
+      }
+    } catch {
+      /* the evaluate call below reports the problem */
+    }
+    try {
+      const consent = photosSharedWithAi(st);
+      const images = consent ? [st.inspirationImage, st.scalpImage, st.currentHairImage].filter(hasPhoto).map((p) => (p as Photo).base64) : [];
+      const data = await consultApi.evaluate({
+        prompt: buildDynamicPrompt(st, custom ?? directive),
+        images,
+        photoConsent: consent,
+        consultationId: st.caseId,
+      });
+      if (data && typeof data === 'object') {
+        set((x) => applyAiResults({ ...x, photoAiConsent: st.photoAiConsent }, data));
+      } else {
+        set((x) => ({ ...x, isAiEvaluating: false, hasAiEvaluated: false, aiError: 'AI response format unrecognized.' }));
+      }
+    } catch (e) {
+      const msg = e instanceof ApiError && e.status > 0 ? e.message : `Connection failed: ${errorText(e)}`;
+      set((x) => ({ ...x, isAiEvaluating: false, hasAiEvaluated: false, isAiKeyMissing: false, aiError: msg }));
+    }
+  }
+
+  async function supervision(request: boolean) {
+    setBusy(true);
+    try {
+      const st = latest.current;
+      const result = request ? await consultApi.requestSupervision(toCaseRecord(st)) : await consultApi.supervision(st.caseId);
+      let n = applySupervision(st, result);
+      if (n.supervisionStatus === 'APPROVED') {
+        n = applyApprovedResults(n, result.consultation as Record<string, unknown> | null);
+        toast(`Approved by ${n.supervisorName ?? 'your supervisor'}. You can now go through the plan with the client.`);
+      } else if (request) {
+        toast('Sent for approval. Your supervisor can review and correct it.');
+      }
+      set(() => n);
+    } catch (e) {
+      toast(errorText(e), true);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  // The mobile app analyzes as soon as this step opens; here only when there are no results yet.
+  useEffect(() => {
+    const st = latest.current;
+    if (!st.hasAiEvaluated && !st.aiError && !st.isAiKeyMissing && !st.isSignedAndLocked && !st.isAiEvaluating) runAnalysis();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  if (student && s.supervisionStatus === 'REQUESTED') {
+    return (
+      <div className="cs-step">
+        <StepHead badge="Screen 07 • Feasibility & conflict engine" title="Waiting for your supervisor"
+          sub='A licensed stylist or the salon manager is reviewing your finished consultation and may correct it. The client sees the plan once it is approved. Tap "Check again".' />
+        <Card>
+          <div className="row"><ClipboardCheck size={22} color="var(--info)" /><p className="bold">Sent for approval</p></div>
+          <p className="small muted" style={{ marginTop: 6 }}>{s.serviceCategory} • {s.clientName || 'Walk-in Guest'}</p>
+          <button className="btn btn-primary" style={{ marginTop: 14 }} disabled={busy} onClick={() => supervision(false)}>
+            <RefreshCw size={16} /> {busy ? 'Checking…' : 'Check again'}
+          </button>
+        </Card>
+        <NextBar onBack={back} onNext={() => supervision(false)} label={busy ? 'Checking…' : 'Check again'} busy={busy} />
+      </div>
+    );
+  }
+
+  const submitForApproval = student && s.supervisionStatus !== 'APPROVED';
+  const score = clarityScore(s);
+  const checklist = detectedConflicts(s);
+  const prompt = buildDynamicPrompt(s, directive);
+  const men = isMen(s);
+  const count = uploadedImageCount(s);
+
+  return (
+    <div className="cs-step">
+      <span className="cs-badge">Screen 07 • Feasibility & conflict engine</span>
+      {student && s.supervisionStatus === 'REJECTED' && (
+        <Banner tone="warn">
+          <AlertTriangle size={18} />
+          <span>Sent back by {s.supervisorName ?? 'your supervisor'}: {s.supervisionNote ?? '-'}<br />Make the changes (you can re-run the analysis), then submit again.</span>
+        </Banner>
+      )}
+      {student && s.supervisionStatus === 'APPROVED' && (
+        <Banner tone="ok">
+          <Verified size={18} />
+          <span>
+            Approved by {s.supervisorName ?? 'your supervisor'}
+            {s.supervisorEdited.length ? ` with corrections to: ${s.supervisorEdited.map(fieldLabel).join(', ')}` : ''}. These results are locked.
+          </span>
+        </Banner>
+      )}
+      <div>
+        <h2 className="title">Feasibility & Safety Analysis</h2>
+        <p className="cs-sub">Evaluates client chemical history, lifestyle habits, and tactile pull tests before chair service commences.</p>
+      </div>
+
+      {/* Intake & photos sent to AI */}
+      <Card>
+        <button type="button" className="row between" style={{ width: '100%', border: 0, background: 'none', padding: 0, cursor: 'pointer', color: 'inherit', textAlign: 'left' }}
+          aria-expanded={reviewOpen} onClick={() => setReviewOpen(!reviewOpen)}>
+          <div className="row" style={{ minWidth: 0 }}>
+            <ClipboardCheck size={20} color="var(--bronze)" />
+            <div style={{ minWidth: 0 }}>
+              <p className="cs-label" style={{ margin: 0 }}>Intake & photos sent to AI <Pill tone="neutral">{count}/3 Photos</Pill></p>
+              <p className="small muted">Review client intake data & uploaded images submitted for analysis</p>
+            </div>
+          </div>
+          {reviewOpen ? <ChevronUp size={18} /> : <ChevronDown size={18} />}
+        </button>
+        {reviewOpen && (
+          <div className="stack" style={{ marginTop: 14 }}>
+            <div className="row between"><p className="cs-label" style={{ margin: 0 }}>Attached diagnostic photos</p><span className="tiny muted">{hasUploadedImages(s) ? 'Tap photo to preview' : 'No photos attached'}</span></div>
+            <div className="cs-thumbs">
+              {([['1. Reference', s.inspirationImage], ['2. Scalp', s.scalpImage], ['3. Face / Hair', s.currentHairImage]] as [string, Photo | null][]).map(([t, p]) => (
+                <button key={t} type="button" disabled={!p} aria-label={p ? `Preview ${t}` : `${t}: none`} onClick={() => p && setPhoto({ title: t, p })}>
+                  {p ? <img src={jpegSrc(p.base64)} alt="" /> : <span>{t}<br />None</span>}
+                </button>
+              ))}
+            </div>
+            <ReviewGroup title="Client & service scope" items={[
+              `Client: ${s.clientName || 'Walk-in Guest'}`, `Gender: ${s.clientGender}`, `Service: ${s.serviceCategory}`,
+              `${usd(s.servicePrice)} • ${s.estimatedDurationMinutes} mins`, s.language ? `Lang: ${s.language}` : '',
+            ]} />
+            <ReviewGroup title={men ? 'Barber & cut specifications' : 'Aesthetic & vision goals'} items={men ? [
+              s.menHairLength && `Length: ${s.menHairLength}`, s.fadeProfile && `Fade: ${s.fadeProfile}`, s.beardStyle && `Beard: ${s.beardStyle}`,
+              s.hairlineRecession && `Hairline: ${s.hairlineRecession}`, s.groomingProduct && `Product: ${s.groomingProduct}`, s.grayPercentage > 0 ? `Gray: ${s.grayPercentage}%` : '',
+            ] : [
+              `Transformation: Lvl ${s.transformationLevel.toFixed(1)}/5`, s.selectedVibes.length ? `Vibes: ${s.selectedVibes.join(', ')}` : '',
+              s.currentLoves.length ? `Loves: ${s.currentLoves.join(', ')}` : '', s.dealbreakers.length ? `Avoid: ${s.dealbreakers.join(', ')}` : '',
+              `Ponytail Reach: ${s.frontMustReachPonytail ? 'Must Reach' : 'Flexible'}`,
+            ]} />
+            <ReviewGroup title="Lifestyle & wash habits" items={men ? [
+              `Daily Style: ${s.stylingMinutes} mins`, s.menWashFrequency && `Wash: ${s.menWashFrequency}`, s.workoutSweatFrequency && `Sweat: ${s.workoutSweatFrequency}`,
+              s.capHelmetUsage && `Cap/Helmet: ${s.capHelmetUsage}`,
+            ] : [
+              `Daily Style: ${s.stylingMinutes} mins`, s.womenWashFrequency && `Wash: ${s.womenWashFrequency}`, s.heatToolUsage && `Heat: ${s.heatToolUsage}`,
+              s.ponytailFrequency && `Tie: ${s.ponytailFrequency}`,
+            ]} />
+            <ReviewGroup title="Physical strand & scalp findings" items={[
+              `Elasticity: Lvl ${s.elasticityScore}/5 ${s.elasticityScore <= 2 ? '(Snaps)' : '(Rebounds)'}`, s.porosity && `Porosity: ${s.porosity}`,
+              s.density && `Density: ${s.density}`, s.scalpHealth && `Scalp: ${s.scalpHealth}`, `Base: Level ${s.currentLevel}`,
+              `Chemicals: ${s.chemicalHistory.length ? s.chemicalHistory.join('; ') : 'Virgin Hair'}`, s.stylistFormulaNotes && `Formula: ${s.stylistFormulaNotes}`,
+            ]} />
+          </div>
+        )}
+      </Card>
+
+      {/* Dynamic prompt */}
+      <Card>
+        <button type="button" className="row between" style={{ width: '100%', border: 0, background: 'none', padding: 0, cursor: 'pointer', color: 'inherit', textAlign: 'left' }}
+          aria-expanded={promptOpen} onClick={() => setPromptOpen(!promptOpen)}>
+          <div className="row" style={{ minWidth: 0 }}>
+            <Sparkles size={20} color="var(--bronze)" />
+            <div style={{ minWidth: 0 }}>
+              <p className="cs-label" style={{ margin: 0 }}>Dynamic AI engine prompt <Pill tone="neutral">{men ? 'Barber' : 'Atelier'}</Pill></p>
+              <p className="small muted">Live synthesized intake, hair elasticity & chemical goals</p>
+            </div>
+          </div>
+          {promptOpen ? <ChevronUp size={18} /> : <ChevronDown size={18} />}
+        </button>
+        {promptOpen && (
+          <div className="stack" style={{ marginTop: 14 }}>
+            <div className="cs-tags">
+              <span className="cs-tag">{s.clientName || 'Walk-in'}</span>
+              <span className="cs-tag">{s.serviceCategory || 'All Services'}</span>
+              <span className="cs-tag">Elasticity: Lvl {s.elasticityScore}/5</span>
+              {s.porosity && <span className="cs-tag">{s.porosity}</span>}
+              <span className="cs-tag">{hasPhoto(s.inspirationImage) || hasPhoto(s.currentHairImage) ? 'Photos Attached' : 'Text Only'}</span>
+            </div>
+            <div className="row between">
+              <p className="cs-label" style={{ margin: 0 }}>Prompt sent to AI engine</p>
+              <button className="btn btn-text btn-sm" onClick={() => navigator.clipboard?.writeText(prompt).then(() => toast('AI Prompt copied to clipboard!'), () => toast("Couldn't copy the prompt.", true))}>
+                <Copy size={14} /> Copy
+              </button>
+            </div>
+            <pre className="cs-prompt">{prompt}</pre>
+            {editable && (
+              <>
+                <Field label="Custom stylist directive (optional)" htmlFor="dir" hint="Inject chemistry notes or specific styling requirements directly into the prompt:">
+                  <textarea id="dir" className="textarea" rows={2} value={directive} onChange={(e) => setDirective(e.target.value)}
+                    placeholder="e.g., Sensitive scalp, avoid direct scalp lightener. Focus on cool blonde tone..." />
+                </Field>
+                <div className="row wrap">
+                  <button className="btn btn-primary btn-sm" disabled={s.isAiEvaluating} onClick={() => runAnalysis(directive)}><Sparkles size={14} /> Re-run AI with Directives</button>
+                  {directive && <button className="btn btn-text btn-sm" onClick={() => { setDirective(''); runAnalysis(''); }}>Reset to Default</button>}
+                </div>
+              </>
+            )}
+          </div>
+        )}
+      </Card>
+
+      {/* AI state */}
+      {s.isAiEvaluating ? (
+        <Card>
+          <Spinner />
+          <p className="bold" style={{ textAlign: 'center' }}>Contacting AI Trichology Engine...</p>
+          <p className="small muted" style={{ textAlign: 'center' }}>Connecting to API to evaluate chemical bonds and reference images.</p>
+        </Card>
+      ) : s.isAiKeyMissing ? (
+        <>
+          <Card>
+            <div className="row"><KeyRound size={22} color="var(--warn)" /><div><p className="bold">AI API Key Required</p><p className="small muted">Google Gemini or OpenAI API not configured</p></div></div>
+            <p className="small muted" style={{ margin: '10px 0' }}>
+              No AI API key has been added. An admin adds the Gemini or OpenAI key on the server (it is never stored in the app). You may also continue using the Stylist Diagnostic Checklist below.
+            </p>
+            <div className="row wrap">
+              {user?.activeRole === 'ROLE_ADMIN' && <Link className="btn btn-primary btn-sm" to="/app/ai"><KeyRound size={14} /> Open AI settings</Link>}
+              <button className="btn btn-ghost btn-sm" onClick={() => runAnalysis()}>Check Again</button>
+            </div>
+          </Card>
+          <ConclusionCard s={s} onEdit={() => setEdit('conclusion')} editable={editable} />
+        </>
+      ) : s.aiError ? (
+        <>
+          <Banner tone="danger">
+            <AlertTriangle size={18} />
+            <div className="grow">
+              <p className="bold">AI API Call Unsuccessful</p>
+              <p className="small">{s.aiError}</p>
+              {editable && <button className="btn btn-ghost btn-sm" style={{ marginTop: 8 }} onClick={() => runAnalysis()}><RefreshCw size={14} /> Retry AI</button>}
+            </div>
+          </Banner>
+          <ConclusionCard s={s} onEdit={() => setEdit('conclusion')} editable={editable} />
+        </>
+      ) : s.hasAiEvaluated ? (
+        <>
+          <Card>
+            <div className="row">
+              <div className="cs-ring" style={{ ['--v' as string]: score, ['--c' as string]: scoreColor(score) } as React.CSSProperties} role="img" aria-label={`Clarity score ${score} percent`}>
+                <span>{score}%</span>
+              </div>
+              <div style={{ minWidth: 0 }}>
+                <Pill tone="info"><ShieldCheck size={13} /> AI verified</Pill>
+                <p className="bold" style={{ fontSize: 17, marginTop: 6 }}>
+                  {score >= 85 ? 'High Alignment & Feasibility' : score >= 70 ? 'Moderate Compromise Needed' : 'Critical Chemistry Conflict'}
+                </p>
+                <p className="small muted">{s.aiConflicts.length === 0 ? 'AI detected no chemical or structural contradictions.' : `${s.aiConflicts.length} item(s) flagged by AI model.`}</p>
+              </div>
+            </div>
+          </Card>
+          {hasUploadedImages(s) && s.aiImageAnalysisSummary && (
+            <Card>
+              <Label>AI multimodal photo observations ({count} photo{count > 1 ? 's' : ''})</Label>
+              <p className="small">{s.aiImageAnalysisSummary}</p>
+            </Card>
+          )}
+          <ListCard icon={<Stethoscope size={18} />} title="Issues present & diagnosed risks" sub="Identified via photo evaluation and trichology intake"
+            tag={s.isIssuesEditedByStylist ? 'STYLIST EDITED' : 'AI DIAGNOSIS'} items={effectiveIssuesPresent(s)} onEdit={editable ? () => setEdit('issues') : undefined} editLabel="Edit Issues Present (Stylist Authority)" />
+          <Card>
+            <CardHead icon={<Scissors size={18} />} title="What you do today (in-chair protocol)" sub="Agreed formulation & execution protocol for this session"
+              tag={s.isWhatToDoEditedByStylist ? 'STYLIST PLAN' : 'CHAIR ACTION'} onEdit={editable ? () => setEdit('today') : undefined} editLabel="Edit Today's In-Chair Action Plan" />
+            <p className="small" style={{ marginTop: 8 }}>{effectiveWhatToDoToday(s)}</p>
+          </Card>
+          <ListCard icon={<Utensils size={18} />} title="Food & nutrition suggestions" sub="Internal nutrition & vitamins to reinforce follicle health"
+            tag={s.isDietEditedByStylist ? 'STYLIST EDITED' : 'NUTRITION'} items={effectiveDietSuggestions(s)} onEdit={editable ? () => setEdit('diet') : undefined} editLabel="Edit Food & Diet Suggestions" />
+          <ListCard icon={<Leaf size={18} />} title="Prescribed at-home treatments & care" sub="Prescribed clinical routine to sustain results between visits"
+            tag={s.isTreatmentEditedByStylist ? 'STYLIST PRESCRIBED' : 'AT-HOME'} items={effectiveTreatmentSuggestions(s)} onEdit={editable ? () => setEdit('treat') : undefined} editLabel="Edit Prescribed Treatments" />
+          {s.aiConflicts.length > 0 && (
+            <div className="stack">
+              <Label danger>AI-detected conflicts</Label>
+              {s.aiConflicts.map((c, i) => <RiskItem key={i} c={c} />)}
+            </div>
+          )}
+          <Card>
+            <CardHead icon={s.stylistConclusion ? <Verified size={18} /> : <Sparkles size={18} />}
+              title={s.stylistConclusion ? 'Stylist clinical conclusion' : 'Executive consultation summary'}
+              sub={s.stylistConclusion ? 'Verified by Licensed Salon Professional' : 'Client-Friendly Alignment & Final Clarity Wrap-up'}
+              tag={s.stylistConclusion ? 'STYLIST' : 'SUMMARY'} onEdit={editable ? () => setEdit('conclusion') : undefined} editLabel="Edit / Provide Custom Stylist Conclusion" />
+            <p className="small" style={{ marginTop: 8 }}>{effectiveClientSummary(s)}</p>
+          </Card>
+        </>
+      ) : null}
+
+      {/* Clinical rules */}
+      <div className="stack">
+        <div>
+          <Label>Physical diagnostic checklist (clinical rules)</Label>
+          <p className="small muted">Automated salon safety rules derived from physical pull elasticity and chemical history:</p>
+        </div>
+        {checklist.length === 0 ? (
+          <div className="cs-risk ok small">No physical or chemical contraindications detected in entered diagnostic profile.</div>
+        ) : checklist.map((c, i) => <RiskItem key={i} c={c} showGuideline />)}
+      </div>
+
+      <Card>
+        <div className="row between">
+          <p className="bold">Professional Stylist Override</p>
+          <Switch label="Professional stylist override" checked={s.isOverriddenByStylist} disabled={!editable} onChange={(v) => set((x) => ({ ...x, isOverriddenByStylist: v }))} />
+        </div>
+        {s.isOverriddenByStylist && (
+          <Field label="Document your clinical justification for proceeding with high developer or custom technique:" htmlFor="ovr">
+            <textarea id="ovr" className="textarea" rows={2} value={s.stylistOverrideReason} disabled={!editable}
+              onChange={(e) => set((x) => ({ ...x, stylistOverrideReason: e.target.value }))} placeholder="e.g., Client passed 15-minute strand foil test with Olaplex No. 1." />
+          </Field>
+        )}
+      </Card>
+
+      <NextBar onBack={back}
+        onNext={submitForApproval ? () => supervision(true) : next}
+        busy={busy || s.isAiEvaluating}
+        label={submitForApproval ? (busy ? 'Sending…' : 'Submit for approval') : 'Next: Agreed Shared Summary'} />
+
+      {/* Photo consent */}
+      <Modal open={!!consentAsk} onClose={() => consentAsk?.(false)} title="Use photos in the AI analysis?" actions={
+        <>
+          <button className="btn btn-ghost" onClick={() => consentAsk?.(false)}>Analyze without photos</button>
+          <button className="btn btn-primary" onClick={() => consentAsk?.(true)}>Client agrees</button>
+        </>
+      }>
+        <div className="small muted stack" style={{ gap: 8 }}>
+          <p>Ask the client: may we send the {count} photo(s) they shared to our AI provider (Google Gemini or OpenAI) to describe hair and scalp condition?</p>
+          <ul className="cs-bullets">
+            <li>Photos are used only for this consultation analysis.</li>
+            <li>VELA MUSE does not use photos for face recognition or face measurements.</li>
+            <li>Without consent, the analysis uses only the answers and the stylist's assessment.</li>
+          </ul>
+        </div>
+      </Modal>
+
+      <Modal open={!!photo} onClose={() => setPhoto(null)} title={photo ? `${photo.title} • Sent to AI` : ''} wide actions={<button className="btn btn-ghost" onClick={() => setPhoto(null)}>Close</button>}>
+        {photo && <img className="cs-big-photo" src={jpegSrc(photo.p.base64)} alt={photo.title} />}
+      </Modal>
+
+      {edit === 'issues' && (
+        <ListEditor title="Edit Client Hair & Scalp Issues" sub="Stylist decides the clinical diagnostic findings" currentLabel="Current diagnosed issues (tap ✕ to remove)"
+          emptyText="No issues selected. Add custom issues below or pick from presets." placeholder="Add specific client issue..." saveLabel="Save Stylist Diagnosed Issues"
+          initial={effectiveIssuesPresent(s)}
+          presets={men ? ['Hairline recession & crown density depletion', 'Scalp sebum buildup & workout sweat irritation', 'Cuticle porosity from hot water & friction', 'Beard boundary coarseness & ingrown susceptibility']
+            : ['Porosity elevation & cuticle weathering from heat tools', 'Tensile elasticity depletion from mechanical tension', 'Chemical fragility & moisture imbalance at mids/ends', 'Scalp barrier tightness & follicle dryness']}
+          onClose={() => setEdit(null)}
+          onSave={(list) => { set((x) => ({ ...x, aiIssuesPresent: list, isIssuesEditedByStylist: true })); toast('Diagnosed issues updated by stylist!'); }} />
+      )}
+      {edit === 'diet' && (
+        <ListEditor title="Edit Food & Nutrition Advice" sub="Tailor holistic follicle nutrition advice for the guest" currentLabel="Current nutrition suggestions (tap ✕ to remove)"
+          emptyText="No nutrition tips selected. Add custom items or choose presets below." placeholder="Add nutrition recommendation..." saveLabel="Save Stylist Nutrition Plan"
+          initial={effectiveDietSuggestions(s)}
+          presets={men ? ['Pumpkin seeds & oysters (Zinc & Iron for follicle anchoring)', 'Eggs & Greek yogurt (Biotin & Keratin amino acid synthesis)', 'Omega-3 fatty acids (salmon, walnuts) to calm scalp sweat inflammation', 'Hydration: Minimum 2.5L clean water daily for root cellular elasticity']
+            : ['Eggs, salmon & berries (High protein & antioxidants for tensile rebuild)', 'Spinach & lentils (Iron & Zinc to boost follicle root oxygenation)', 'Avocados, walnuts & chia seeds (Omega-3 for lipid envelope protection)', 'Citrus fruits & bell peppers (Vitamin C for collagen synthesis)']}
+          onClose={() => setEdit(null)}
+          onSave={(list) => { set((x) => ({ ...x, aiDietSuggestions: list, isDietEditedByStylist: true })); toast('Food & nutrition plan updated by stylist!'); }} />
+      )}
+      {edit === 'treat' && (
+        <ListEditor title="Edit Prescribed Treatments & Routine" sub="Prescribe clinical at-home care routine for the guest" currentLabel="Prescribed care routine (tap ✕ to remove)"
+          emptyText="No treatments prescribed. Add custom items or choose presets below." placeholder="Add prescribed at-home treatment..." saveLabel="Save Stylist Prescribed Treatments"
+          initial={effectiveTreatmentSuggestions(s)}
+          presets={men ? ['Clarifying tea tree scalp wash 2x/week to clear sweat & cap friction buildup', 'Topical rosemary & caffeine scalp serum before bed to energize root circulation', 'Water-soluble lightweight styling clay to prevent pore clogging along hairline', 'Leave-in cooling scalp tonic after training sessions to rebalance microflora']
+            : ['Acidic bonding repair mask (pH 4.5–5.5) weekly for 10 minutes to seal cuticle', 'Thermal defense spray (up to 450°F) before any blow-dry or iron styling', 'Scalp hydrating balancing serum 2-3x weekly on clean, towel-dried roots', 'Silk or satin pillowcase to minimize mechanical friction and split ends']}
+          onClose={() => setEdit(null)}
+          onSave={(list) => { set((x) => ({ ...x, aiTreatmentSuggestions: list, isTreatmentEditedByStylist: true })); toast('Prescribed treatments updated by stylist!'); }} />
+      )}
+      {edit === 'today' && (
+        <TextEditor title="Edit Chair Execution Plan" sub="Specify the exact service steps you will perform today" presetsLabel="Quick preset protocols (tap to insert)"
+          label="Stylist In-Chair Procedure Plan" placeholder="Enter the detailed in-chair plan for this guest..." saveLabel="Save Stylist Chair Plan"
+          initial={effectiveWhatToDoToday(s)}
+          presets={men ? ['Tailored perimeter taper fade with precision crown weight balancing, followed by clarifying scalp stimulation wash and matte clay styling.', 'Textured scissor crop removing excess bulk, neckline contouring, beard edge alignment, and soothing tea-tree scalp rinse.', 'Low-maintenance scissor silhouette with density retention around receding temples, paired with follicle energizing serum application.']
+            : ['Execute customized dimensional lightening using bonded plex safeguard, tone with neutralizing gloss, and apply deep cortex moisture infusion.', 'Face-framing layered cut preserving ponytail reach, clearing split ends, followed by an acidic cuticle-sealing gloss treatment.', 'Keratin smoothing infusion with anti-frizz barrier defense, thermal blow-dry calibration, and strand elasticity reinforcement.']}
+          onClose={() => setEdit(null)}
+          onSave={(t) => { set((x) => ({ ...x, aiWhatToDoToday: t, isWhatToDoEditedByStylist: true })); toast('In-chair execution plan updated by stylist!'); }} />
+      )}
+      {edit === 'conclusion' && (
+        <TextEditor title="Stylist Consultation Conclusion" sub="Provide or refine your professional verdict for the guest" presetsLabel="Quick preset suggestions (tap to insert)"
+          label="Stylist Clinical Conclusion & Plan" placeholder="Enter your clinical recommendations and expected outcome..." saveLabel="Save Stylist Conclusion"
+          initial={s.stylistConclusion || effectiveClientSummary(s)}
+          presets={men ? ['Precision cut tailored to density, hairline reinforcement, and clarifying scalp refresh.', 'Taper fade calibrated to head shape, matte clay finish, and sweat-defense wash routine.', 'Clean beard contour with balanced crown density and daily follicle nourishment.']
+            : ['Dimensional lightening with bond-preservation plex safeguard and customized toner.', 'Restorative haircut with face-framing layers clearing ponytail reach, plus moisture mask.', 'Hydrating blowout defense with thermal protectant and targeted scalp barrier therapy.']}
+          onClose={() => setEdit(null)}
+          onSave={(t) => { set((x) => ({ ...x, stylistConclusion: t.trim() })); toast('Stylist Conclusion saved and locked to consultation!'); }} />
+      )}
+    </div>
+  );
+}
+
+function ReviewGroup({ title, items }: { title: string; items: (string | false)[] }) {
+  const list = items.filter((x): x is string => !!x);
+  return (
+    <div>
+      <p className="cs-label">{title}</p>
+      <div className="cs-tags">{list.map((t) => <span key={t} className="cs-tag">{t}</span>)}</div>
+    </div>
+  );
+}
+
+function CardHead({ icon, title, sub, tag, onEdit, editLabel }: { icon: React.ReactNode; title: string; sub: string; tag: string; onEdit?: () => void; editLabel: string }) {
+  return (
+    <div className="row between" style={{ alignItems: 'flex-start' }}>
+      <div className="row" style={{ minWidth: 0, alignItems: 'flex-start' }}>
+        <span style={{ color: 'var(--bronze)', marginTop: 2 }}>{icon}</span>
+        <div style={{ minWidth: 0 }}>
+          <p className="cs-label" style={{ margin: 0 }}>{title}</p>
+          <p className="tiny muted">{sub}</p>
+        </div>
+      </div>
+      <div className="row" style={{ flex: '0 0 auto', gap: 6 }}>
+        <Pill tone="neutral">{tag}</Pill>
+        {onEdit && <button className="icon-btn" aria-label={editLabel} onClick={onEdit}><Pencil size={16} /></button>}
+      </div>
+    </div>
+  );
+}
+
+function ListCard(props: { icon: React.ReactNode; title: string; sub: string; tag: string; items: string[]; onEdit?: () => void; editLabel: string }) {
+  return (
+    <Card>
+      <CardHead {...props} />
+      <ul className="cs-bullets small" style={{ marginTop: 10 }}>{props.items.map((x, i) => <li key={i}>{x}</li>)}</ul>
+    </Card>
+  );
+}
+
+function ConclusionCard({ s, onEdit, editable }: { s: ConsultState; onEdit: () => void; editable: boolean }) {
+  const has = !!s.stylistConclusion;
+  return (
+    <Card>
+      <div className="row between" style={{ alignItems: 'flex-start' }}>
+        <div>
+          <p className="cs-label" style={{ margin: 0 }}>{has ? 'Stylist conclusion verified' : 'Stylist conclusion (fallback)'}</p>
+          <p className="tiny muted">{has ? 'Authored and approved by Licensed Stylist' : 'AI unavailable — Provide manual guest verdict'}</p>
+        </div>
+        <Pill tone={has ? 'ok' : 'warn'}>{has ? 'AUTHORIZED' : 'MANUAL'}</Pill>
+      </div>
+      {has ? (
+        <>
+          <p className="small" style={{ marginTop: 10 }}>{s.stylistConclusion}</p>
+          {editable && <button className="btn btn-ghost btn-sm" style={{ marginTop: 10 }} onClick={onEdit}><Pencil size={14} /> Edit Stylist Conclusion</button>}
+        </>
+      ) : (
+        <>
+          <p className="small muted" style={{ marginTop: 10 }}>
+            Since the AI service is offline, give your clinical conclusion, service execution plan, and aftercare guidance so the consultation is complete for the client.
+          </p>
+          {editable && <button className="btn btn-primary btn-sm" style={{ marginTop: 10 }} onClick={onEdit}><Pencil size={14} /> Provide Stylist Conclusion</button>}
+        </>
+      )}
+    </Card>
+  );
+}
+
+function ListEditor(p: {
+  title: string; sub: string; currentLabel: string; emptyText: string; placeholder: string; saveLabel: string;
+  initial: string[]; presets: string[]; onClose: () => void; onSave: (list: string[]) => void;
+}) {
+  const [list, setList] = useState<string[]>(p.initial);
+  const [add, setAdd] = useState('');
+  const push = () => {
+    const v = add.trim();
+    if (!v) return;
+    setList((l) => [...l, v]);
+    setAdd('');
+  };
+  return (
+    <Modal open onClose={p.onClose} title={p.title} wide actions={
+      <>
+        <button className="btn btn-ghost" onClick={p.onClose}>Cancel</button>
+        <button className="btn btn-primary" onClick={() => { p.onSave(list); p.onClose(); }}>{p.saveLabel}</button>
+      </>
+    }>
+      <p className="small muted">{p.sub}</p>
+      <p className="cs-label" style={{ marginTop: 12 }}>{p.currentLabel}</p>
+      {list.length === 0 ? <p className="small muted">{p.emptyText}</p> : (
+        <div className="stack" style={{ gap: 6 }}>
+          {list.map((x, i) => (
+            <div key={i} className="card warm tight row between">
+              <span className="small" style={{ minWidth: 0 }}>{x}</span>
+              <button className="icon-btn" aria-label={`Remove ${x}`} onClick={() => setList((l) => l.filter((_, j) => j !== i))}><X size={14} /></button>
+            </div>
+          ))}
+        </div>
+      )}
+      <div className="row" style={{ marginTop: 10 }}>
+        <input className="input grow" aria-label={p.placeholder} placeholder={p.placeholder} value={add} onChange={(e) => setAdd(e.target.value)}
+          onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); push(); } }} />
+        <button className="btn btn-ghost btn-sm" onClick={push}>Add</button>
+      </div>
+      <p className="cs-label" style={{ marginTop: 14 }}>Quick presets (tap to add)</p>
+      <div className="chips">
+        {p.presets.map((x) => (
+          <button key={x} type="button" className="chip" aria-pressed={list.includes(x)} style={{ height: 'auto', padding: '8px 12px', textAlign: 'left' }}
+            onClick={() => setList((l) => (l.includes(x) ? l.filter((y) => y !== x) : [...l, x]))}>{x}</button>
+        ))}
+      </div>
+    </Modal>
+  );
+}
+
+function TextEditor(p: {
+  title: string; sub: string; presetsLabel: string; label: string; placeholder: string; saveLabel: string;
+  initial: string; presets: string[]; onClose: () => void; onSave: (t: string) => void;
+}) {
+  const [text, setText] = useState(p.initial);
+  return (
+    <Modal open onClose={p.onClose} title={p.title} wide actions={
+      <>
+        <button className="btn btn-ghost" onClick={p.onClose}>Cancel</button>
+        <button className="btn btn-primary" disabled={!text.trim()} onClick={() => { p.onSave(text.trim()); p.onClose(); }}>{p.saveLabel}</button>
+      </>
+    }>
+      <p className="small muted">{p.sub}</p>
+      <p className="cs-label" style={{ marginTop: 12 }}>{p.presetsLabel}</p>
+      <div className="stack" style={{ gap: 6 }}>
+        {p.presets.map((x) => (
+          <button key={x} type="button" className="cs-option small" onClick={() => setText(x)}>{x}</button>
+        ))}
+      </div>
+      <div style={{ marginTop: 12 }}>
+        <Field label={p.label} htmlFor="te">
+          <textarea id="te" className="textarea" rows={5} value={text} onChange={(e) => setText(e.target.value)} placeholder={p.placeholder} />
+        </Field>
+      </div>
+    </Modal>
+  );
+}

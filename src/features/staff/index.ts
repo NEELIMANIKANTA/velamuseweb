@@ -1,13 +1,10 @@
-import { stub } from '../_stub';
 import type { FeatureRoute } from '../routes';
 
-export const StylistToday = stub('StylistToday');
-export const StaffAcademy = stub('StaffAcademy');
-export const StaffCalendar = stub('StaffCalendar');
-export const StaffBookings = stub('StaffBookings');
-export const StaffServices = stub('StaffServices');
-export const StaffLeave = stub('StaffLeave');
-export const StudentLessons = stub('StudentLessons');
-export const StudentPractice = stub('StudentPractice');
+export { StaffBookings, StaffCalendar } from './bookings';
+export { StylistToday } from './today';
+export { StaffAcademy } from './academy';
+export { StaffServices } from './services';
+export { StaffLeave } from './leave';
+export { StudentLessons, StudentPractice } from './student';
 
 export const routes: FeatureRoute[] = [];

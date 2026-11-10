@@ -1,0 +1,249 @@
+import { useMemo, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { useQuery } from '@tanstack/react-query';
+import { ChevronDown, ChevronRight, MapPin, Navigation, Phone, Search, SearchX, Sparkles, Star } from 'lucide-react';
+import { useAuth } from '@/lib/auth';
+import { minutesLabel, parseYmd, time12, usd } from '@/lib/format';
+import type { Booking, Service } from '@/lib/types';
+import { Card, DateBlock, Empty, ErrorState, Pill, Section, Spinner } from '@/components/ui';
+import {
+  QK, SalonPicker, bookingStart, directionsUrl, distanceLabel, fetchCategories, fetchMyBookings, fetchServices, isUpcoming, photoSrc, pickSalon,
+  priceOf, savedSalonId, telUrl, todayLabel, useSalons,
+} from './shared';
+
+function greeting(): string {
+  const h = new Date().getHours();
+  return h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening';
+}
+
+/** Client home: nearest/chosen studio, next visit, popular services, the full menu by category, search. */
+export default function ClientHome() {
+  const { user } = useAuth();
+  const navigate = useNavigate();
+  const salonsQ = useSalons();
+  const [chosenId, setChosenId] = useState<number | null>(savedSalonId);
+  const [picking, setPicking] = useState(false);
+  const [category, setCategory] = useState('All');
+  const [search, setSearch] = useState('');
+
+  const salons = salonsQ.data ?? [];
+  const salon = pickSalon(salons, chosenId, user?.salonId);
+  const salonId = salon?.salonId ?? user?.salonId ?? null;
+
+  const servicesQ = useQuery({ queryKey: QK.services(salonId), queryFn: () => fetchServices(salonId), enabled: !salonsQ.isLoading });
+  const catsQ = useQuery({ queryKey: QK.categories, queryFn: fetchCategories });
+  const bookingsQ = useQuery({ queryKey: QK.bookings, queryFn: fetchMyBookings });
+
+  const services = useMemo(() => servicesQ.data ?? [], [servicesQ.data]);
+  const q = search.trim().toLowerCase();
+  const matches = services.filter(
+    (s) => !q || s.name.toLowerCase().includes(q) || s.category.toLowerCase().includes(q) || (s.description ?? '').toLowerCase().includes(q),
+  );
+  const popular = services.filter((s) => s.featured || s.popular);
+  const carousel = (popular.length >= 3 ? popular : [...popular, ...services.filter((s) => !popular.includes(s))]).slice(0, 8);
+  const cats = useMemo(() => {
+    const named = (catsQ.data ?? []).filter((c) => services.some((s) => s.category === c));
+    // Services in a category missing from the category list still show (at the end).
+    const extra = [...new Set(services.map((s) => s.category))].filter((c) => !named.includes(c));
+    return [...named, ...extra];
+  }, [catsQ.data, services]);
+  const shownCats = category === 'All' ? cats : cats.filter((c) => c === category);
+
+  const next = useMemo(() => {
+    const up = (bookingsQ.data ?? []).filter(isUpcoming).sort((a, b) => bookingStart(a) - bookingStart(b));
+    return up[0] ?? null;
+  }, [bookingsQ.data]);
+
+  const openService = (s: Service) => navigate(`/app/services/${s.id}${salon ? `?salonId=${salon.salonId}` : ''}`);
+  const first = (user?.fullName ?? '').trim().split(/\s+/)[0];
+  const loading = salonsQ.isLoading || servicesQ.isLoading;
+
+  return (
+    <>
+      <header className="page-head" style={{ marginBottom: 0 }}>
+        <div style={{ minWidth: 0, width: '100%' }}>
+          <h1>{greeting()}{first ? `, ${first}` : ''}</h1>
+          <button className="cl-salon-line" onClick={() => salons.length && setPicking(true)} aria-label="Choose a studio">
+            <MapPin size={18} aria-hidden="true" />
+            <span>
+              {salon
+                ? `${salon.distanceMiles != null ? 'Near you: ' : ''}${salon.name}${distanceLabel(salon) ? ` · ${distanceLabel(salon)}` : ''}`
+                : 'Choose a studio'}
+            </span>
+            <ChevronDown size={18} aria-hidden="true" />
+          </button>
+        </div>
+      </header>
+
+      <div className="cl-search">
+        <Search size={18} />
+        <input
+          className="input"
+          type="search"
+          aria-label="Search services"
+          placeholder="Search haircut, color, blowout…"
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+        />
+      </div>
+
+      {loading ? (
+        <Spinner />
+      ) : servicesQ.error ? (
+        <ErrorState error={(servicesQ.error as Error).message} onRetry={() => servicesQ.refetch()} />
+      ) : q ? (
+        <Section title="Results" count={matches.length}>
+          {matches.length ? <ServiceGrid services={matches} onOpen={openService} /> : <Empty icon={<SearchX size={40} />} title="No services match" message="Try another word." />}
+        </Section>
+      ) : (
+        <>
+          {salon && (
+            <div className="hero cl-hero">
+              <div className="row between wrap" style={{ gap: 8 }}>
+                <span className="label">{salon.distanceMiles != null ? `Your nearest studio · ${distanceLabel(salon)}` : 'Your studio'}</span>
+                <Pill tone={salon.openNow ? 'ok' : 'neutral'}>{salon.openNow ? 'Open now' : 'Closed now'}</Pill>
+              </div>
+              <h2 style={{ fontSize: 24, marginTop: 8 }}>{salon.name}</h2>
+              {salon.address && <p className="muted small" style={{ marginTop: 4 }}>{salon.address}</p>}
+              <p className="muted small" style={{ marginTop: 2 }}>{todayLabel(salon)}</p>
+              <div className="row wrap" style={{ marginTop: 14, gap: 8 }}>
+                <a className="btn btn-gold btn-sm" href={directionsUrl(salon)} target="_blank" rel="noreferrer">
+                  <Navigation size={16} /> Directions
+                </a>
+                {telUrl(salon.phone) && (
+                  <a className="btn btn-ghost btn-sm" href={telUrl(salon.phone)!}>
+                    <Phone size={16} /> Call
+                  </a>
+                )}
+                {salons.length > 1 && (
+                  <button className="btn btn-text btn-sm" onClick={() => setPicking(true)}>
+                    Change studio
+                  </button>
+                )}
+              </div>
+            </div>
+          )}
+
+          {next && <NextVisit booking={next} onOpen={() => navigate('/app/bookings')} />}
+
+          {carousel.length > 0 && (
+            <Section title={salon ? `Popular at ${salon.name.replace('Vela Muse ', '')}` : 'Popular now'}>
+              <div className="cl-carousel">
+                {carousel.map((s) => {
+                  const src = photoSrc(s.imageUrl);
+                  return (
+                    <button
+                      key={s.id}
+                      className="cl-pop"
+                      style={src ? { backgroundImage: `url("${src}")` } : undefined}
+                      onClick={() => openService(s)}
+                      aria-label={`${s.name}, ${minutesLabel(s.durationMinutes)}, ${usd(priceOf(s))}`}
+                    >
+                      {!src && <span className="ph" aria-hidden="true">VELA</span>}
+                      {(s.popular || s.featured) && (
+                        <span className="tag">
+                          <Pill tone="warn">Popular</Pill>
+                        </span>
+                      )}
+                      <span className="info">
+                        <span className="title">{s.name}</span>
+                        <span className="meta">
+                          <span>{minutesLabel(s.durationMinutes)} · {usd(priceOf(s))}</span>
+                          {s.rating != null && (
+                            <span className="row" style={{ gap: 3 }}>
+                              <Star size={15} fill="var(--champagne)" color="var(--champagne)" aria-hidden="true" /> {s.rating.toFixed(1)}
+                            </span>
+                          )}
+                        </span>
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </Section>
+          )}
+
+          <div className="scroll-x" style={{ marginTop: 22 }} role="group" aria-label="Category">
+            {['All', ...cats].map((c) => (
+              <button key={c} type="button" className="chip" style={{ flex: '0 0 auto' }} aria-pressed={category === c} onClick={() => setCategory(c)}>
+                {c}
+              </button>
+            ))}
+          </div>
+
+          {services.length === 0 && (
+            <Empty icon={<Sparkles size={40} />} title="No services at this studio yet" message="Try another studio." />
+          )}
+          {shownCats.map((c) => {
+            const list = services.filter((s) => s.category === c);
+            return (
+              <Section key={c} title={c} count={list.length}>
+                <ServiceGrid services={list} onOpen={openService} />
+              </Section>
+            );
+          })}
+        </>
+      )}
+
+      <SalonPicker
+        open={picking}
+        onClose={() => setPicking(false)}
+        salons={salons}
+        selectedId={salon?.salonId}
+        onPick={(s) => {
+          setChosenId(s.salonId);
+          setCategory('All');
+        }}
+      />
+    </>
+  );
+}
+
+function NextVisit({ booking, onOpen }: { booking: Booking; onOpen: () => void }) {
+  return (
+    <Card onClick={onOpen} style={{ marginTop: 12 }}>
+      <div className="row">
+        <DateBlock date={parseYmd(booking.bookingDate)} />
+        <div className="grow">
+          <p className="eyebrow">Next visit</p>
+          <p className="bold" style={{ marginTop: 4 }}>{booking.serviceName}</p>
+          <p className="small muted">{[time12(booking.startTime), booking.stylistName].filter(Boolean).join(' · ')}</p>
+        </div>
+        {booking.status === 'IN_PROGRESS' ? <Pill tone="dark">In chair</Pill> : <ChevronRight size={20} aria-hidden="true" />}
+      </div>
+    </Card>
+  );
+}
+
+export function ServiceGrid({ services, onOpen }: { services: Service[]; onOpen: (s: Service) => void }) {
+  return (
+    <div className="cl-grid">
+      {services.map((s) => {
+        const src = photoSrc(s.imageUrl);
+        return (
+          <button key={s.id} type="button" className="cl-svc" onClick={() => onOpen(s)}>
+            <span className="photo" style={src ? { backgroundImage: `url("${src}")` } : undefined} role="img" aria-label={s.name}>
+              {!src && 'VELA'}
+              {s.discountPrice != null && <Pill tone="ok">Offer</Pill>}
+            </span>
+            <span className="body">
+              <span className="name">{s.name}</span>
+              <span className="small muted">{minutesLabel(s.durationMinutes)}</span>
+              <span className="row" style={{ gap: 6 }}>
+                <span className="cl-price">{usd(priceOf(s))}</span>
+                {s.discountPrice != null && <span className="cl-strike">{usd(s.price)}</span>}
+                <span className="grow" />
+                {s.rating != null && (
+                  <span className="row small bold" style={{ gap: 2 }}>
+                    <Star size={14} fill="var(--champagne)" color="var(--champagne)" aria-hidden="true" />
+                    {s.rating.toFixed(1)}
+                  </span>
+                )}
+              </span>
+            </span>
+          </button>
+        );
+      })}
+    </div>
+  );
+}

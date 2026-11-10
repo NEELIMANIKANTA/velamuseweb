@@ -1,0 +1,377 @@
+import { useEffect, useMemo, useState } from 'react';
+import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { CheckCircle2, ChevronRight, Hourglass, Pencil } from 'lucide-react';
+import { api, ApiError, errorText } from '@/lib/api';
+import { useAuth } from '@/lib/auth';
+import { addDays, minutesLabel, parseYmd, shortDate, time12, today, usd, weekdayShort, ymd, zoneLabel } from '@/lib/format';
+import type { Booking, Service } from '@/lib/types';
+import { Avatar, Card, Empty, ErrorState, Field, Modal, PageHeader, Spinner, useToast } from '@/components/ui';
+import { BackLink, QK, distanceLabel, fetchMyBookings, fetchServices, priceOf, useSalons, useService, whenLabel } from './shared';
+
+interface Slot {
+  time: string;
+  available: boolean;
+  past?: boolean;
+  chairsFree?: number;
+}
+interface Availability {
+  date: string;
+  timeZone?: string;
+  durationMinutes?: number;
+  open?: string | null;
+  close?: string | null;
+  closed?: boolean;
+  stylistOnLeave?: boolean;
+  chairs?: number | null;
+  waitlistOpen?: boolean;
+  slots?: Slot[];
+}
+interface Stylist {
+  userId: number;
+  fullName: string;
+  avatarUrl?: string | null;
+  licensed?: boolean;
+}
+
+const num = (v: string | null) => (v && Number(v) > 0 ? Number(v) : null);
+
+/**
+ * Book a visit: service, studio (nearest first), stylist or Any, a 21-day date strip, live free times in salon time,
+ * waitlist on full days, notes. Reschedule = book the new time, then cancel the old visit as a reschedule.
+ */
+export default function BookVisit() {
+  const [params] = useSearchParams();
+  const navigate = useNavigate();
+  const qc = useQueryClient();
+  const toast = useToast();
+  const { user } = useAuth();
+
+  const [paramServiceId] = useState(() => num(params.get('serviceId')));
+  const [rescheduleId] = useState(() => params.get('reschedule') || null);
+  const [initialDate] = useState(() => {
+    const d = params.get('date');
+    return d && /^\d{4}-\d{2}-\d{2}$/.test(d) ? d : ymd(today());
+  });
+
+  const svcQ = useService(paramServiceId);
+  const bookingsQ = useQuery({ queryKey: QK.bookings, queryFn: fetchMyBookings, enabled: !!rescheduleId });
+  const rescheduling = rescheduleId ? (bookingsQ.data ?? []).find((b) => b.bookingId === rescheduleId) ?? null : null;
+  const canPickStudio = !rescheduleId;
+
+  const [service, setService] = useState<Service | null>(null);
+  const [salonId, setSalonId] = useState<number | null>(() => num(params.get('salonId')) ?? user?.salonId ?? null);
+  const [stylistId, setStylistId] = useState<number | null>(null);
+  const [date, setDate] = useState(initialDate);
+  const [pick, setPick] = useState<{ key: string; time: string } | null>(null);
+  const [notes, setNotes] = useState('');
+  const [joinedKey, setJoinedKey] = useState<string | null>(null);
+  const [done, setDone] = useState<Booking | null>(null);
+  const [ready, setReady] = useState(paramServiceId == null && !rescheduleId);
+
+  // Start from the service (and the visit being moved) once they are loaded.
+  useEffect(() => {
+    if (ready) return;
+    if (paramServiceId != null && svcQ.isLoading) return;
+    if (rescheduleId && bookingsQ.isLoading) return;
+    const s = svcQ.data ?? null;
+    setService(s);
+    if (s?.salonId != null) setSalonId(s.salonId);
+    setStylistId(s?.stylistId ?? rescheduling?.stylistId ?? null);
+    setReady(true);
+  }, [ready, paramServiceId, svcQ.isLoading, svcQ.data, rescheduleId, bookingsQ.isLoading, rescheduling]);
+
+  const salonsQ = useSalons();
+  const salons = canPickStudio ? (salonsQ.data ?? []) : [];
+  useEffect(() => {
+    if (salonId == null && canPickStudio && salons.length) setSalonId(salons[0].salonId);
+  }, [salonId, canPickStudio, salons]);
+
+  const servicesQ = useQuery({
+    queryKey: QK.services(salonId),
+    queryFn: () => fetchServices(salonId),
+    enabled: ready && !service && paramServiceId == null,
+  });
+
+  const stylistsQ = useQuery({
+    queryKey: ['client', 'stylists', salonId],
+    queryFn: () => api.get<Stylist[]>(`/catalog/stylists?salonId=${salonId}`),
+    enabled: salonId != null,
+  });
+
+  const availKey = service ? `${service.id}|${date}|${stylistId ?? ''}|${salonId ?? ''}` : '';
+  const availQ = useQuery({
+    queryKey: ['client', 'availability', availKey],
+    queryFn: () => {
+      const q = new URLSearchParams({ date });
+      if (stylistId != null) q.set('stylistId', String(stylistId));
+      if (salonId != null) q.set('salonId', String(salonId));
+      return api.get<Availability>(`/catalog/services/${service!.id}/availability?${q}`);
+    },
+    enabled: !!service,
+    staleTime: 0,
+  });
+  const a = availQ.data;
+  const time = pick?.key === availKey ? pick.time : null;
+  const free = (a?.slots ?? []).filter((x) => x.available);
+  const zone = zoneLabel(a?.timeZone);
+  const days = useMemo(() => Array.from({ length: 21 }, (_, i) => ymd(addDays(today(), i))), []);
+
+  const book = useMutation({
+    mutationFn: async () => {
+      const b = await api.post<Booking>('/catalog/bookings', {
+        serviceId: service!.id,
+        date,
+        startTime: time,
+        stylistId,
+        salonId,
+        clientName: null,
+        clientPhone: null,
+        notes: notes.trim() || null,
+      });
+      if (rescheduleId) {
+        try {
+          await api.post(`/catalog/bookings/${encodeURIComponent(rescheduleId)}/status`, { status: 'CANCELLED', reschedule: true });
+        } catch {
+          /* the new visit is booked; the old one can still be cancelled from Bookings */
+        }
+      }
+      return b;
+    },
+    onSuccess: (b) => {
+      qc.invalidateQueries({ queryKey: QK.bookings });
+      qc.invalidateQueries({ queryKey: QK.waitlist });
+      setDone(b);
+    },
+    onError: (e) => {
+      toast(errorText(e), true);
+      if (e instanceof ApiError && (e.status === 409 || e.status === 400)) availQ.refetch();
+    },
+  });
+
+  const join = useMutation({
+    mutationFn: () => api.post('/catalog/waitlist', { serviceId: service!.id, date, stylistId, salonId }),
+    onSuccess: () => {
+      setJoinedKey(availKey);
+      qc.invalidateQueries({ queryKey: QK.waitlist });
+      toast(`You're on the waitlist for ${shortDate(date)}. We'll let you know if a time opens.`);
+    },
+    onError: (e) => toast(errorText(e), true),
+  });
+
+  function chooseService(x: Service) {
+    setService(x);
+    if (x.stylistId != null) setStylistId(x.stylistId);
+    if (x.salonId != null) setSalonId(x.salonId);
+  }
+
+  const s = service;
+  const fixedStylist = s?.stylistId != null;
+  const title = rescheduleId ? 'Reschedule' : 'Book a visit';
+
+  if (!ready) return <Spinner />;
+  if (paramServiceId != null && svcQ.error) return <ErrorState error={errorText(svcQ.error)} onRetry={() => svcQ.refetch()} />;
+  if (paramServiceId != null && !s) {
+    return (
+      <>
+        <BackLink to="/app/home" />
+        <Empty title="This service isn't available" message="It may have been removed from the menu." />
+      </>
+    );
+  }
+
+  return (
+    <div style={{ maxWidth: 860 }}>
+      <BackLink to="/app/bookings" />
+      <PageHeader
+        title={title}
+        sub={rescheduling ? `Moving ${rescheduling.serviceName} on ${whenLabel(rescheduling)}. Your current time is released once the new one is booked.` : undefined}
+      />
+
+      <p className="cl-label">Service</p>
+      {!s ? (
+        servicesQ.isLoading ? (
+          <Spinner />
+        ) : servicesQ.error ? (
+          <ErrorState error={errorText(servicesQ.error)} onRetry={() => servicesQ.refetch()} />
+        ) : (servicesQ.data ?? []).length === 0 ? (
+          <Empty title="No services at this studio yet" message="Try another studio." />
+        ) : (
+          <div className="grid-2">
+            {(servicesQ.data ?? []).map((x) => (
+              <Card key={x.id} className="tight" onClick={() => chooseService(x)}>
+                <div className="row">
+                  <div className="grow">
+                    <p className="bold">{x.name}</p>
+                    <p className="small muted">{minutesLabel(x.durationMinutes)} · {usd(priceOf(x))}</p>
+                  </div>
+                  <ChevronRight size={18} aria-hidden="true" />
+                </div>
+              </Card>
+            ))}
+          </div>
+        )
+      ) : (
+        <Card>
+          <div className="row">
+            <div className="grow">
+              <p className="bold" style={{ fontSize: 16 }}>{s.name}</p>
+              <p className="small muted">{minutesLabel(s.durationMinutes)}{s.salonName ? ` · ${s.salonName}` : ''}</p>
+            </div>
+            <span className="cl-price" style={{ fontSize: 20 }}>{usd(priceOf(s))}</span>
+            {paramServiceId == null && (
+              <button className="icon-btn" aria-label="Change service" onClick={() => setService(null)}>
+                <Pencil size={16} />
+              </button>
+            )}
+          </div>
+        </Card>
+      )}
+
+      {s && (
+        <>
+          {canPickStudio && s.salonId == null && salons.length > 1 && (
+            <>
+              <p className="cl-label">Studio</p>
+              <div className="chips" role="group" aria-label="Studio">
+                {salons.map((x) => (
+                  <button
+                    key={x.salonId}
+                    type="button"
+                    className="chip"
+                    aria-pressed={salonId === x.salonId}
+                    onClick={() => {
+                      setSalonId(x.salonId);
+                      setStylistId(null);
+                    }}
+                  >
+                    {distanceLabel(x) ? `${x.name} · ${distanceLabel(x)}` : x.name}
+                  </button>
+                ))}
+              </div>
+            </>
+          )}
+
+          <p className="cl-label">Stylist</p>
+          {fixedStylist ? (
+            <p className="bold">{s.stylistName} (their own service)</p>
+          ) : (
+            <div className="chips" role="group" aria-label="Stylist">
+              {(stylistsQ.data ?? []).map((st) => (
+                <button key={st.userId} type="button" className="chip" aria-pressed={stylistId === st.userId} onClick={() => setStylistId(st.userId)}>
+                  <Avatar name={st.fullName} url={st.avatarUrl} size={22} /> {st.fullName}
+                </button>
+              ))}
+              <button type="button" className="chip" aria-pressed={stylistId == null} onClick={() => setStylistId(null)}>
+                Any
+              </button>
+            </div>
+          )}
+
+          <p className="cl-label">Date</p>
+          <div className="scroll-x" role="group" aria-label="Date">
+            {days.map((d) => {
+              const dt = parseYmd(d);
+              return (
+                <button key={d} type="button" className="day" aria-pressed={d === date} aria-label={shortDate(dt)} onClick={() => setDate(d)}>
+                  <span className="dow">{weekdayShort(dt)}</span>
+                  <span className="dn">{dt.getDate()}</span>
+                </button>
+              );
+            })}
+          </div>
+
+          <p className="cl-label">Time ({zone})</p>
+          {!availQ.isLoading && a && !a.closed && a.open && a.close && (
+            <p className="small muted" style={{ marginBottom: 10 }}>
+              Open {time12(a.open)} – {time12(a.close)}
+              {a.chairs != null ? ` · ${a.chairs} chair${a.chairs === 1 ? '' : 's'}` : ''}
+            </p>
+          )}
+          {availQ.isLoading ? (
+            <Spinner />
+          ) : availQ.error ? (
+            <p className="small" style={{ color: 'var(--danger-text)' }}>{errorText(availQ.error)}</p>
+          ) : free.length === 0 ? (
+            <>
+              <p className="muted">
+                {a?.closed
+                  ? 'The salon is closed on this day. Please pick another day.'
+                  : `No free times this day. Try another day${stylistId != null ? ' or "Any" stylist' : ''}.`}
+              </p>
+              {a?.waitlistOpen && !rescheduleId && joinedKey !== availKey && (
+                <Card style={{ marginTop: 12 }}>
+                  <div className="row wrap">
+                    <Hourglass size={22} color="var(--bronze)" aria-hidden="true" />
+                    <p className="grow small" style={{ minWidth: 180 }}>Fully booked. Join the waitlist and we'll tell you if a time opens up.</p>
+                    <button className="btn btn-ghost btn-sm" disabled={join.isPending} onClick={() => join.mutate()}>
+                      {join.isPending ? 'Joining…' : 'Join waitlist'}
+                    </button>
+                  </div>
+                </Card>
+              )}
+            </>
+          ) : (
+            <div className="cl-slots" role="group" aria-label={`Times, ${zone}`}>
+              {free.map((x) => (
+                <button key={x.time} type="button" className="chip" aria-pressed={time === x.time} onClick={() => setPick({ key: availKey, time: x.time })}>
+                  {time12(x.time)}
+                </button>
+              ))}
+            </div>
+          )}
+
+          <div style={{ marginTop: 22 }}>
+            <Field label="Notes (optional)" htmlFor="book-notes" hint={`${notes.length}/500`}>
+              <textarea
+                id="book-notes"
+                className="textarea"
+                maxLength={500}
+                placeholder="Anything your stylist should know"
+                value={notes}
+                onChange={(e) => setNotes(e.target.value)}
+              />
+            </Field>
+          </div>
+
+          <div className="cl-sticky">
+            <Card>
+              <div className="row">
+                <div className="grow">
+                  <p className="bold">{time ? `${shortDate(date)} · ${time12(time)}` : 'Pick a time'}</p>
+                  <p className="small muted ellipsis">{s.name} · {usd(priceOf(s))}</p>
+                </div>
+                <button className="btn btn-primary" disabled={!time || book.isPending} onClick={() => book.mutate()}>
+                  {book.isPending ? 'Booking…' : 'Confirm'}
+                </button>
+              </div>
+            </Card>
+          </div>
+        </>
+      )}
+
+      <Modal
+        open={!!done}
+        onClose={() => navigate('/app/bookings', { replace: true })}
+        title={rescheduleId ? 'Visit moved' : "You're booked"}
+        actions={
+          <button className="btn btn-primary" onClick={() => navigate('/app/bookings', { replace: true })}>
+            Done
+          </button>
+        }
+      >
+        {done && (
+          <div className="stack" style={{ justifyItems: 'center', textAlign: 'center', gap: 4 }}>
+            <CheckCircle2 size={40} color="var(--ok)" aria-hidden="true" />
+            <p className="bold">{done.serviceName}</p>
+            <p>
+              {whenLabel(done)} ({zoneLabel(done.timeZone ?? a?.timeZone)})
+            </p>
+            {done.stylistName && <p className="muted">with {done.stylistName}</p>}
+            {done.salonName && <p className="muted">{done.salonName}</p>}
+          </div>
+        )}
+      </Modal>
+    </div>
+  );
+}

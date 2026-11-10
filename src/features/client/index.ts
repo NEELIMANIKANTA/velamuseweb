@@ -1,8 +1,14 @@
-import { stub } from '../_stub';
 import type { FeatureRoute } from '../routes';
+import ClientHome from './ClientHome';
+import ClientBookings from './ClientBookings';
+import ClientJourney, { JourneyRecord } from './Journey';
+import BookVisit from './BookVisit';
+import ServiceDetail from './ServiceDetail';
 
-export const ClientHome = stub('ClientHome');
-export const ClientBookings = stub('ClientBookings');
-export const ClientJourney = stub('ClientJourney');
+export { ClientHome, ClientBookings, ClientJourney };
 
-export const routes: FeatureRoute[] = [];
+export const routes: FeatureRoute[] = [
+  { path: 'book', Component: BookVisit },
+  { path: 'services/:id', Component: ServiceDetail },
+  { path: 'journey/:id', Component: JourneyRecord },
+];

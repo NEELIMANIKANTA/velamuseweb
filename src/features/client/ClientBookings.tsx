@@ -1,0 +1,301 @@
+import { useMemo, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { CalendarCheck, CalendarPlus, Hourglass, Navigation, Plus, Star } from 'lucide-react';
+import { api, errorText } from '@/lib/api';
+import { parseYmd, shortDate, time12, usd } from '@/lib/format';
+import type { Booking, Salon, WaitlistSpot } from '@/lib/types';
+import { Banner, Card, Confirm, DateBlock, Empty, Load, Modal, PageHeader, Pill, toneFor, useToast } from '@/components/ui';
+import { QK, bookLink, bookingStart, directionsUrl, fetchMyBookings, isUpcoming, savedSalonId, statusLabel, useSalons, whenLabel } from './shared';
+
+type Tab = 'Upcoming' | 'Past' | 'Cancelled';
+
+/** The client's visits: upcoming (with waitlist spots), past and cancelled. */
+export default function ClientBookings() {
+  const navigate = useNavigate();
+  const qc = useQueryClient();
+  const toast = useToast();
+  const bookingsQ = useQuery({ queryKey: QK.bookings, queryFn: fetchMyBookings });
+  const waitQ = useQuery({ queryKey: QK.waitlist, queryFn: () => api.get<WaitlistSpot[]>('/catalog/waitlist/mine') });
+  const salonsQ = useSalons();
+  const [tab, setTab] = useState<Tab>('Upcoming');
+  const [cancelling, setCancelling] = useState<Booking | null>(null);
+  const [rating, setRating] = useState<Booking | null>(null);
+
+  const salons = useMemo(() => new Map<number, Salon>((salonsQ.data ?? []).map((s) => [s.salonId, s])), [salonsQ.data]);
+  const all = bookingsQ.data ?? [];
+  const upcoming = all.filter(isUpcoming).sort((a, b) => bookingStart(a) - bookingStart(b));
+  const past = all.filter((b) => !isUpcoming(b) && b.status !== 'CANCELLED');
+  const cancelled = all.filter((b) => b.status === 'CANCELLED');
+  const shown = tab === 'Past' ? past : tab === 'Cancelled' ? cancelled : upcoming;
+  const waitlist = waitQ.data ?? []; // the server returns open spots only
+
+  const cancel = useMutation({
+    mutationFn: (b: Booking) => api.post(`/catalog/bookings/${encodeURIComponent(b.bookingId)}/status`, { status: 'CANCELLED' }),
+    onSuccess: () => {
+      toast('Visit cancelled');
+      setCancelling(null);
+      qc.invalidateQueries({ queryKey: QK.bookings });
+    },
+    onError: (e) => toast(errorText(e), true),
+  });
+
+  const leave = useMutation({
+    mutationFn: (w: WaitlistSpot) => api.post(`/catalog/waitlist/${w.id}/leave`, {}),
+    onSuccess: () => {
+      toast('You left the waitlist');
+      qc.invalidateQueries({ queryKey: QK.waitlist });
+    },
+    onError: (e) => toast(errorText(e), true),
+  });
+
+  const newBooking = () => navigate(bookLink({ salonId: savedSalonId() }));
+  const counts: [Tab, number][] = [['Upcoming', upcoming.length], ['Past', past.length], ['Cancelled', cancelled.length]];
+
+  return (
+    <>
+      <PageHeader
+        eyebrow="Your visits"
+        title="Bookings"
+        actions={
+          <button className="btn btn-primary" onClick={newBooking}>
+            <Plus size={18} /> Book
+          </button>
+        }
+      />
+      <div className="chips" role="group" aria-label="Show" style={{ marginBottom: 14 }}>
+        {counts.map(([t, n]) => (
+          <button key={t} type="button" className="chip" aria-pressed={tab === t} onClick={() => setTab(t)}>
+            {n > 0 ? `${t} (${n})` : t}
+          </button>
+        ))}
+      </div>
+
+      {tab === 'Upcoming' && waitlist.length > 0 && (
+        <div className="stack" style={{ marginBottom: 12 }}>
+          {waitlist.map((w) => (
+            <WaitCard
+              key={w.id}
+              spot={w}
+              busy={leave.isPending && leave.variables?.id === w.id}
+              onLeave={() => leave.mutate(w)}
+              onBook={() => navigate(bookLink({ serviceId: w.serviceId, salonId: w.salonId, date: w.date }))}
+            />
+          ))}
+        </div>
+      )}
+
+      <Load q={bookingsQ}>
+        {() =>
+          shown.length === 0 ? (
+            <Empty
+              icon={<CalendarCheck size={40} />}
+              title={tab === 'Upcoming' ? 'No upcoming visits' : 'Nothing here yet'}
+              message={tab === 'Upcoming' ? 'Pick a service and a time that suits you.' : undefined}
+              action={
+                tab === 'Upcoming' ? (
+                  <button className="btn btn-primary btn-sm" onClick={newBooking}>
+                    Book a visit
+                  </button>
+                ) : undefined
+              }
+            />
+          ) : (
+            <div className="stack">
+              {shown.map((b) => (
+                <BookingCard
+                  key={b.bookingId}
+                  booking={b}
+                  salon={b.salonId != null ? salons.get(b.salonId) : undefined}
+                  onCancel={() => setCancelling(b)}
+                  onReschedule={() => navigate(bookLink({ serviceId: b.serviceId, salonId: b.salonId, reschedule: b.bookingId }))}
+                  onRate={() => setRating(b)}
+                  onBookAgain={() => navigate(bookLink({ serviceId: b.serviceId, salonId: b.salonId }))}
+                />
+              ))}
+            </div>
+          )
+        }
+      </Load>
+
+      <Confirm
+        open={!!cancelling}
+        title="Cancel this visit?"
+        confirm="Cancel visit"
+        danger
+        busy={cancel.isPending}
+        onClose={() => setCancelling(null)}
+        onConfirm={() => cancelling && cancel.mutate(cancelling)}
+        message={cancelling ? `${cancelling.serviceName} on ${whenLabel(cancelling)}.` : undefined}
+      >
+        {cancelling?.lateCancelNow && (
+          <div style={{ marginTop: 12 }}>
+            <Banner tone="warn">
+              This is less than {cancelling.cancelWindowHours ?? 24} hours before your visit, so it counts as a late cancellation under the
+              salon's policy. Want to move it instead? Use Reschedule.
+            </Banner>
+          </div>
+        )}
+      </Confirm>
+
+      <ReviewSheet booking={rating} onClose={() => setRating(null)} />
+    </>
+  );
+}
+
+function WaitCard({ spot: w, busy, onLeave, onBook }: { spot: WaitlistSpot; busy: boolean; onLeave: () => void; onBook: () => void }) {
+  const offered = w.status === 'OFFERED' && !!w.offeredTime;
+  return (
+    <Card>
+      <div className="row-top">
+        {offered ? <CalendarPlus size={22} color="var(--ok)" aria-hidden="true" /> : <Hourglass size={22} color="var(--bronze)" aria-hidden="true" />}
+        <div className="grow">
+          <p className="bold">{w.serviceName}</p>
+          <p className="small muted">{[w.date ? shortDate(w.date) : null, w.stylistName ?? 'Any stylist', w.salonName].filter(Boolean).join(' · ')}</p>
+          <p className="small" style={{ marginTop: 4, color: offered ? 'var(--ok-text)' : 'var(--muted)' }}>
+            {offered
+              ? `A time opened up: ${time12(w.offeredTime)}. Book it before someone else does.`
+              : "On the waitlist. We'll tell you if a time opens up."}
+          </p>
+        </div>
+        <Pill tone={offered ? 'ok' : 'info'}>{offered ? 'Time open' : 'Waitlist'}</Pill>
+      </div>
+      <div className="row wrap end" style={{ marginTop: 10, gap: 8 }}>
+        <button className="btn btn-text btn-sm" disabled={busy} onClick={onLeave}>
+          Leave waitlist
+        </button>
+        {offered && (
+          <button className="btn btn-primary btn-sm" onClick={onBook}>
+            Book now
+          </button>
+        )}
+      </div>
+    </Card>
+  );
+}
+
+function BookingCard({
+  booking: b, salon, onCancel, onReschedule, onRate, onBookAgain,
+}: { booking: Booking; salon?: Salon; onCancel: () => void; onReschedule: () => void; onRate: () => void; onBookAgain: () => void }) {
+  const upcoming = isUpcoming(b);
+  return (
+    <Card>
+      <div className="row-top">
+        <DateBlock date={parseYmd(b.bookingDate)} dark={upcoming} />
+        <div className="grow">
+          <p className="bold">{b.serviceName}</p>
+          <p className="small muted">{[`${time12(b.startTime)} – ${time12(b.endTime)}`, b.stylistName].filter(Boolean).join(' · ')}</p>
+          {b.salonName && <p className="tiny soft">{b.salonName}</p>}
+        </div>
+        <div style={{ textAlign: 'right', display: 'grid', gap: 4, justifyItems: 'end' }}>
+          <span className="cl-price">{usd(b.price)}</span>
+          <Pill tone={toneFor(b.status)}>{statusLabel(b)}</Pill>
+        </div>
+      </div>
+      <div className="row wrap end" style={{ marginTop: 10, gap: 6 }}>
+        {upcoming && salon && (
+          <a className="btn btn-text btn-sm" href={directionsUrl(salon)} target="_blank" rel="noreferrer">
+            <Navigation size={16} /> Directions
+          </a>
+        )}
+        {upcoming && b.status === 'CONFIRMED' && (
+          <>
+            <button className="btn btn-text btn-sm" onClick={onReschedule}>
+              Reschedule
+            </button>
+            <button className="btn btn-danger-text btn-sm" onClick={onCancel}>
+              Cancel
+            </button>
+          </>
+        )}
+        {b.status === 'COMPLETED' && !b.reviewed && (
+          <button className="btn btn-gold btn-sm" onClick={onRate}>
+            <Star size={16} /> Rate visit
+          </button>
+        )}
+        {!upcoming && (
+          <button className="btn btn-ghost btn-sm" onClick={onBookAgain}>
+            Book again
+          </button>
+        )}
+      </div>
+    </Card>
+  );
+}
+
+/** 1–5 stars and an optional note for a completed visit (one review per visit). */
+export function ReviewSheet({ booking, onClose, onSaved }: { booking: Booking | null; onClose: () => void; onSaved?: () => void }) {
+  const qc = useQueryClient();
+  const toast = useToast();
+  const [stars, setStars] = useState(0);
+  const [text, setText] = useState('');
+  const save = useMutation({
+    mutationFn: (b: Booking) => api.post(`/catalog/bookings/${encodeURIComponent(b.bookingId)}/review`, { rating: stars, text: text.trim() }),
+    onSuccess: (_d, b) => {
+      toast('Thanks for your review');
+      qc.invalidateQueries({ queryKey: QK.bookings });
+      qc.invalidateQueries({ queryKey: ['client', 'reviews', b.serviceId] });
+      qc.invalidateQueries({ queryKey: ['client', 'services'] });
+      close();
+      onSaved?.();
+    },
+    onError: (e) => toast(errorText(e), true),
+  });
+  function close() {
+    setStars(0);
+    setText('');
+    onClose();
+  }
+  const b = booking;
+  return (
+    <Modal
+      open={!!b}
+      onClose={close}
+      title={b ? `How was ${b.serviceName}?` : ''}
+      actions={
+        <>
+          <button className="btn btn-ghost" onClick={close}>
+            Not now
+          </button>
+          <button className="btn btn-primary" disabled={stars === 0 || save.isPending} onClick={() => b && save.mutate(b)}>
+            {save.isPending ? 'Sending…' : 'Send review'}
+          </button>
+        </>
+      }
+    >
+      {b && (
+        <>
+          <p className="small muted">{[b.stylistName, whenLabel(b)].filter(Boolean).join(' · ')}</p>
+          <div className="cl-rate" role="group" aria-label="Rating">
+            {[1, 2, 3, 4, 5].map((n) => (
+              <button
+                key={n}
+                type="button"
+                className={n <= stars ? 'on' : ''}
+                aria-label={`${n} star${n === 1 ? '' : 's'}`}
+                aria-pressed={n === stars}
+                onClick={() => setStars(n)}
+              >
+                <Star size={36} fill={n <= stars ? 'currentColor' : 'none'} aria-hidden="true" />
+              </button>
+            ))}
+          </div>
+          <label className="sr-only" htmlFor="review-text">
+            Your review
+          </label>
+          <textarea
+            id="review-text"
+            className="textarea"
+            maxLength={1000}
+            placeholder="Tell others about your visit (optional)"
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+          />
+          <p className="tiny soft" style={{ marginTop: 6 }}>
+            Shown with your first name and last initial.
+          </p>
+        </>
+      )}
+    </Modal>
+  );
+}
