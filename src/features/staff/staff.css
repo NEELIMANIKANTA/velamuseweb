@@ -19,7 +19,7 @@
 /* area tiles */
 .staff-tile { display: flex; gap: 12px; align-items: center; position: relative; }
 .staff-tile .ic { width: 42px; height: 42px; border-radius: 12px; background: var(--warm); color: var(--bronze); display: grid; place-items: center; flex: 0 0 auto; }
-.staff-badge { min-width: 22px; height: 22px; padding: 0 6px; border-radius: 999px; background: var(--danger); color: #fff; font: 800 12px var(--ui); display: inline-grid; place-items: center; }
+.staff-badge { min-width: 22px; height: 22px; padding: 0 6px; border-radius: 999px; background: var(--danger); color: var(--on-danger); font: 800 12px var(--ui); display: inline-grid; place-items: center; }
 
 /* hero */
 .staff-hero { display: flex; align-items: center; gap: 16px; text-decoration: none; }

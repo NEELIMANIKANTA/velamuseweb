@@ -76,11 +76,16 @@ export default function ConsultFlow() {
   if (!s) return <Spinner />;
 
   const asked = Math.min(9, Math.max(0, (Number(params.get('step')) || 1) - 1));
+  // Signed consultations are locked (as in the mobile app): only the chair station stays open.
   // Opened by link at a client-facing step before approval: stay on the analysis step.
-  const idx = asked >= 7 && s.performedByStudent && s.supervisionStatus !== 'APPROVED' ? 6 : asked;
+  const idx = s.isSignedAndLocked ? 9 : asked >= 7 && s.performedByStudent && s.supervisionStatus !== 'APPROVED' ? 6 : asked;
 
   /** Students reach the client-facing steps (shared summary onward) only after approval. */
   const blocked = (i: number) => {
+    if (s.isSignedAndLocked && i < 9) {
+      toast('This consultation is signed and locked. Add an amendment on the record to note a change.', true);
+      return true;
+    }
     if (i >= 7 && s.performedByStudent && s.supervisionStatus !== 'APPROVED') {
       toast('Submit the consultation for approval first. The client sees the plan once it is approved.', true);
       return true;
