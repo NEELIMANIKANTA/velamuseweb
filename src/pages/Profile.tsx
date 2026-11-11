@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
-  BadgeCheck, Camera, Download, FileText, LogOut, Monitor, Moon, Palette, Repeat, Shield, Smartphone, Sun, Trash2, MessageSquare,
+  BadgeCheck, Camera, Download, FileText, LogOut, Monitor, Moon, Palette, Repeat, Shield, Smartphone, Sun, Trash2, MessageSquare, Plane, ChevronRight,
 } from 'lucide-react';
+import { Link } from 'react-router-dom';
 import { api, errorText, serverUrl } from '@/lib/api';
 import { hasRole, useAuth } from '@/lib/auth';
 import { useTheme, type ThemeMode } from '@/lib/theme';
@@ -24,6 +25,16 @@ export default function ProfilePage() {
         <div className="stack-lg">
           <Identity user={user} />
           {staff && <LicenseCard user={user} />}
+          {user.activeRole === 'ROLE_STUDENT' && (
+            <Card>
+              <Link to="/app/leave" className="list-row" style={{ color: 'inherit', textDecoration: 'none' }}>
+                <Plane size={20} />
+                <span className="grow"><span className="bold" style={{ display: 'block' }}>My leave</span>
+                  <span className="small muted">Approved by your mentor stylist or the manager</span></span>
+                <ChevronRight size={18} />
+              </Link>
+            </Card>
+          )}
           {user.roles.length > 1 && (
             <Card>
               <div className="row between wrap">
