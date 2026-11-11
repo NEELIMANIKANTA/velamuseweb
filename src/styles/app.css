@@ -263,3 +263,10 @@ hr.sep { border: 0; border-top: 1px solid var(--line); margin: 16px 0; }
 .section-title > * { min-width: 0; }
 /* Hidden screen-reader labels (position: absolute) inside a scrolling box must stay inside it. */
 .table-wrap, .scroll-x { position: relative; }
+
+/* VELA MUSE emblem that follows the theme (components/BrandMark.tsx) */
+.brand-mark { display: inline-grid; flex: 0 0 auto; }
+.brand-mark img { grid-area: 1 / 1; width: 100%; height: 100%; object-fit: contain; }
+.brand-mark .bm-on-dark { display: none; }
+:root[data-theme="dark"] .brand-mark .bm-on-light { display: none; }
+:root[data-theme="dark"] .brand-mark .bm-on-dark { display: block; }

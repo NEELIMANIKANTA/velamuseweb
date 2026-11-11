@@ -11,6 +11,7 @@ import { navFor, homePath, ROLE_ICON } from './nav';
 import { PAGES } from './pages';
 import { FeatureRouter } from './FeatureRouter';
 import ProfilePage from '@/pages/Profile';
+import { BrandMark } from '@/components/BrandMark';
 import NotificationsPage from '@/pages/Notifications';
 
 export function useUnread() {
@@ -78,7 +79,7 @@ export default function AppShell() {
       <div className="main">
         <div className="topbar">
           <div className="mobile-brand">
-            <img src="/emblem.png" alt="" />
+            <BrandMark size={30} />
           </div>
           <span className="title grow ellipsis">{current?.label ?? (loc.pathname.endsWith('notifications') ? 'Notifications' : '')}</span>
           {user.roles.length > 1 && (

@@ -6,6 +6,7 @@ import { useAuth } from '@/lib/auth';
 import { errorText } from '@/lib/api';
 import { LEGAL } from '@/lib/legal';
 import { homePath } from '@/shell/nav';
+import { BrandMark } from '@/components/BrandMark';
 import { Banner, Field, Modal } from '@/components/ui';
 
 const GOOGLE_ID = import.meta.env.VITE_GOOGLE_CLIENT_ID as string | undefined;
@@ -69,7 +70,7 @@ export default function Login({ signUp: startSignUp = false }: { signUp?: boolea
       <main className="auth-form">
         <div className="auth-card">
           <div className="row" style={{ marginBottom: 22 }}>
-            <img src="/emblem.png" alt="" style={{ width: 40, height: 40, objectFit: 'contain' }} />
+            <BrandMark size={40} />
             <span style={{ font: '600 17px var(--display)', letterSpacing: '.18em' }}>VELA MUSE</span>
           </div>
           <h1 style={{ fontSize: 34 }}>{signUp ? 'Create your account' : 'Sign in'}</h1>
