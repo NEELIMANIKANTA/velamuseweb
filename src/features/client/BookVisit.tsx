@@ -40,6 +40,12 @@ const num = (v: string | null) => (v && Number(v) > 0 ? Number(v) : null);
  * Book a visit: service, studio (nearest first), stylist or Any, a 21-day date strip, live free times in salon time,
  * waitlist on full days, notes. Reschedule = book the new time, then cancel the old visit as a reschedule.
  */
+/** "Pacific time", or "local time" when the salon's time zone has no short name. */
+function zoneTime(tz?: string | null): string {
+  const z = zoneLabel(tz);
+  return z === 'salon time' ? 'local time' : `${z} time`;
+}
+
 export default function BookVisit() {
   const [params] = useSearchParams();
   const navigate = useNavigate();
@@ -353,7 +359,7 @@ export default function BookVisit() {
       <Modal
         open={!!done}
         onClose={() => navigate('/app/bookings', { replace: true })}
-        title={rescheduleId ? 'Visit moved' : "You're booked"}
+        title={rescheduleId ? 'Visit rescheduled' : 'Booking confirmed'}
         actions={
           <button className="btn btn-primary" onClick={() => navigate('/app/bookings', { replace: true })}>
             Done
@@ -361,14 +367,24 @@ export default function BookVisit() {
         }
       >
         {done && (
-          <div className="stack" style={{ justifyItems: 'center', textAlign: 'center', gap: 4 }}>
-            <CheckCircle2 size={40} color="var(--ok)" aria-hidden="true" />
-            <p className="bold">{done.serviceName}</p>
-            <p>
-              {whenLabel(done)} ({zoneLabel(done.timeZone ?? a?.timeZone)})
+          <div className="stack" style={{ gap: 14 }}>
+            <div className="row" style={{ gap: 10 }}>
+              <CheckCircle2 size={28} color="var(--ok)" aria-hidden="true" />
+              <p className="muted" style={{ margin: 0 }}>
+                {rescheduleId ? 'Your visit is at the new time below. The old time has been cancelled.' : 'Your visit is booked. Here are the details.'}
+              </p>
+            </div>
+            <dl className="confirm-rows">
+              <dt>Service</dt>
+              <dd>{done.serviceName}</dd>
+              <dt>Date &amp; time</dt>
+              <dd>{whenLabel(done)} <span className="muted">({zoneTime(done.timeZone ?? a?.timeZone)})</span></dd>
+              {done.stylistName && (<><dt>Stylist</dt><dd>{done.stylistName}</dd></>)}
+              {done.salonName && (<><dt>Studio</dt><dd>{done.salonName}</dd></>)}
+            </dl>
+            <p className="small muted" style={{ margin: 0 }}>
+              We've also sent this to your notifications. You can change or cancel it any time from Bookings.
             </p>
-            {done.stylistName && <p className="muted">with {done.stylistName}</p>}
-            {done.salonName && <p className="muted">{done.salonName}</p>}
           </div>
         )}
       </Modal>
