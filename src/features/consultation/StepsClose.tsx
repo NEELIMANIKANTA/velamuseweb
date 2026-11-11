@@ -8,7 +8,7 @@ import { ApiError, errorText } from '@/lib/api';
 import { Banner, Card, Field, Pill, Spinner, Stat, useToast } from '@/components/ui';
 import { chairGrid, consultApi, CONSENT_VERSION, removeDraft } from './data';
 import {
-  afterSigningRecord, chairSeconds, detectedConflicts, displayClientName, effectiveClientSummary, effectiveDietSuggestions, effectiveIssuesPresent,
+  afterSigningRecord, BUCKET_TITLES, chairSeconds, detectedConflicts, fallbackBuckets, displayClientName, effectiveClientSummary, effectiveDietSuggestions, effectiveIssuesPresent,
   effectiveTreatmentSuggestions, hasUploadedImages, isMen, localIso, parseLocal, parseServer, photosSharedWithAi, stationSeconds, timerText,
   timerVerbose, toCaseRecord, type CaseRecord, type ChairStation, type ConsultState,
 } from './model';
@@ -20,35 +20,36 @@ import type { StepProps } from './StepsIntake';
 export function Step08({ s, next, back }: StepProps) {
   const sum = s.bucketSummary;
   const men = isMen(s);
+  const fb = fallbackBuckets(s);
   const buckets = [
     {
-      num: '01', title: 'Agreed service today', icon: <Sparkles size={18} />,
-      val: sum?.serviceToday || s.serviceCategory,
+      num: '01', title: BUCKET_TITLES.serviceToday, icon: <Sparkles size={18} />,
+      val: sum?.serviceToday || fb.serviceToday,
       sub: s.agreedFormula ? `Formula: ${s.agreedFormula}` : s.stylistFormulaNotes ? `Stylist Notes: ${s.stylistFormulaNotes}` : 'Formulation to be prepared at chair',
     },
     {
-      num: '02', title: 'Target shape & framing', icon: <Scissors size={18} />,
-      val: sum?.targetShape || (men ? `${s.fadeProfile} with ${s.beardStyle}` : s.frontMustReachPonytail && s.ponytailHeight ? `Preserves ${s.ponytailHeight} Reach` : 'Personalized Cut & Styling Shape'),
+      num: '02', title: BUCKET_TITLES.targetShape, icon: <Scissors size={18} />,
+      val: sum?.targetShape || fb.targetShape,
       sub: men ? 'Barber taper & perimeter alignment' : s.frontMustReachPonytail ? 'Protects ponytail reach during styling' : 'Custom movement and texture framing',
     },
     {
-      num: '03', title: 'Maintenance commitment', icon: <CalendarDays size={18} />,
-      val: sum?.maintenance || (men ? 'Barber touchup every 2–3 weeks' : s.maintenanceCycle),
-      sub: 'Recommended salon cadence to preserve look',
+      num: '03', title: BUCKET_TITLES.maintenance, icon: <CalendarDays size={18} />,
+      val: sum?.maintenance || fb.maintenance,
+      sub: s.maintenanceCycle && s.maintenanceCycle !== (sum?.maintenance || fb.maintenance) ? `Cycle: ${s.maintenanceCycle}` : 'Recommended salon cadence to preserve look',
     },
     {
-      num: '04', title: 'At-home daily routine', icon: <Sun size={18} />,
-      val: sum?.atHomeRoutine || (men ? `${s.stylingMinutes}-minute style with ${s.groomingProduct}` : `${s.stylingMinutes}-minute daily morning routine`),
+      num: '04', title: BUCKET_TITLES.atHomeRoutine, icon: <Sun size={18} />,
+      val: sum?.atHomeRoutine || fb.atHomeRoutine,
       sub: 'Stylist-prescribed daily home regimen',
     },
     {
-      num: '05', title: 'Multi-session roadmap', icon: <TrendingUp size={18} />,
-      val: sum?.roadmap || (s.chemicalHistory.some((h) => h.toLowerCase().includes('box dark dye')) ? 'Phase 1: Safe Transition Tone • Phase 2: Target Tone' : 'Primary Service Session + Maintenance Schedule'),
+      num: '05', title: BUCKET_TITLES.roadmap, icon: <TrendingUp size={18} />,
+      val: sum?.roadmap || fb.roadmap,
       sub: 'Prioritizes strand integrity and chemical safety',
     },
     {
-      num: '06', title: 'Investment & chair time', icon: <Timer size={18} />,
-      val: sum?.investment || `${(s.estimatedDurationMinutes / 60).toFixed(1)} Hours • $${s.servicePrice.toFixed(0)}`,
+      num: '06', title: BUCKET_TITLES.investment, icon: <Timer size={18} />,
+      val: sum?.investment || fb.investment,
       sub: 'Transparent agreement agreed before service begins',
     },
   ];
@@ -63,7 +64,7 @@ export function Step08({ s, next, back }: StepProps) {
             <p className="cs-label" style={{ margin: 0 }}>
               {s.stylistConclusion ? <><Verified size={14} /> Stylist clinical conclusion</> : <><Sparkles size={14} /> Executive consultation summary</>}
             </p>
-            <Pill tone={s.stylistConclusion ? 'ok' : 'info'}>{s.stylistConclusion ? 'STYLIST' : 'AI ALIGNED'}</Pill>
+            <Pill tone={s.stylistConclusion ? 'ok' : 'info'}>{s.stylistConclusion ? 'STYLIST' : s.analysisSource === 'MANUAL' ? 'WRITTEN BY STAFF' : 'AI ALIGNED'}</Pill>
           </div>
           <p style={{ marginTop: 8, fontWeight: 600 }}>{summary}</p>
         </Card>

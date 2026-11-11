@@ -2,7 +2,7 @@ import { useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
-  AlertCircle, Bot, Brush, CheckCircle2, Smile, FileClock, HardDrive, LayoutList, Leaf, MonitorSmartphone, Palette, Pencil, Plus,
+  AlertCircle, Bot, Brush, ListTree, CheckCircle2, Smile, FileClock, HardDrive, LayoutList, Leaf, MonitorSmartphone, Palette, Pencil, Plus,
   RefreshCw, Scissors, Search, Smartphone, Sparkles, Store, Tags, Trash2, Users, Waves, Wind,
 } from 'lucide-react';
 import { api, errorText } from '@/lib/api';
@@ -33,6 +33,7 @@ const TOOLS: Tool[] = [
   { name: 'Audit log', group: 'Security', icon: <FileClock size={20} />, description: 'Who did what, and from where.', tags: ['Forensics', 'IP trails'], to: '/app/audit' },
   { name: 'Devices', group: 'Security', icon: <MonitorSmartphone size={20} />, description: 'Your signed-in devices (on your Profile).', tags: ['Sessions', 'Sign out'], to: '/app/profile' },
   { name: 'Consultation', group: 'Operations', icon: <Sparkles size={20} />, description: 'Consultation flow and chair board.', tags: ['AI clarity', 'Chairs'], to: '/app/consult' },
+  { name: 'Consultation questions', group: 'Operations', icon: <ListTree size={20} />, description: 'Choices staff pick from in consultation steps 1 to 6.', tags: ['Steps 1-6', 'Choices'], to: '/app/consult-options' },
   { name: 'AI settings', group: 'Security', icon: <Bot size={20} />, description: 'Gemini and ChatGPT keys, models, and photo reading.', tags: ['Gemini', 'ChatGPT', 'Vision'], to: '/app/ai' },
   { name: 'App versions', group: 'Platform', icon: <Smartphone size={20} />, description: 'Latest version, forced updates, and maintenance mode.', tags: ['Force update', 'Maintenance'], section: 'tools-versions' },
   { name: 'Video storage', group: 'Platform', icon: <HardDrive size={20} />, description: 'Check that lesson and practice videos can be saved.', tags: ['Self-test', 'Uploads'], section: 'tools-storage' },

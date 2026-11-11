@@ -21,6 +21,21 @@ export interface Buckets {
 
 export const BUCKET_KEYS: (keyof Buckets)[] = ['serviceToday', 'targetShape', 'maintenance', 'atHomeRoutine', 'roadmap', 'investment'];
 
+/** Titles of the six summary cards (step 08). */
+export const BUCKET_TITLES: Record<keyof Buckets, string> = {
+  serviceToday: 'Agreed service today',
+  targetShape: 'Target shape & framing',
+  maintenance: 'Maintenance commitment',
+  atHomeRoutine: 'At-home daily routine',
+  roadmap: 'Multi-session roadmap',
+  investment: 'Investment & chair time',
+};
+
+/** Who wrote the step 07 analysis: the AI, the AI then changed by staff, or staff by hand. */
+export type AnalysisSource = 'AI' | 'AI_EDITED' | 'MANUAL';
+
+export const SEVERITIES = ['Critical', 'Warning', 'Notice'] as const;
+
 /** A consultation record as the server stores and returns it (ConsultationCase.toJson + server facts). */
 export interface CaseRecord {
   id: string;
@@ -49,6 +64,12 @@ export interface CaseRecord {
   conflicts?: Conflict[];
   summary?: Buckets | null;
   prescribedProducts?: string[];
+  issuesPresent?: string[];
+  whatToDoToday?: string | null;
+  foodAndDietSuggestions?: string[];
+  treatmentSuggestions?: string[];
+  maintenanceCycle?: string | null;
+  analysisSource?: AnalysisSource | null;
   status?: string;
   // read-only facts from the server
   locked?: boolean;
@@ -173,6 +194,8 @@ export interface ConsultState {
   isWhatToDoEditedByStylist: boolean;
   isDietEditedByStylist: boolean;
   isTreatmentEditedByStylist: boolean;
+  /** Set once there is an analysis: 'AI', 'AI_EDITED' or 'MANUAL'. */
+  analysisSource: AnalysisSource | null;
 
   // 08
   agreedFormula: string;
@@ -283,6 +306,7 @@ export function emptyState(): ConsultState {
     isWhatToDoEditedByStylist: false,
     isDietEditedByStylist: false,
     isTreatmentEditedByStylist: false,
+    analysisSource: null,
     agreedFormula: '',
     bucketSummary: null,
     prescribedProducts: [],
@@ -421,8 +445,13 @@ export const needsSupervisorApproval = (s: ConsultState) => s.performedByStudent
 
 const lc = (x: string) => x.toLowerCase();
 
+/** There are step 07 results (from the AI or written by hand). */
+export const hasResults = (s: ConsultState) => s.hasAiEvaluated || s.analysisSource === 'MANUAL';
+/** Staff wrote or changed the analysis: show their lists as they are, even when empty. */
+const handWritten = (s: ConsultState) => s.analysisSource === 'MANUAL' || s.analysisSource === 'AI_EDITED';
+
 export function clarityScore(s: ConsultState): number {
-  if (s.hasAiEvaluated) return s.aiClarityScore;
+  if (hasResults(s)) return s.aiClarityScore;
   let score = 95;
   if (isMen(s)) {
     if (s.hairlineRecession.includes('Norwood 3') && s.fadeProfile.includes('High Fade')) score -= 15;
@@ -439,7 +468,11 @@ export function clarityScore(s: ConsultState): number {
 }
 
 export function detectedConflicts(s: ConsultState): Conflict[] {
-  if (s.hasAiEvaluated) return s.aiConflicts;
+  return hasResults(s) ? s.aiConflicts : ruleConflicts(s);
+}
+
+/** The built-in safety rules (they read the answers from steps 02-06). */
+export function ruleConflicts(s: ConsultState): Conflict[] {
   const list: Conflict[] = [];
   if (isMen(s)) {
     if (s.hairlineRecession.includes('Norwood 3') && s.fadeProfile.includes('High Fade')) {
@@ -520,7 +553,7 @@ export function detectedConflicts(s: ConsultState): Conflict[] {
 }
 
 export function effectiveIssuesPresent(s: ConsultState): string[] {
-  if (s.aiIssuesPresent.length) return s.aiIssuesPresent;
+  if (s.aiIssuesPresent.length || handWritten(s)) return s.aiIssuesPresent;
   const list: string[] = [];
   if (isMen(s)) {
     if (s.hairlineRecession && s.hairlineRecession.includes('Norwood')) list.push(`Hairline & Temple Recession (${s.hairlineRecession})`);
@@ -540,7 +573,7 @@ export function effectiveIssuesPresent(s: ConsultState): string[] {
 }
 
 export function effectiveWhatToDoToday(s: ConsultState): string {
-  if (s.aiWhatToDoToday) return s.aiWhatToDoToday;
+  if (s.aiWhatToDoToday || handWritten(s)) return s.aiWhatToDoToday;
   if (isMen(s)) {
     const style = s.fadeProfile || 'custom barber fade';
     const product = s.groomingProduct || 'matte clay';
@@ -551,7 +584,11 @@ export function effectiveWhatToDoToday(s: ConsultState): string {
 }
 
 export function effectiveClientSummary(s: ConsultState): string {
-  if (s.stylistConclusion) return s.stylistConclusion;
+  return s.stylistConclusion || baseClientSummary(s);
+}
+
+/** The client summary without the stylist's own conclusion. */
+export function baseClientSummary(s: ConsultState): string {
   if (s.aiClientSummary) return s.aiClientSummary;
   if (s.aiWhatToDoToday) return s.aiWhatToDoToday;
   if (isMen(s)) {
@@ -562,7 +599,7 @@ export function effectiveClientSummary(s: ConsultState): string {
 }
 
 export function effectiveDietSuggestions(s: ConsultState): string[] {
-  if (s.aiDietSuggestions.length) return s.aiDietSuggestions;
+  if (s.aiDietSuggestions.length || handWritten(s)) return s.aiDietSuggestions;
   return isMen(s)
     ? [
         'Pumpkin seeds, oysters & lean meat (Zinc & Iron to support follicle anchoring & DHT balance)',
@@ -579,7 +616,7 @@ export function effectiveDietSuggestions(s: ConsultState): string[] {
 }
 
 export function effectiveTreatmentSuggestions(s: ConsultState): string[] {
-  if (s.aiTreatmentSuggestions.length) return s.aiTreatmentSuggestions;
+  if (s.aiTreatmentSuggestions.length || handWritten(s)) return s.aiTreatmentSuggestions;
   return isMen(s)
     ? [
         'Clarifying tea tree scalp wash 2x/week to clear sweat & cap friction buildup',
@@ -593,6 +630,123 @@ export function effectiveTreatmentSuggestions(s: ConsultState): string[] {
         'Silk or satin pillowcase to minimize mechanical friction and split ends',
       ];
 }
+
+export const defaultFormula = (s: ConsultState) => (isMen(s) ? 'Precision Fade with Matte Texture Finish' : 'Custom Dimensional Lift + Bond Protector');
+export const defaultProducts = (s: ConsultState) =>
+  isMen(s) ? ['Matte Texture Clay', 'Sulfate-Free Beard & Scalp Wash'] : ['Bond Building Treatment', 'Color Protect Shampoo'];
+export const defaultMaintenance = (s: ConsultState) => (isMen(s) ? 'Barber visit every 2–3 weeks' : 'Salon visit every 8–10 weeks');
+
+/** The six summary cards when none were written (what step 08 shows). */
+export function fallbackBuckets(s: ConsultState): Buckets {
+  const men = isMen(s);
+  return {
+    serviceToday: s.serviceCategory,
+    targetShape: men ? [s.fadeProfile, s.beardStyle].filter(Boolean).join(' with ') || 'Personalized Cut & Beard Shape'
+      : s.frontMustReachPonytail && s.ponytailHeight ? `Preserves ${s.ponytailHeight} Reach` : 'Personalized Cut & Styling Shape',
+    maintenance: men ? 'Barber touchup every 2–3 weeks' : s.maintenanceCycle,
+    atHomeRoutine: men ? `${s.stylingMinutes}-minute style${s.groomingProduct ? ` with ${s.groomingProduct}` : ''}` : `${s.stylingMinutes}-minute daily morning routine`,
+    roadmap: s.chemicalHistory.some((h) => h.toLowerCase().includes('box dark dye')) ? 'Phase 1: Safe Transition Tone • Phase 2: Target Tone' : 'Primary Service Session + Maintenance Schedule',
+    investment: `${(s.estimatedDurationMinutes / 60).toFixed(1)} Hours • $${s.servicePrice.toFixed(0)}`,
+  };
+}
+
+/** Every step 07 result, as staff edit it by hand. */
+export interface ManualAnalysis {
+  clarityScore: number;
+  conflicts: Conflict[];
+  agreedFormula: string;
+  prescribedProducts: string[];
+  clientSummary: string;
+  buckets: Buckets;
+  issuesPresent: string[];
+  whatToDoToday: string;
+  treatmentSuggestions: string[];
+  dietSuggestions: string[];
+  maintenanceCycle: string;
+  stylistConclusion: string;
+}
+
+const bucketsOf = (f: (k: keyof Buckets) => string): Buckets =>
+  Object.fromEntries(BUCKET_KEYS.map((k) => [k, f(k)])) as unknown as Buckets;
+
+/** Pre-fill for the hand-written analysis: the current results, or the built-in rules when there are none. */
+export function manualFrom(s: ConsultState): ManualAnalysis {
+  const fb = fallbackBuckets(s);
+  const sum = s.bucketSummary;
+  const maintenance = s.maintenanceCycle || defaultMaintenance(s);
+  return {
+    clarityScore: clarityScore(s),
+    conflicts: detectedConflicts(s).map((c) => ({ ...c })),
+    agreedFormula: s.agreedFormula || (hasResults(s) ? '' : s.stylistFormulaNotes || defaultFormula(s)),
+    prescribedProducts: s.prescribedProducts.length || hasResults(s) ? [...s.prescribedProducts] : defaultProducts(s),
+    clientSummary: baseClientSummary(s),
+    buckets: bucketsOf((k) => (sum?.[k] || fb[k] || (k === 'maintenance' ? maintenance : '')).trim()),
+    issuesPresent: [...effectiveIssuesPresent(s)],
+    whatToDoToday: effectiveWhatToDoToday(s),
+    treatmentSuggestions: [...effectiveTreatmentSuggestions(s)],
+    dietSuggestions: [...effectiveDietSuggestions(s)],
+    maintenanceCycle: maintenance,
+    stylistConclusion: s.stylistConclusion,
+  };
+}
+
+function cleanManual(v: ManualAnalysis): ManualAnalysis {
+  const list = (l: string[]) => l.map((x) => x.trim()).filter(Boolean);
+  return {
+    clarityScore: Math.min(100, Math.max(0, Math.round(Number(v.clarityScore) || 0))),
+    conflicts: v.conflicts
+      .map((c) => ({ title: c.title.trim(), severity: c.severity || 'Notice', desc: c.desc.trim(), action: c.action.trim() }))
+      .filter((c) => c.title || c.desc || c.action)
+      .map((c) => ({ ...c, title: c.title || 'Safety note' })),
+    agreedFormula: v.agreedFormula.trim(),
+    prescribedProducts: list(v.prescribedProducts),
+    clientSummary: v.clientSummary.trim(),
+    buckets: bucketsOf((k) => (v.buckets[k] ?? '').trim()),
+    issuesPresent: list(v.issuesPresent),
+    whatToDoToday: v.whatToDoToday.trim(),
+    treatmentSuggestions: list(v.treatmentSuggestions),
+    dietSuggestions: list(v.dietSuggestions),
+    maintenanceCycle: v.maintenanceCycle.trim(),
+    stylistConclusion: v.stylistConclusion.trim(),
+  };
+}
+
+/** Save the hand-written (or hand-edited) analysis: 'MANUAL' without an AI result, 'AI_EDITED' when an AI result changed. */
+export function applyManual(s: ConsultState, input: ManualAnalysis): ConsultState {
+  const v = cleanManual(input);
+  const before = cleanManual(manualFrom(s));
+  const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+  const source: AnalysisSource = !s.hasAiEvaluated ? 'MANUAL' : same(v, before) ? s.analysisSource ?? 'AI' : 'AI_EDITED';
+  return {
+    ...s,
+    aiClarityScore: v.clarityScore,
+    aiConflicts: v.conflicts,
+    agreedFormula: v.agreedFormula,
+    prescribedProducts: v.prescribedProducts,
+    aiClientSummary: v.clientSummary,
+    bucketSummary: v.buckets,
+    aiIssuesPresent: v.issuesPresent,
+    aiWhatToDoToday: v.whatToDoToday,
+    aiTreatmentSuggestions: v.treatmentSuggestions,
+    aiDietSuggestions: v.dietSuggestions,
+    maintenanceCycle: v.maintenanceCycle,
+    stylistConclusion: v.stylistConclusion,
+    isIssuesEditedByStylist: s.isIssuesEditedByStylist || !same(v.issuesPresent, before.issuesPresent),
+    isWhatToDoEditedByStylist: s.isWhatToDoEditedByStylist || v.whatToDoToday !== before.whatToDoToday,
+    isDietEditedByStylist: s.isDietEditedByStylist || !same(v.dietSuggestions, before.dietSuggestions),
+    isTreatmentEditedByStylist: s.isTreatmentEditedByStylist || !same(v.treatmentSuggestions, before.treatmentSuggestions),
+    analysisSource: source,
+    aiError: null,
+    isAiKeyMissing: false,
+    isAiEvaluating: false,
+  };
+}
+
+/** One section of an AI result was changed by staff. */
+export const markEdited = (s: ConsultState): ConsultState => (s.analysisSource === 'AI' ? { ...s, analysisSource: 'AI_EDITED' } : s);
+
+export const sourceLabel = (src: AnalysisSource | null | undefined) =>
+  src === 'MANUAL' ? 'Written by staff' : src === 'AI_EDITED' ? 'AI, edited by staff' : src === 'AI' ? 'AI' : 'Not yet';
 
 // ------------------------------------------------------------------ timers
 
@@ -682,6 +836,12 @@ export function toCaseRecord(s: ConsultState): CaseRecord {
     conflicts: detectedConflicts(s),
     summary: s.bucketSummary,
     prescribedProducts: s.prescribedProducts,
+    issuesPresent: effectiveIssuesPresent(s),
+    whatToDoToday: effectiveWhatToDoToday(s),
+    foodAndDietSuggestions: effectiveDietSuggestions(s),
+    treatmentSuggestions: effectiveTreatmentSuggestions(s),
+    maintenanceCycle: s.maintenanceCycle || null,
+    analysisSource: s.analysisSource ?? (s.hasAiEvaluated ? 'AI' : null),
     status: 'Completed',
   };
 }
@@ -710,13 +870,17 @@ export function afterSigningRecord(s: ConsultState): CaseRecord {
   };
 }
 
+const asSource = (v: unknown): AnalysisSource | null => (v === 'AI' || v === 'AI_EDITED' || v === 'MANUAL' ? v : null);
+
 /** Rebuild a flow state from a server record (other device / after reload). Step answers not stored on the server start empty. */
 export function fromRecord(r: CaseRecord, opts: { student: boolean }): ConsultState {
   const base = emptyState();
   const created = r.date ? new Date(`${r.date}T${r.time || '00:00'}:00`) : new Date();
   const gender: Gender = r.clientGender === 'Men' ? 'Men' : r.clientGender === 'Unisex' ? 'Unisex' : 'Women';
   const st = r.supervisionStatus ?? null;
-  const evaluated = !!r.summary || !!r.locked || st === 'REQUESTED' || st === 'APPROVED' || (r.conflicts?.length ?? 0) > 0;
+  const source = asSource(r.analysisSource);
+  const evaluated = source !== 'MANUAL' && (source != null || !!r.summary || !!r.locked || st === 'REQUESTED' || st === 'APPROVED' || (r.conflicts?.length ?? 0) > 0);
+  const strs = (v: unknown) => (Array.isArray(v) ? v.map(String) : []);
   return {
     ...base,
     caseId: r.id,
@@ -744,6 +908,12 @@ export function fromRecord(r: CaseRecord, opts: { student: boolean }): ConsultSt
     agreedFormula: r.agreedFormula ?? '',
     bucketSummary: r.summary ?? null,
     prescribedProducts: r.prescribedProducts ?? [],
+    aiIssuesPresent: strs(r.issuesPresent),
+    aiWhatToDoToday: typeof r.whatToDoToday === 'string' ? r.whatToDoToday : '',
+    aiDietSuggestions: strs(r.foodAndDietSuggestions),
+    aiTreatmentSuggestions: strs(r.treatmentSuggestions),
+    maintenanceCycle: typeof r.maintenanceCycle === 'string' ? r.maintenanceCycle : '',
+    analysisSource: source ?? (evaluated ? 'AI' : null),
     clientConfidence: r.clientConfidence ?? 5,
     stylistConfidence: r.proConfidence ?? 5,
     assignedChairNumber: r.assignedChairNumber ?? 1,
@@ -763,7 +933,6 @@ export function fromRecord(r: CaseRecord, opts: { student: boolean }): ConsultSt
 
 /** Results of POST /ai/consultation/evaluate (ConsultationAiService._applyAiResults). */
 export function applyAiResults(s: ConsultState, json: Record<string, unknown>): ConsultState {
-  const men = isMen(s);
   const num = (v: unknown) => (typeof v === 'number' ? v : typeof v === 'string' && v.trim() && !Number.isNaN(Number(v)) ? Number(v) : null);
   const strList = (v: unknown) => (Array.isArray(v) ? v.map((x) => String(x)) : null);
   const str = (v: unknown) => (typeof v === 'string' ? v : null);
@@ -776,9 +945,9 @@ export function applyAiResults(s: ConsultState, json: Record<string, unknown>): 
         action: str(c?.action) ?? '',
       }))
     : [];
-  const agreed = str(json.agreedFormula) ?? (men ? 'Precision Fade with Matte Texture Finish' : 'Custom Dimensional Lift + Bond Protector');
-  const products = strList(json.prescribedProducts) ?? (men ? ['Matte Texture Clay', 'Sulfate-Free Beard & Scalp Wash'] : ['Bond Building Treatment', 'Color Protect Shampoo']);
-  const maintenance = str(json.maintenanceCycle) ?? (men ? 'Barber visit every 2–3 weeks' : 'Salon visit every 8–10 weeks');
+  const agreed = str(json.agreedFormula) ?? defaultFormula(s);
+  const products = strList(json.prescribedProducts) ?? defaultProducts(s);
+  const maintenance = str(json.maintenanceCycle) ?? defaultMaintenance(s);
   const whatToDo = str(json.whatToDoToday) ?? '';
   const rawSummary = str(json.consultationSummary);
   const clientSummary = rawSummary
@@ -814,6 +983,11 @@ export function applyAiResults(s: ConsultState, json: Record<string, unknown>): 
     aiDietSuggestions: diet ?? s.aiDietSuggestions,
     aiTreatmentSuggestions: treatments ?? s.aiTreatmentSuggestions,
     aiClientSummary: clientSummary || s.aiClientSummary,
+    analysisSource: 'AI',
+    isIssuesEditedByStylist: false,
+    isWhatToDoEditedByStylist: false,
+    isDietEditedByStylist: false,
+    isTreatmentEditedByStylist: false,
     isAiEvaluating: false,
     hasAiEvaluated: true,
     isAiKeyMissing: false,
@@ -825,11 +999,25 @@ export function applyAiResults(s: ConsultState, json: Record<string, unknown>): 
 export function applyApprovedResults(s: ConsultState, c: Record<string, unknown> | null | undefined): ConsultState {
   if (!c) return s;
   const n = { ...s };
+  const src = asSource(c.analysisSource);
+  if (src) n.analysisSource = src;
   if (typeof c.agreedFormula === 'string') n.agreedFormula = c.agreedFormula;
   if (typeof c.clarityScore === 'number') {
     n.aiClarityScore = Math.round(c.clarityScore);
-    n.hasAiEvaluated = true;
+    if (n.analysisSource !== 'MANUAL') n.hasAiEvaluated = true;
   }
+  const strs = (v: unknown) => (Array.isArray(v) ? v.map(String) : null);
+  if (Array.isArray(c.conflicts)) {
+    n.aiConflicts = (c.conflicts as Record<string, unknown>[]).map((x) => ({
+      title: String(x?.title ?? 'Safety note'), severity: String(x?.severity ?? 'Notice'), desc: String(x?.desc ?? ''), action: String(x?.action ?? ''),
+    }));
+  }
+  if (typeof c.clientSummary === 'string') n.aiClientSummary = c.clientSummary;
+  n.aiIssuesPresent = strs(c.issuesPresent) ?? n.aiIssuesPresent;
+  n.aiTreatmentSuggestions = strs(c.treatmentSuggestions) ?? n.aiTreatmentSuggestions;
+  n.aiDietSuggestions = strs(c.foodAndDietSuggestions) ?? n.aiDietSuggestions;
+  if (typeof c.whatToDoToday === 'string') n.aiWhatToDoToday = c.whatToDoToday;
+  if (typeof c.maintenanceCycle === 'string') n.maintenanceCycle = c.maintenanceCycle;
   if (c.summary && typeof c.summary === 'object') {
     const m = c.summary as Record<string, unknown>;
     n.bucketSummary = {
@@ -885,6 +1073,13 @@ export function fieldLabel(key: string): string {
     service: 'service',
     servicePrice: 'price',
     durationMinutes: 'duration',
+    issuesPresent: 'issues',
+    whatToDoToday: 'in-chair plan',
+    foodAndDietSuggestions: 'food advice',
+    treatmentSuggestions: 'at-home care',
+    maintenanceCycle: 'maintenance',
+    analysisSource: 'analysis source',
+    clientSummary: 'client summary',
   };
   return m[key] ?? key;
 }

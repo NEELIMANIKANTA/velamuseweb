@@ -6,16 +6,12 @@ import { ArrowLeft, EyeOff } from 'lucide-react';
 import { errorText } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { dateTime, usd } from '@/lib/format';
-import { Banner, Card, Empty, ErrorState, Field, PageHeader, Section, Spinner, useToast } from '@/components/ui';
+import { Banner, Card, Empty, ErrorState, Field, PageHeader, Pill, Section, Spinner, useToast } from '@/components/ui';
 import { consultApi } from './data';
-import { BUCKET_KEYS, type Buckets, type CaseRecord, type Supervision } from './model';
-import { RiskItem } from './parts';
+import { BUCKET_KEYS, BUCKET_TITLES, sourceLabel, type Buckets, type CaseRecord, type Conflict, type Supervision } from './model';
+import { ConflictsField, ListField } from './ManualAnalysis';
 import { SendBackModal } from './Supervision';
 import './consult.css';
-
-const LABELS: Record<keyof Buckets, string> = {
-  serviceToday: 'Service today', targetShape: 'Target look', maintenance: 'Maintenance', atHomeRoutine: 'At-home routine', roadmap: 'Roadmap', investment: 'Investment',
-};
 
 export default function ConsultReview() {
   const { id = '' } = useParams();
@@ -59,14 +55,39 @@ function ReviewForm({ item }: { item: Supervision }) {
   const [buckets, setBuckets] = useState<Record<keyof Buckets, string>>(() =>
     Object.fromEntries(BUCKET_KEYS.map((k) => [k, origSummary[k] ?? ''])) as Record<keyof Buckets, string>);
   const [sendBack, setSendBack] = useState(false);
+  const strs = (v: unknown) => (Array.isArray(v) ? v.map(String) : []);
+  const origConflicts: Conflict[] = c.conflicts ?? [];
+  const [conflicts, setConflicts] = useState<Conflict[]>(() => origConflicts.map((x) => ({ ...x })));
+  const [products, setProducts] = useState<string[]>(() => strs(c.prescribedProducts));
+  const [issues, setIssues] = useState<string[]>(() => strs(c.issuesPresent));
+  const [today, setToday] = useState(c.whatToDoToday ?? '');
+  const [treatments, setTreatments] = useState<string[]>(() => strs(c.treatmentSuggestions));
+  const [diet, setDiet] = useState<string[]>(() => strs(c.foodAndDietSuggestions));
+  const [maintenance, setMaintenance] = useState(c.maintenanceCycle ?? '');
 
   /** Only the fields the supervisor actually changed (the server keeps everything else). */
   function edited(): Record<string, unknown> {
     const orig = (v?: string | null) => (v ?? '').trim();
     const summary = Object.fromEntries(BUCKET_KEYS.map((k) => [k, buckets[k].trim()]));
     const summaryChanged = BUCKET_KEYS.some((k) => orig(origSummary[k]) !== summary[k]);
+    const list = (l: string[]) => l.map((x) => x.trim()).filter(Boolean);
+    const sameList = (a: string[], b: unknown) => JSON.stringify(list(a)) === JSON.stringify(list(strs(b)));
+    const cleanRisks = conflicts
+      .map((x) => ({ title: x.title.trim(), severity: x.severity || 'Notice', desc: x.desc.trim(), action: x.action.trim() }))
+      .filter((x) => x.title || x.desc || x.action)
+      .map((x) => ({ ...x, title: x.title || 'Safety note' }));
+    const out: Record<string, unknown> = {
+      ...(JSON.stringify(cleanRisks) !== JSON.stringify(origConflicts) ? { conflicts: cleanRisks } : {}),
+      ...(!sameList(products, c.prescribedProducts) ? { prescribedProducts: list(products) } : {}),
+      ...(!sameList(issues, c.issuesPresent) ? { issuesPresent: list(issues) } : {}),
+      ...(today.trim() !== orig(c.whatToDoToday) ? { whatToDoToday: today.trim() } : {}),
+      ...(!sameList(treatments, c.treatmentSuggestions) ? { treatmentSuggestions: list(treatments) } : {}),
+      ...(!sameList(diet, c.foodAndDietSuggestions) ? { foodAndDietSuggestions: list(diet) } : {}),
+      ...(maintenance.trim() !== orig(c.maintenanceCycle) ? { maintenanceCycle: maintenance.trim() } : {}),
+    };
     return {
       id: c.id,
+      ...out,
       ...(formula.trim() !== orig(c.agreedFormula) ? { agreedFormula: formula.trim() } : {}),
       ...(conclusion.trim() !== origConclusion.trim() ? { stylistConclusion: conclusion.trim() } : {}),
       ...(notes.trim() !== orig(c.notes) ? { notes: notes.trim() } : {}),
@@ -75,8 +96,15 @@ function ReviewForm({ item }: { item: Supervision }) {
     };
   }
 
+  /** The approval payload: an AI result the supervisor changed becomes 'AI_EDITED'. */
+  function approval(): Record<string, unknown> {
+    const e = edited();
+    const changed = Object.keys(e).some((k) => k !== 'id' && k !== 'notes');
+    return changed && c.analysisSource === 'AI' ? { ...e, analysisSource: 'AI_EDITED' } : e;
+  }
+
   const decide = useMutation({
-    mutationFn: ({ approve, note }: { approve: boolean; note?: string }) => consultApi.decide(item.id, approve, note, approve ? edited() : undefined),
+    mutationFn: ({ approve, note }: { approve: boolean; note?: string }) => consultApi.decide(item.id, approve, note, approve ? approval() : undefined),
     onSuccess: (_, v) => {
       toast(v.approve ? 'Approved. The student can now go through the plan with the client.' : 'Sent back to the student.');
       qc.invalidateQueries({ queryKey: ['consult'] });
@@ -85,7 +113,6 @@ function ReviewForm({ item }: { item: Supervision }) {
     onError: (e) => toast(errorText(e), true),
   });
 
-  const conflicts = c.conflicts ?? [];
   return (
     <>
       <PageHeader
@@ -97,10 +124,12 @@ function ReviewForm({ item }: { item: Supervision }) {
       <div className="stack-lg" style={{ maxWidth: 860 }}>
         <Banner tone="info"><EyeOff size={18} /> The client sees this plan only after you approve. Correct anything below first.</Banner>
 
-        <Section title="Risks found" count={conflicts.length}>
-          {conflicts.length === 0 ? <p className="small muted">No risks flagged.</p> : (
-            <div className="stack">{conflicts.map((x, i) => <RiskItem key={i} c={x} />)}</div>
-          )}
+        {c.analysisSource && (
+          <p className="small muted">Analysis: <Pill tone={c.analysisSource === 'MANUAL' ? 'neutral' : 'info'}>{sourceLabel(c.analysisSource)}</Pill></p>
+        )}
+
+        <Section title="Risks found (you can edit)" count={conflicts.length}>
+          <Card><ConflictsField id="rv-risks" items={conflicts} onChange={setConflicts} /></Card>
         </Section>
 
         {c.imageAnalysisNotes && (
@@ -128,6 +157,23 @@ function ReviewForm({ item }: { item: Supervision }) {
               <Field label="Notes for the chair" htmlFor="rv-notes">
                 <textarea id="rv-notes" className="textarea" rows={3} value={notes} onChange={(e) => setNotes(e.target.value)} />
               </Field>
+              <Field label="In-chair plan" htmlFor="rv-today">
+                <textarea id="rv-today" className="textarea" rows={3} value={today} onChange={(e) => setToday(e.target.value)} />
+              </Field>
+              <ListField id="rv-products" label="Prescribed products" items={products} onChange={setProducts} addLabel="Add a product" />
+              <Field label="Maintenance cycle" htmlFor="rv-maint">
+                <input id="rv-maint" className="input" value={maintenance} onChange={(e) => setMaintenance(e.target.value)} />
+              </Field>
+            </div>
+          </Card>
+        </Section>
+
+        <Section title="Findings and home care">
+          <Card>
+            <div className="stack">
+              <ListField id="rv-issues" label="Issues present" items={issues} onChange={setIssues} addLabel="Add an issue" multiline />
+              <ListField id="rv-treat" label="At-home treatments" items={treatments} onChange={setTreatments} addLabel="Add a treatment" multiline />
+              <ListField id="rv-diet" label="Food and nutrition advice" items={diet} onChange={setDiet} addLabel="Add advice" multiline />
             </div>
           </Card>
         </Section>
@@ -136,7 +182,7 @@ function ReviewForm({ item }: { item: Supervision }) {
           <Card>
             <div className="stack">
               {BUCKET_KEYS.map((k) => (
-                <Field key={k} label={LABELS[k]} htmlFor={`rv-${k}`}>
+                <Field key={k} label={BUCKET_TITLES[k]} htmlFor={`rv-${k}`}>
                   <textarea id={`rv-${k}`} className="textarea" rows={2} value={buckets[k]} onChange={(e) => setBuckets((b) => ({ ...b, [k]: e.target.value }))} />
                 </Field>
               ))}

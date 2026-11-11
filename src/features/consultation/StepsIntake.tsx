@@ -11,6 +11,7 @@ import {
   type ConsultState, type Gender, type Photo, type ServiceLite,
 } from './model';
 import { imageToJpegBase64, jpegSrc, Label, ManyOf, NextBar, OneOf, Range, StepHead, toggle } from './parts';
+import { MAN_BUN, useConsultOptions, withChosen, type OptionItem } from './options';
 
 export interface StepProps {
   s: ConsultState;
@@ -34,7 +35,7 @@ export function Step01({ s, set, next, back }: StepProps) {
   const [editing, setEditing] = useState(false);
   const list = services.data ?? [];
   const shown = servicesFor(list, s.clientGender);
-  const languages = ['English', 'Hindi', 'Spanish', 'French'];
+  const languages = withChosen(useConsultOptions().labels('intake.languages'), s.language);
   return (
     <div className="cs-step">
       <StepHead badge="Screen 01 • Intake initialization" title="Start Consultation" sub="Verify client identity and select the service scope for this salon session." />
@@ -147,17 +148,13 @@ function EditClient({ open, s, set, onClose }: { open: boolean; s: ConsultState;
 
 export function Step02({ s, set, next, back }: StepProps) {
   const men = isMen(s);
-  const loves = men
-    ? ['Natural hairline', 'Thick crown density', 'Beard connection', 'Natural texture/wave', 'Jawline contour']
-    : ['Natural wave pattern', 'Healthy roots', 'Current length', 'Natural thickness', 'Hairline shape'];
-  const vibes = men
-    ? ['Sharp & Crisp', 'Executive Clean', 'Textured & Casual', 'Low Maintenance', 'Rugged & Defined', 'Modern Street']
-    : ['Soft', 'Effortless', 'Polished', 'Voluminous', 'Sleek & Chic', 'Bold & Edgy'];
-  const deal = men
-    ? ['No high skin fades', 'No thinning on crown', 'No harsh square hairline', 'No beard length reduction', 'No greasy product finish']
-    : ['No high-maintenance bleaching', 'No short choppy layers', 'No daily styling requirement', 'No thinning shears', 'No warm brassy tones'];
-  const fades = ['Low Taper', 'Mid Fade', 'Skin / Bald Fade', 'Drop Fade', 'Classic Scissor Cut'];
-  const beards = ['Clean Shaven', 'Heavy Stubble', 'Boxed Full Beard', 'Faded Beard', 'Goatee & Mustache', 'Beard Sculpt & Lineup'];
+  const o = useConsultOptions();
+  const loves = withChosen(o.labels(men ? 'vision.loves.men' : 'vision.loves.women'), s.currentLoves);
+  const vibes = withChosen(o.labels(men ? 'vision.vibes.men' : 'vision.vibes.women'), s.selectedVibes);
+  const deal = withChosen(o.labels(men ? 'vision.dealbreakers.men' : 'vision.dealbreakers.women'), s.dealbreakers);
+  const fades = withChosen(o.labels('vision.fades'), s.fadeProfile);
+  // Step 04's beard routine writes the same answer; don't show its choice here as an extra chip.
+  const beards = withChosen(o.labels('vision.beards'), s.beardStyle, o.labels('lifestyle.men.beardRoutine'));
   const v = s.transformationLevel;
   const tLabel = men ? (v <= 1.5 ? 'Clean Maintenance' : v <= 3.5 ? 'Taper & Restyle' : 'Complete Restyle') : v <= 1.5 ? 'Subtle Refresh' : v <= 3.5 ? 'Moderate Evolution' : 'Dramatic Overhaul';
   return (
@@ -211,8 +208,9 @@ const SLOTS: { key: Slot; title: string; empty: string; hint: string; dialog: st
 export function Step03({ s, set, next, back }: StepProps) {
   const toast = useToast();
   const men = isMen(s);
-  const likes = men ? ['Clean Skin Fade', 'Textured Crop', 'Beard Blending', 'Natural Hairline', 'Matte Finish', 'Tapered Neckline'] : ['Face Framing', 'Caramel Tone', 'Soft Volume', 'Blended Roots', 'Glossy Finish', 'Curtain Fringe'];
-  const dislikes = men ? ['Sharp Square Lineup', 'Thinning Crown Exposure', 'Overly High Fade', 'Patchy Cheeks', 'Greasy Finish'] : ['Ashy Grey', 'Wispy Bangs', 'Blunt Ends', 'Choppy Layers', 'High Maintenance'];
+  const o = useConsultOptions();
+  const likes = o.labels(men ? 'inspiration.likes.men' : 'inspiration.likes.women');
+  const dislikes = o.labels(men ? 'inspiration.dislikes.men' : 'inspiration.dislikes.women');
   const [tag, setTag] = useState('');
   const customLikes = s.likedFeatures.filter((f) => !likes.includes(f));
   const customDislikes = s.dislikedFeatures.filter((f) => !dislikes.includes(f));
@@ -332,6 +330,8 @@ function PhotoSlot({ slot, photo, onSet }: { slot: (typeof SLOTS)[number]; photo
 export function Step04({ s, set, next, back }: StepProps) {
   const men = isMen(s);
   const f = <K extends keyof ConsultState>(k: K) => (v: ConsultState[K]) => set((p) => ({ ...p, [k]: v }));
+  const o = useConsultOptions();
+  const beardRoutine = withChosen(o.labels('lifestyle.men.beardRoutine'), s.beardStyle, o.labels('vision.beards'));
   return (
     <div className="cs-step">
       <StepHead badge="Screen 04 • Lifestyle reality check" title={men ? "Men's Real-Life Grooming Routine" : 'Your Hair in Real Life'}
@@ -346,30 +346,30 @@ export function Step04({ s, set, next, back }: StepProps) {
       </div>
       {men ? (
         <>
-          <div><Label>Hair length profile</Label><OneOf label="Hair length" options={['Short Fade / Taper', 'Medium Texture / Crop', 'Long Hair / Man Bun']} value={s.menHairLength} onChange={f('menHairLength')} /></div>
-          {s.menHairLength === 'Long Hair / Man Bun' && (
+          <div><Label>Hair length profile</Label><OneOf label="Hair length" options={withChosen(o.labels('lifestyle.men.hairLength'), s.menHairLength)} value={s.menHairLength} onChange={f('menHairLength')} /></div>
+          {s.menHairLength === MAN_BUN && (
             <div className="card warm">
               <Label>Man bun & top knot preferences</Label>
               <p className="small muted" style={{ marginBottom: 8 }}>How often do you tie up into a man bun?</p>
-              <OneOf label="Man bun frequency" options={['Daily', 'Workouts only', 'Occasionally']} value={s.ponytailFrequency} onChange={f('ponytailFrequency')} />
+              <OneOf label="Man bun frequency" options={withChosen(o.labels('lifestyle.men.manBunFrequency'), s.ponytailFrequency)} value={s.ponytailFrequency} onChange={f('ponytailFrequency')} />
               <div className="row between" style={{ marginTop: 12 }}>
                 <div><p className="bold small">Must front perimeter reach the man bun cleanly?</p><p className="tiny muted">Stylist will preserve top length rather than trimming front short</p></div>
                 <Switch label="Front must reach the man bun" checked={s.frontMustReachPonytail} onChange={f('frontMustReachPonytail')} />
               </div>
             </div>
           )}
-          <div><Label>Shampoo & scalp wash frequency</Label><OneOf label="Wash frequency" options={['Daily Shampoo Wash', '2-3x / week (Balanced)', 'Water Only / Co-Wash']} value={s.menWashFrequency} onChange={f('menWashFrequency')} /></div>
-          <div><Label>Workout & scalp sweat frequency</Label><OneOf label="Sweat frequency" options={['Daily Heavy Sweat (Gym/Run)', '2-3x / week Active', 'Light / Rare']} value={s.workoutSweatFrequency} onChange={f('workoutSweatFrequency')} /></div>
+          <div><Label>Shampoo & scalp wash frequency</Label><OneOf label="Wash frequency" options={withChosen(o.labels('lifestyle.men.washFrequency'), s.menWashFrequency)} value={s.menWashFrequency} onChange={f('menWashFrequency')} /></div>
+          <div><Label>Workout & scalp sweat frequency</Label><OneOf label="Sweat frequency" options={withChosen(o.labels('lifestyle.men.sweatFrequency'), s.workoutSweatFrequency)} value={s.workoutSweatFrequency} onChange={f('workoutSweatFrequency')} /></div>
           <div><Label>Helmet, hardhat or cap wear</Label>
             <p className="small muted" style={{ marginBottom: 8 }}>Important: Crown and temple friction affects fade longevity and causes sweat buildup.</p>
-            <OneOf label="Cap or helmet" options={['Daily Motorcycle / Sports Cap', 'Occasionally Outdoors', 'Never / Rare']} value={s.capHelmetUsage} onChange={f('capHelmetUsage')} /></div>
-          <div><Label>Daily styling product preferred</Label><OneOf label="Styling product" options={['Matte Clay', 'Pomade / High Shine', 'Texture Paste / Powder', 'Beard Oil Only', 'No Product']} value={s.groomingProduct} onChange={f('groomingProduct')} /></div>
-          <div><Label>Beard & shave routine</Label><OneOf label="Beard routine" options={['Full Beard Grooming', 'Short Stubble Care', 'Clean Shaved (Razor Care)', 'No Facial Hair']} value={s.beardStyle} onChange={f('beardStyle')} /></div>
+            <OneOf label="Cap or helmet" options={withChosen(o.labels('lifestyle.men.capHelmet'), s.capHelmetUsage)} value={s.capHelmetUsage} onChange={f('capHelmetUsage')} /></div>
+          <div><Label>Daily styling product preferred</Label><OneOf label="Styling product" options={withChosen(o.labels('lifestyle.men.stylingProduct'), s.groomingProduct)} value={s.groomingProduct} onChange={f('groomingProduct')} /></div>
+          <div><Label>Beard & shave routine</Label><OneOf label="Beard routine" options={beardRoutine} value={s.beardStyle} onChange={f('beardStyle')} /></div>
         </>
       ) : (
         <>
-          <div><Label>Ponytail & tie frequency</Label><OneOf label="Ponytail frequency" options={['Daily', '2-3x / week', 'Rarely / Special Occasions', 'Never']} value={s.ponytailFrequency} onChange={f('ponytailFrequency')} /></div>
-          <div><Label>Ponytail height</Label><OneOf label="Ponytail height" options={['High Crown', 'Mid-Height', 'Low Nape']} value={s.ponytailHeight} onChange={f('ponytailHeight')} /></div>
+          <div><Label>Ponytail & tie frequency</Label><OneOf label="Ponytail frequency" options={withChosen(o.labels('lifestyle.women.ponytailFrequency'), s.ponytailFrequency)} value={s.ponytailFrequency} onChange={f('ponytailFrequency')} /></div>
+          <div><Label>Ponytail height</Label><OneOf label="Ponytail height" options={withChosen(o.labels('lifestyle.women.ponytailHeight'), s.ponytailHeight)} value={s.ponytailHeight} onChange={f('ponytailHeight')} /></div>
           <div className={`card ${s.frontMustReachPonytail ? 'warm' : ''}`}>
             <div className="row between">
               <div>
@@ -381,8 +381,8 @@ export function Step04({ s, set, next, back }: StepProps) {
               <Switch label="Front pieces must reach the hair tie" checked={s.frontMustReachPonytail} onChange={f('frontMustReachPonytail')} />
             </div>
           </div>
-          <div><Label>Heat tool frequency</Label><OneOf label="Heat tools" options={['Daily Flat Iron / Curling Wand', 'Blow Dryer 2-3x / week', 'Occasional Styling Only', 'Air Dry Only (Heat-free)']} value={s.heatToolUsage} onChange={f('heatToolUsage')} /></div>
-          <div><Label>Hair wash cadence</Label><OneOf label="Wash cadence" options={['Daily Wash', 'Every 2-3 Days', 'Once Weekly']} value={s.womenWashFrequency} onChange={f('womenWashFrequency')} /></div>
+          <div><Label>Heat tool frequency</Label><OneOf label="Heat tools" options={withChosen(o.labels('lifestyle.women.heatTools'), s.heatToolUsage)} value={s.heatToolUsage} onChange={f('heatToolUsage')} /></div>
+          <div><Label>Hair wash cadence</Label><OneOf label="Wash cadence" options={withChosen(o.labels('lifestyle.women.washCadence'), s.womenWashFrequency)} value={s.womenWashFrequency} onChange={f('womenWashFrequency')} /></div>
         </>
       )}
       <NextBar onBack={back} onNext={next} label="Next: Hair History" />
@@ -392,35 +392,28 @@ export function Step04({ s, set, next, back }: StepProps) {
 
 // ------------------------------------------------------------------ 05
 
-const TREATMENTS: { name: string; risk: string; desc: string }[] = [
-  { name: 'Box Dark Dye (6-12 months ago)', risk: 'Critical', desc: 'Contains heavy metallic dyes; lift resistant; causes horizontal brass banding' },
-  { name: 'Balayage / Bleach Highlights (Past year)', risk: 'Medium', desc: 'Pre-lightened mid-shaft and ends; requires low-developer overlapping protection' },
-  { name: 'Keratin / Amino Smoothing Treatment', risk: 'Low', desc: 'Protein seal on cuticle; can resist semi-permanent gloss penetration' },
-  { name: 'Henna or Herbal Plant Compound', risk: 'Critical', desc: 'Metallic salts react violently with alkaline persulfates; smoke & melting risk' },
-  { name: 'Permanent Wave / Chemical Perm', risk: 'High', desc: 'Altered cystine bonds; fragile elasticity under tension or heat' },
-  { name: 'Chemical Relaxer / Japanese Straightening', risk: 'Critical', desc: 'Sodium hydroxide or thioglycolate bonds; high risk of chemical shear if bleached' },
-  { name: 'Virgin Hair (Zero Chemical History)', risk: 'Safe', desc: 'Intact cuticle and natural cortex; predictable lift and processing time' },
-];
-
-const riskTone = (r: string) => (r === 'Critical' || r === 'High' ? 'danger' : r === 'Medium' ? 'warn' : r === 'Low' ? 'info' : 'ok') as 'danger' | 'warn' | 'info' | 'ok';
+const riskTone = (r?: string | null) => (r === 'Critical' || r === 'High' ? 'danger' : r === 'Medium' ? 'warn' : r === 'Low' ? 'info' : 'ok') as 'danger' | 'warn' | 'info' | 'ok';
 
 export function Step05({ s, set, next, back }: StepProps) {
+  const list = useConsultOptions().items('history.treatments');
+  // Earlier answers that are no longer in the list still show (without a risk level).
+  const treatments: OptionItem[] = [...list, ...s.chemicalHistory.filter((h) => h && !list.some((t) => t.label === h)).map((label) => ({ label }))];
   return (
     <div className="cs-step">
       <StepHead badge="Screen 05 • Chemical timeline" title="Hair History Timeline" sub="Disclose past chemical treatments to ensure safe formulation and prevent structural breakage." />
       <div className="cs-options" role="group" aria-label="Chemical history">
-        {TREATMENTS.map((t) => {
-          const on = s.chemicalHistory.includes(t.name);
+        {treatments.map((t) => {
+          const on = s.chemicalHistory.includes(t.label);
           const tone = riskTone(t.risk);
           return (
-            <button key={t.name} type="button" className={`cs-option cs-risk ${tone}`} aria-pressed={on} onClick={() => set((p) => ({ ...p, chemicalHistory: toggle(p.chemicalHistory, t.name) }))}>
+            <button key={t.label} type="button" className={`cs-option cs-risk ${tone}`} aria-pressed={on} onClick={() => set((p) => ({ ...p, chemicalHistory: toggle(p.chemicalHistory, t.label) }))}>
               {on ? <CheckCircle2 size={20} color="var(--bronze)" /> : <Circle size={20} color="var(--soft)" />}
               <div className="grow">
                 <div className="row between wrap" style={{ alignItems: 'flex-start' }}>
-                  <p className="bold" style={{ minWidth: 0 }}>{t.name}</p>
-                  <Pill tone={tone}>{t.risk.toUpperCase()}</Pill>
+                  <p className="bold" style={{ minWidth: 0 }}>{t.label}</p>
+                  {t.risk && <Pill tone={tone}>{t.risk.toUpperCase()}</Pill>}
                 </div>
-                <p className="small muted">{t.desc}</p>
+                {t.desc && <p className="small muted">{t.desc}</p>}
               </div>
             </button>
           );
@@ -435,7 +428,11 @@ export function Step05({ s, set, next, back }: StepProps) {
 
 export function Step06({ s, set, next, back }: StepProps) {
   const danger = s.elasticityScore <= 2;
-  const radio = (opts: string[], value: string, key: 'porosity' | 'density', label: string) => (
+  const opt = useConsultOptions();
+  // Porosity and density keep only the first word ("High", "Fine"): the safety rules read that.
+  const radio = (list: string[], value: string, key: 'porosity' | 'density', label: string) => {
+    const opts = value && !list.some((x) => x.split(' ')[0].toLowerCase() === value.toLowerCase()) ? [...list, value] : list;
+    return (
     <div className="cs-options" role="radiogroup" aria-label={label}>
       {opts.map((o) => {
         const raw = o.split(' ')[0];
@@ -448,7 +445,8 @@ export function Step06({ s, set, next, back }: StepProps) {
         );
       })}
     </div>
-  );
+    );
+  };
   return (
     <div className="cs-step">
       <StepHead badge="Screen 06 • Professional diagnosis (hands-on)" title="Tactile Physical Assessment"
@@ -461,10 +459,10 @@ export function Step06({ s, set, next, back }: StepProps) {
         <Range id="el" label="Elasticity level" value={s.elasticityScore} min={1} max={5} step={1} onChange={(v) => set((p) => ({ ...p, elasticityScore: v }))} left="1: Snaps" right="5: Rebound" />
         <p className="tiny muted" style={{ textAlign: 'center' }}>3: Moderate</p>
       </div>
-      <div><Label>Cuticle porosity</Label>{radio(['Low (Resistant)', 'Medium (Balanced)', 'High (Porous / Over-processed)'], s.porosity, 'porosity', 'Cuticle porosity')}</div>
-      <div><Label>Hair strand density</Label>{radio(['Fine (Fragile)', 'Medium (Average)', 'Coarse (Heavy / Thick)'], s.density, 'density', 'Hair density')}</div>
+      <div><Label>Cuticle porosity</Label>{radio(opt.labels('assessment.porosity'), s.porosity, 'porosity', 'Cuticle porosity')}</div>
+      <div><Label>Hair strand density</Label>{radio(opt.labels('assessment.density'), s.density, 'density', 'Hair density')}</div>
       <div><Label>Scalp health</Label>
-        <OneOf label="Scalp health" options={['Healthy / Normal', 'Sensitive / Reactive', 'Flaking / Dry', 'Oily']} value={s.scalpHealth} onChange={(v) => set((p) => ({ ...p, scalpHealth: v }))} /></div>
+        <OneOf label="Scalp health" options={withChosen(opt.labels('assessment.scalp'), s.scalpHealth)} value={s.scalpHealth} onChange={(v) => set((p) => ({ ...p, scalpHealth: v }))} /></div>
       <div className="card">
         <div className="row between wrap">
           <label className="cs-label" htmlFor="lvl" style={{ margin: 0 }}>Natural base level</label>

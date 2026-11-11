@@ -29,6 +29,10 @@ export interface AiConfig {
   /** "admin" (set in the app), "server" (server secrets) or "none" */
   geminiKeySource: string;
   openAiKeySource: string;
+  /** false = staff write the consultation analysis themselves (all salons). */
+  aiEnabled?: boolean;
+  /** Salons where the AI is off. */
+  disabledSalonIds?: number[];
 }
 
 export interface StorageHealth {

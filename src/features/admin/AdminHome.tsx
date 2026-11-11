@@ -3,7 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import {
   AlertCircle, Armchair, Bot, CalendarDays, CheckCircle2, ChevronRight, Clock, FileClock, LayoutGrid, MapPin, MoreHorizontal, Plane, RefreshCw,
-  Scissors, Store,
+  GraduationCap, ListTree, Scissors, Store,
 } from 'lucide-react';
 import { api, errorText } from '@/lib/api';
 import { time12 } from '@/lib/format';
@@ -121,7 +121,9 @@ const AREAS: { icon: ReactNode; title: string; subtitle: string; to: string }[] 
   { icon: <Plane size={20} />, title: 'Leave requests', subtitle: 'All salons', to: '/app/approvals' },
   { icon: <Scissors size={20} />, title: 'Services', subtitle: 'Menu for every salon', to: '/app/services' },
   { icon: <CalendarDays size={20} />, title: 'Bookings', subtitle: 'All salons', to: '/app/bookings' },
-  { icon: <Bot size={20} />, title: 'AI settings', subtitle: 'Provider and keys', to: '/app/ai' },
+  { icon: <GraduationCap size={20} />, title: 'Academy', subtitle: 'Lessons and grading', to: '/app/academy' },
+  { icon: <Bot size={20} />, title: 'AI settings', subtitle: 'Provider, keys, on/off', to: '/app/ai' },
+  { icon: <ListTree size={20} />, title: 'Consultation questions', subtitle: 'Choices in steps 1 to 6', to: '/app/consult-options' },
   { icon: <FileClock size={20} />, title: 'Audit log', subtitle: 'Who did what', to: '/app/audit' },
   { icon: <LayoutGrid size={20} />, title: 'More tools', subtitle: 'Categories, app versions, storage', to: '/app/tools' },
 ];

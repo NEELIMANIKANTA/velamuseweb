@@ -1,10 +1,10 @@
 import { useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { AlertCircle, Brain, CheckCircle2, ClipboardPaste, Eye, EyeOff, ImageIcon, MessageCircle, Save, Sparkles, Zap } from 'lucide-react';
+import { AlertCircle, Brain, CheckCircle2, ClipboardPaste, Eye, EyeOff, ImageIcon, MessageCircle, Power, Save, Sparkles, Store, Zap } from 'lucide-react';
 import { api, ApiError, errorText } from '@/lib/api';
 import { hasRole, useAuth } from '@/lib/auth';
 import { Banner, Card, Empty, ErrorState, Field, PageHeader, Pill, Spinner, Switch, useToast } from '@/components/ui';
-import type { AiConfig } from './shared';
+import { useSalons, type AiConfig } from './shared';
 import './admin.css';
 
 type Provider = 'gemini' | 'openai';
@@ -30,8 +30,92 @@ export default function AiSettings() {
   return (
     <>
       <PageHeader eyebrow="Admin" title="AI settings" sub="Provider, model and keys for the consultation AI." />
-      {q.isLoading ? <Spinner /> : q.error ? <ErrorState error={errorText(q.error)} onRetry={() => q.refetch()} /> : q.data && <AiForm cfg={q.data} />}
+      {q.isLoading ? <Spinner /> : q.error ? <ErrorState error={errorText(q.error)} onRetry={() => q.refetch()} /> : q.data && (
+        <div className="stack-lg">
+          <AiSwitches cfg={q.data} />
+          <AiForm cfg={q.data} />
+        </div>
+      )}
     </>
+  );
+}
+
+/** AI on/off for all salons and per salon. Each switch saves straight away (PUT /ai/config). */
+function AiSwitches({ cfg }: { cfg: AiConfig }) {
+  const qc = useQueryClient();
+  const toast = useToast();
+  const salons = useSalons();
+  const [on, setOn] = useState(cfg.aiEnabled !== false);
+  const [off, setOff] = useState<number[]>(cfg.disabledSalonIds ?? []);
+  const offKey = (cfg.disabledSalonIds ?? []).join(',');
+  useEffect(() => {
+    setOn(cfg.aiEnabled !== false);
+    setOff(cfg.disabledSalonIds ?? []);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [cfg.aiEnabled, offKey]);
+
+  const save = useMutation({
+    mutationFn: (body: { aiEnabled?: boolean; disabledSalonIds?: number[] }) => api.put<AiConfig>('/ai/config', body),
+    onSuccess: (d, body) => {
+      if (d) qc.setQueryData<AiConfig>(['admin', 'ai-config'], (old) => (old ? { ...old, aiEnabled: d.aiEnabled, disabledSalonIds: d.disabledSalonIds } : d));
+      toast(body.aiEnabled === false ? 'AI analysis is now off for all salons.' : body.aiEnabled ? 'AI analysis is now on.' : 'Salon setting saved.');
+    },
+    onError: (e) => {
+      setOn(cfg.aiEnabled !== false);
+      setOff(cfg.disabledSalonIds ?? []);
+      toast(e instanceof ApiError && e.status === 403 ? 'Only admins can change AI settings.' : errorText(e), true);
+    },
+  });
+
+  const setAll = (v: boolean) => {
+    setOn(v);
+    save.mutate({ aiEnabled: v });
+  };
+  const setSalon = (id: number, isOff: boolean) => {
+    const next = isOff ? [...off.filter((x) => x !== id), id] : off.filter((x) => x !== id);
+    setOff(next);
+    save.mutate({ disabledSalonIds: next });
+  };
+  const list = salons.data ?? [];
+
+  return (
+    <Card>
+      <div className="row" style={{ gap: 12 }}>
+        <span className="adm-ico" aria-hidden="true"><Power size={20} /></span>
+        <div className="grow" style={{ minWidth: 0 }}>
+          <div className="row wrap" style={{ gap: 8 }}>
+            <p className="bold">AI analysis</p>
+            <Pill tone={on ? 'ok' : 'neutral'}>{on ? 'On' : 'Off'}</Pill>
+          </div>
+          <p className="small muted">When off, staff write the analysis themselves at step 7.</p>
+        </div>
+        <Switch label="AI analysis for all salons" checked={on} disabled={save.isPending} onChange={setAll} />
+      </div>
+      <hr className="sep" />
+      <p className="label" style={{ marginBottom: 8 }}>Off for one salon</p>
+      {!on && <p className="small muted" style={{ marginBottom: 8 }}>The AI is off for every salon right now. These choices apply once it is back on.</p>}
+      {salons.isLoading ? <Spinner /> : salons.error ? (
+        <p className="small muted">{errorText(salons.error)}</p>
+      ) : list.length === 0 ? (
+        <p className="small muted">No salons yet.</p>
+      ) : (
+        <div className="adm-switch-grid">
+          {list.map((sl) => {
+            const isOff = off.includes(sl.salonId);
+            return (
+              <div key={sl.salonId} className="adm-mini">
+                <Store size={16} aria-hidden="true" style={{ color: 'var(--bronze)', flex: '0 0 auto' }} />
+                <span className="grow" style={{ minWidth: 0 }}>
+                  <span className="bold small ellipsis" style={{ display: 'block' }}>{sl.name}</span>
+                  <span className="tiny muted">{isOff ? 'Off for this salon' : on ? 'AI on' : 'Off (all salons)'}</span>
+                </span>
+                <Switch label={`Off for this salon: ${sl.name}`} checked={isOff} disabled={save.isPending} onChange={(v) => setSalon(sl.salonId, v)} />
+              </div>
+            );
+          })}
+        </div>
+      )}
+    </Card>
   );
 }
 
@@ -47,15 +131,14 @@ function AiForm({ cfg }: { cfg: AiConfig }) {
   const [show, setShow] = useState(false);
   const [test, setTest] = useState<{ success: boolean; message: string } | null>(null);
 
-  // After a save the server sends fresh settings; keys go back to blank (they are never sent to the app).
+  // After a save the server sends fresh settings. Only these fields reset the form, so turning the
+  // AI on or off (saved on its own) doesn't throw away unsaved changes here.
   useEffect(() => {
     setProvider(cfg.provider === 'openai' ? 'openai' : 'gemini');
     setGeminiModel(cfg.geminiModel || GEMINI_MODELS[0]);
     setOpenAiModel(cfg.openAiModel || OPENAI_MODELS[0]);
     setMultimodal(cfg.multimodalEnabled);
-    setGeminiKey('');
-    setOpenAiKey('');
-  }, [cfg]);
+  }, [cfg.provider, cfg.geminiModel, cfg.openAiModel, cfg.multimodalEnabled]);
 
   const isGemini = provider === 'gemini';
   const key = isGemini ? geminiKey : openAiKey;
@@ -87,6 +170,9 @@ function AiForm({ cfg }: { cfg: AiConfig }) {
         ...(openAiKey.trim() ? { openAiApiKey: openAiKey.trim() } : {}),
       }),
     onSuccess: (d) => {
+      // Keys go back to blank (they are never sent to the app).
+      setGeminiKey('');
+      setOpenAiKey('');
       if (d) qc.setQueryData(['admin', 'ai-config'], d);
       qc.invalidateQueries({ queryKey: ['admin', 'ai-config'] });
       toast('AI settings saved to the server.');

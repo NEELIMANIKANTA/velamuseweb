@@ -117,3 +117,14 @@
 
 .cs-case-row { display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; gap: 12px; align-items: start; }
 .cs-pager { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-top: 12px; }
+
+/* step 07 written by hand (also the supervisor review) */
+.cs-lf-label { font: 700 13px var(--ui); color: var(--ink); }
+.cs-lf-row { display: flex; gap: 8px; align-items: flex-start; }
+.cs-lf-row .input, .cs-lf-row .textarea { flex: 1; min-width: 0; }
+.cs-lf-row .icon-btn { flex: 0 0 auto; }
+.cs-risk-edit { display: grid; gap: 6px; padding: 10px; border: 1px solid var(--line); border-radius: 12px; background: var(--warm); }
+.cs-risk-edit-top { display: grid; grid-template-columns: minmax(0, 1fr) 130px 44px; gap: 6px; align-items: center; }
+@media (max-width: 480px) { .cs-risk-edit-top { grid-template-columns: minmax(0, 1fr) 44px; } .cs-risk-edit-top .select { grid-column: 1; grid-row: 2; } }
+.cs-ma-h { font: 800 15px var(--ui); color: var(--ink); margin: 0; padding-top: 4px; border-top: 1px solid var(--line); padding-top: 14px; }
+.cs-manual { border-color: var(--champagne); }

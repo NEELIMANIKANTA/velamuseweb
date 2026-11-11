@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { api } from '@/lib/api';
 import type { User } from '@/lib/types';
-import type { CaseRecord, ChairStation, ConsultState, ServiceLite, Supervision } from './model';
+import { emptyState, type CaseRecord, type ChairStation, type ConsultState, type ServiceLite, type Supervision } from './model';
 
 const enc = encodeURIComponent;
 
@@ -40,6 +40,14 @@ export interface AiConfig {
   multimodalEnabled?: boolean;
 }
 
+/** GET /ai/status: whether staff can use the AI for this salon. message is shown as-is when it is off. */
+export interface AiStatus {
+  enabled: boolean;
+  reason: null | 'ADMIN_OFF' | 'SALON_OFF' | 'NO_KEY';
+  message: string | null;
+  provider?: string;
+}
+
 export const hasActiveKey = (c: AiConfig) => ((c.provider ?? '').toLowerCase().includes('open') ? !!c.hasOpenAiKey : !!c.hasGeminiKey);
 
 const salonQuery = (salonId?: number | null) => (salonId != null ? `?salonId=${salonId}` : '');
@@ -65,7 +73,8 @@ export const consultApi = {
   saveChair: (st: ChairStation) => api.put<ChairStation>(`/consultations/chairs/${st.chairNumber}`, st),
   chairCount: (salonId?: number | null) => api.get<number>(`/consultations/chairs/count${salonQuery(salonId)}`),
   aiConfig: () => api.get<AiConfig>('/ai/config'),
-  evaluate: (body: { prompt: string; images: string[]; photoConsent: boolean; consultationId: string }) =>
+  aiStatus: (salonId?: number | null) => api.get<AiStatus>(`/ai/status${salonQuery(salonId)}`),
+  evaluate: (body: { prompt: string; images: string[]; photoConsent: boolean; consultationId: string; salonId?: number | null }) =>
     api.post<Record<string, unknown>>('/ai/consultation/evaluate', body),
   services: (salonId?: number | null) => api.get<ServiceLite[]>(`/catalog/services${salonId && salonId > 0 ? `?salonId=${salonId}` : ''}`),
   searchUsers: (q: string) => api.get<{ users: User[] }>(`/users?page=0&size=10&search=${enc(q)}`),
@@ -133,7 +142,8 @@ export function loadDraft(id: string): ConsultState | null {
   try {
     const raw = sessionStorage.getItem(KEY(id));
     if (!raw) return null;
-    const s = { ...(JSON.parse(raw) as ConsultState), isAiEvaluating: false };
+    // Drafts saved by an older version may miss newer fields.
+    const s: ConsultState = { ...emptyState(), ...(JSON.parse(raw) as Partial<ConsultState>), isAiEvaluating: false };
     mem.set(id, s);
     return s;
   } catch {

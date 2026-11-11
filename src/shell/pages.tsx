@@ -37,6 +37,7 @@ export const PAGES: Record<string, C> = {
   'admin.home': pick(admin, 'AdminHome'),
   'admin.salons': pick(admin, 'Salons'),
   'admin.ai': pick(admin, 'AiSettings'),
+  'admin.consultopts': pick(admin, 'ConsultOptions'),
   'admin.audit': pick(admin, 'AuditLog'),
   'admin.tools': pick(admin, 'Tools'),
 };

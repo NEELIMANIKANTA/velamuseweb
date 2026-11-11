@@ -2,18 +2,20 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
-  AlertTriangle, ChevronDown, ChevronUp, ClipboardCheck, Copy, KeyRound, Pencil, RefreshCw, ShieldCheck, Sparkles, Stethoscope, Utensils, Verified, X, Scissors, Leaf,
+  AlertTriangle, ChevronDown, ChevronUp, ClipboardCheck, Copy, Info, KeyRound, Package, PenLine, Pencil, RefreshCw, ShieldCheck, Sparkles, Stethoscope, Utensils,
+  Verified, X, Scissors, Leaf,
 } from 'lucide-react';
 import { ApiError, errorText } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { usd } from '@/lib/format';
 import { Banner, Card, Field, Modal, Pill, Spinner, Switch, useToast } from '@/components/ui';
-import { consultApi, hasActiveKey } from './data';
+import { consultApi, type AiStatus } from './data';
 import {
-  applyAiResults, applyApprovedResults, applySupervision, clarityScore, detectedConflicts, effectiveClientSummary, effectiveDietSuggestions,
-  effectiveIssuesPresent, effectiveTreatmentSuggestions, effectiveWhatToDoToday, fieldLabel, hasPhoto, hasUploadedImages, isMen,
-  photosSharedWithAi, toCaseRecord, uploadedImageCount, type ConsultState, type Photo,
+  applyAiResults, applyApprovedResults, applyManual, applySupervision, clarityScore, effectiveClientSummary, effectiveDietSuggestions,
+  effectiveIssuesPresent, effectiveTreatmentSuggestions, effectiveWhatToDoToday, fieldLabel, hasPhoto, hasResults, hasUploadedImages, isMen, manualFrom,
+  markEdited, photosSharedWithAi, ruleConflicts, toCaseRecord, uploadedImageCount, type ConsultState, type ManualAnalysis, type Photo,
 } from './model';
+import { ManualAnalysisForm } from './ManualAnalysis';
 import { jpegSrc, Label, NextBar, RiskItem, StepHead } from './parts';
 import { buildDynamicPrompt } from './prompt';
 import type { StepProps } from './StepsIntake';
@@ -35,10 +37,41 @@ export function Step07({ s, set, next, back }: StepProps) {
   const [consentAsk, setConsentAsk] = useState<((v: boolean | null) => void) | null>(null);
   const [edit, setEdit] = useState<null | 'issues' | 'today' | 'diet' | 'treat' | 'conclusion'>(null);
   const [photo, setPhoto] = useState<{ title: string; p: Photo } | null>(null);
+  /** The hand-written analysis while it is being edited (null = form closed). */
+  const [manual, setManual] = useState<ManualAnalysis | null>(null);
+  /** The AI is switched off or has no key for this salon (GET /ai/status). */
+  const [aiOff, setAiOff] = useState<AiStatus | null>(null);
 
   const student = s.performedByStudent;
-  const reviewLocked = student && (s.supervisionStatus === 'REQUESTED' || s.supervisionStatus === 'APPROVED');
-  const editable = !reviewLocked && !s.isSignedAndLocked;
+  const canEdit = (x: ConsultState) => !(x.performedByStudent && (x.supervisionStatus === 'REQUESTED' || x.supervisionStatus === 'APPROVED')) && !x.isSignedAndLocked;
+  const editable = canEdit(s);
+  const openManual = () => setManual(manualFrom(latest.current));
+  function saveManual() {
+    if (!manual) return;
+    const n = applyManual(latest.current, manual);
+    latest.current = n;
+    set(() => n);
+    setManual(null);
+    toast('Analysis saved.');
+  }
+
+  /** Checks whether the AI may be used for this salon. Returns false (and opens the form) when it is off. */
+  async function aiAllowed(): Promise<boolean> {
+    let status: AiStatus | null = null;
+    try {
+      status = await consultApi.aiStatus(latest.current.salonId);
+    } catch {
+      return true; // the evaluate call reports the problem
+    }
+    if (status && status.enabled === false) {
+      setAiOff(status);
+      const st = latest.current;
+      if (canEdit(st) && !hasResults(st)) setManual((m) => m ?? manualFrom(st));
+      return false;
+    }
+    setAiOff(null);
+    return true;
+  }
 
   const pendingConsent = useRef<((v: boolean | null) => void) | null>(null);
   function askConsent(): Promise<boolean | null> {
@@ -63,8 +96,13 @@ export function Step07({ s, set, next, back }: StepProps) {
 
   async function analyze(custom?: string) {
     let st = latest.current;
+    if (!canEdit(st)) return; // with (or approved by) the supervisor, or signed
+    if (!(await aiAllowed())) {
+      set((x) => ({ ...x, isAiEvaluating: false, isAiKeyMissing: false, aiError: null }));
+      return;
+    }
+    st = latest.current;
     if (st.performedByStudent) {
-      if (st.supervisionStatus === 'REQUESTED' || st.supervisionStatus === 'APPROVED') return; // with (or approved by) the supervisor
       // Save the draft first: this counts toward the salon's daily student limit.
       try {
         await consultApi.save(toCaseRecord(st));
@@ -83,19 +121,8 @@ export function Step07({ s, set, next, back }: StepProps) {
       st = { ...latest.current, photoAiConsent: allowed };
       set((x) => ({ ...x, photoAiConsent: allowed }));
     }
-    set((x) => ({ ...x, isAiEvaluating: true, hasAiEvaluated: false, isAiKeyMissing: false, aiError: null }));
-    try {
-      const cfg = await consultApi.aiConfig();
-      if (!hasActiveKey(cfg)) {
-        set((x) => ({
-          ...x, isAiEvaluating: false, hasAiEvaluated: false, isAiKeyMissing: true,
-          aiError: 'No AI API Key is configured. Please enter a Google Gemini or OpenAI API key to run trichology and chemistry analysis.',
-        }));
-        return;
-      }
-    } catch {
-      /* the evaluate call below reports the problem */
-    }
+    // A hand-written analysis stays until the AI answers.
+    set((x) => ({ ...x, isAiEvaluating: true, isAiKeyMissing: false, aiError: null }));
     try {
       const consent = photosSharedWithAi(st);
       const images = consent ? [st.inspirationImage, st.scalpImage, st.currentHairImage].filter(hasPhoto).map((p) => (p as Photo).base64) : [];
@@ -104,15 +131,17 @@ export function Step07({ s, set, next, back }: StepProps) {
         images,
         photoConsent: consent,
         consultationId: st.caseId,
+        salonId: st.salonId,
       });
       if (data && typeof data === 'object') {
+        setManual(null);
         set((x) => applyAiResults({ ...x, photoAiConsent: st.photoAiConsent }, data));
       } else {
-        set((x) => ({ ...x, isAiEvaluating: false, hasAiEvaluated: false, aiError: 'AI response format unrecognized.' }));
+        set((x) => ({ ...x, isAiEvaluating: false, aiError: "The AI's answer couldn't be read. Try again or write the analysis yourself." }));
       }
     } catch (e) {
       const msg = e instanceof ApiError && e.status > 0 ? e.message : `Connection failed: ${errorText(e)}`;
-      set((x) => ({ ...x, isAiEvaluating: false, hasAiEvaluated: false, isAiKeyMissing: false, aiError: msg }));
+      set((x) => ({ ...x, isAiEvaluating: false, isAiKeyMissing: false, aiError: msg }));
     }
   }
 
@@ -136,12 +165,26 @@ export function Step07({ s, set, next, back }: StepProps) {
     }
   }
 
-  // The mobile app analyzes as soon as this step opens; here only when there are no results yet.
+  // The mobile app analyzes as soon as this step opens; here only when there are no results yet
+  // (and only when the AI is on for this salon; otherwise the form opens).
   useEffect(() => {
     const st = latest.current;
-    if (!st.hasAiEvaluated && !st.aiError && !st.isAiKeyMissing && !st.isSignedAndLocked && !st.isAiEvaluating) runAnalysis();
+    if (!hasResults(st) && !st.aiError && !st.isSignedAndLocked && !st.isAiEvaluating && canEdit(st)) runAnalysis();
+    else if (canEdit(st)) aiAllowed();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  /** Next / submit: a form still open is saved first, so nothing typed is lost and nothing blocks. */
+  function proceed() {
+    if (manual && editable) {
+      const n = applyManual(latest.current, manual);
+      latest.current = n;
+      set(() => n);
+      setManual(null);
+    }
+    if (submitForApproval) supervision(true);
+    else next();
+  }
 
   if (student && s.supervisionStatus === 'REQUESTED') {
     return (
@@ -162,7 +205,9 @@ export function Step07({ s, set, next, back }: StepProps) {
 
   const submitForApproval = student && s.supervisionStatus !== 'APPROVED';
   const score = clarityScore(s);
-  const checklist = detectedConflicts(s);
+  const checklist = ruleConflicts(s);
+  const source = s.analysisSource ?? (s.hasAiEvaluated ? 'AI' : null);
+  const isAdmin = user?.activeRole === 'ROLE_ADMIN';
   const prompt = buildDynamicPrompt(s, directive);
   const men = isMen(s);
   const count = uploadedImageCount(s);
@@ -277,14 +322,26 @@ export function Step07({ s, set, next, back }: StepProps) {
                     placeholder="e.g., Sensitive scalp, avoid direct scalp lightener. Focus on cool blonde tone..." />
                 </Field>
                 <div className="row wrap">
-                  <button className="btn btn-primary btn-sm" disabled={s.isAiEvaluating} onClick={() => runAnalysis(directive)}><Sparkles size={14} /> Re-run AI with Directives</button>
-                  {directive && <button className="btn btn-text btn-sm" onClick={() => { setDirective(''); runAnalysis(''); }}>Reset to Default</button>}
+                  <button className="btn btn-primary btn-sm" disabled={s.isAiEvaluating || !!aiOff} onClick={() => runAnalysis(directive)}><Sparkles size={14} /> Re-run AI with Directives</button>
+                  {directive && <button className="btn btn-text btn-sm" disabled={!!aiOff} onClick={() => { setDirective(''); runAnalysis(''); }}>Reset to Default</button>}
                 </div>
               </>
             )}
           </div>
         )}
       </Card>
+
+      {/* AI switched off for this salon (or no key): staff write the analysis */}
+      {aiOff && (
+        <Banner tone="info">
+          <Info size={18} aria-hidden="true" />
+          <div className="grow">
+            <p className="bold">Write the analysis yourself</p>
+            <p className="small">{aiOff.message || 'The AI analysis is off for this salon.'}</p>
+            {isAdmin && <Link className="btn btn-ghost btn-sm" style={{ marginTop: 8 }} to="/app/ai"><KeyRound size={14} /> Open AI settings</Link>}
+          </div>
+        </Banner>
+      )}
 
       {/* AI state */}
       {s.isAiEvaluating ? (
@@ -293,80 +350,110 @@ export function Step07({ s, set, next, back }: StepProps) {
           <p className="bold" style={{ textAlign: 'center' }}>Contacting AI Trichology Engine...</p>
           <p className="small muted" style={{ textAlign: 'center' }}>Connecting to API to evaluate chemical bonds and reference images.</p>
         </Card>
-      ) : s.isAiKeyMissing ? (
+      ) : manual && editable ? (
+        <ManualAnalysisForm value={manual} onChange={setManual} onSave={saveManual} editingAi={s.hasAiEvaluated}
+          onCancel={() => setManual(null)} />
+      ) : (
         <>
-          <Card>
-            <div className="row"><KeyRound size={22} color="var(--warn)" /><div><p className="bold">AI API Key Required</p><p className="small muted">Google Gemini or OpenAI API not configured</p></div></div>
-            <p className="small muted" style={{ margin: '10px 0' }}>
-              No AI API key has been added. An admin adds the Gemini or OpenAI key on the server (it is never stored in the app). You may also continue using the Stylist Diagnostic Checklist below.
-            </p>
-            <div className="row wrap">
-              {user?.activeRole === 'ROLE_ADMIN' && <Link className="btn btn-primary btn-sm" to="/app/ai"><KeyRound size={14} /> Open AI settings</Link>}
-              <button className="btn btn-ghost btn-sm" onClick={() => runAnalysis()}>Check Again</button>
-            </div>
-          </Card>
-          <ConclusionCard s={s} onEdit={() => setEdit('conclusion')} editable={editable} />
-        </>
-      ) : s.aiError ? (
-        <>
-          <Banner tone="danger">
-            <AlertTriangle size={18} />
-            <div className="grow">
-              <p className="bold">AI API Call Unsuccessful</p>
-              <p className="small">{s.aiError}</p>
-              {editable && <button className="btn btn-ghost btn-sm" style={{ marginTop: 8 }} onClick={() => runAnalysis()}><RefreshCw size={14} /> Retry AI</button>}
-            </div>
-          </Banner>
-          <ConclusionCard s={s} onEdit={() => setEdit('conclusion')} editable={editable} />
-        </>
-      ) : s.hasAiEvaluated ? (
-        <>
-          <Card>
-            <div className="row">
-              <div className="cs-ring" style={{ ['--v' as string]: score, ['--c' as string]: scoreColor(score) } as React.CSSProperties} role="img" aria-label={`Clarity score ${score} percent`}>
-                <span>{score}%</span>
+          {s.aiError && !aiOff && (
+            <Banner tone="danger">
+              <AlertTriangle size={18} />
+              <div className="grow">
+                <p className="bold">The AI couldn't finish the analysis</p>
+                <p className="small">{s.aiError}</p>
+                {editable && (
+                  <div className="row wrap" style={{ marginTop: 8 }}>
+                    <button className="btn btn-ghost btn-sm" onClick={() => runAnalysis()}><RefreshCw size={14} /> Try again</button>
+                    <button className="btn btn-primary btn-sm" onClick={openManual}><PenLine size={14} /> Write it myself</button>
+                  </div>
+                )}
               </div>
-              <div style={{ minWidth: 0 }}>
-                <Pill tone="info"><ShieldCheck size={13} /> AI verified</Pill>
-                <p className="bold" style={{ fontSize: 17, marginTop: 6 }}>
-                  {score >= 85 ? 'High Alignment & Feasibility' : score >= 70 ? 'Moderate Compromise Needed' : 'Critical Chemistry Conflict'}
-                </p>
-                <p className="small muted">{s.aiConflicts.length === 0 ? 'AI detected no chemical or structural contradictions.' : `${s.aiConflicts.length} item(s) flagged by AI model.`}</p>
-              </div>
-            </div>
-          </Card>
-          {hasUploadedImages(s) && s.aiImageAnalysisSummary && (
+            </Banner>
+          )}
+          {hasResults(s) ? (
+            <>
+              <Card>
+                <div className="row wrap" style={{ justifyContent: 'space-between' }}>
+                  <div className="row" style={{ minWidth: 0 }}>
+                    <div className="cs-ring" style={{ ['--v' as string]: score, ['--c' as string]: scoreColor(score) } as React.CSSProperties} role="img" aria-label={`Clarity score ${score} percent`}>
+                      <span>{score}%</span>
+                    </div>
+                    <div style={{ minWidth: 0 }}>
+                      {source === 'MANUAL' ? <Pill tone="neutral"><PenLine size={13} /> Written by staff</Pill>
+                        : source === 'AI_EDITED' ? <Pill tone="info"><Pencil size={13} /> AI, edited by staff</Pill>
+                          : <Pill tone="info"><ShieldCheck size={13} /> AI verified</Pill>}
+                      <p className="bold" style={{ fontSize: 17, marginTop: 6 }}>
+                        {score >= 85 ? 'High Alignment & Feasibility' : score >= 70 ? 'Moderate Compromise Needed' : 'Critical Chemistry Conflict'}
+                      </p>
+                      <p className="small muted">
+                        {s.aiConflicts.length === 0 ? 'No chemical or structural risks noted.' : `${s.aiConflicts.length} risk${s.aiConflicts.length > 1 ? 's' : ''} noted.`}
+                      </p>
+                    </div>
+                  </div>
+                  {editable && <button className="btn btn-ghost btn-sm" onClick={openManual}><PenLine size={15} /> Edit analysis</button>}
+                </div>
+              </Card>
+              {hasUploadedImages(s) && s.aiImageAnalysisSummary && (
+                <Card>
+                  <Label>AI multimodal photo observations ({count} photo{count > 1 ? 's' : ''})</Label>
+                  <p className="small">{s.aiImageAnalysisSummary}</p>
+                </Card>
+              )}
+              <ListCard icon={<Stethoscope size={18} />} title="Issues present & diagnosed risks" sub="Identified via photo evaluation and trichology intake"
+                tag={s.isIssuesEditedByStylist || source === 'MANUAL' ? 'STYLIST EDITED' : 'AI DIAGNOSIS'} items={effectiveIssuesPresent(s)} onEdit={editable ? () => setEdit('issues') : undefined} editLabel="Edit Issues Present (Stylist Authority)" />
+              <Card>
+                <CardHead icon={<Scissors size={18} />} title="What you do today (in-chair protocol)" sub="Agreed formulation & execution protocol for this session"
+                  tag={s.isWhatToDoEditedByStylist || source === 'MANUAL' ? 'STYLIST PLAN' : 'CHAIR ACTION'} onEdit={editable ? () => setEdit('today') : undefined} editLabel="Edit Today's In-Chair Action Plan" />
+                <p className="small" style={{ marginTop: 8 }}>{effectiveWhatToDoToday(s) || '—'}</p>
+              </Card>
+              <Card>
+                <CardHead icon={<Package size={18} />} title="Formula, products & upkeep" sub="Shown to the client on the shared summary"
+                  tag={source === 'MANUAL' ? 'STYLIST' : 'PLAN'} onEdit={editable ? openManual : undefined} editLabel="Edit formula, products and maintenance" />
+                <dl className="cs-kv" style={{ marginTop: 10 }}>
+                  <dt>Formula</dt><dd>{s.agreedFormula || '—'}</dd>
+                  <dt>Products</dt><dd>{s.prescribedProducts.length ? s.prescribedProducts.join(', ') : '—'}</dd>
+                  <dt>Maintenance</dt><dd>{s.maintenanceCycle || '—'}</dd>
+                </dl>
+              </Card>
+              <ListCard icon={<Utensils size={18} />} title="Food & nutrition suggestions" sub="Internal nutrition & vitamins to reinforce follicle health"
+                tag={s.isDietEditedByStylist || source === 'MANUAL' ? 'STYLIST EDITED' : 'NUTRITION'} items={effectiveDietSuggestions(s)} onEdit={editable ? () => setEdit('diet') : undefined} editLabel="Edit Food & Diet Suggestions" />
+              <ListCard icon={<Leaf size={18} />} title="Prescribed at-home treatments & care" sub="Prescribed clinical routine to sustain results between visits"
+                tag={s.isTreatmentEditedByStylist || source === 'MANUAL' ? 'STYLIST PRESCRIBED' : 'AT-HOME'} items={effectiveTreatmentSuggestions(s)} onEdit={editable ? () => setEdit('treat') : undefined} editLabel="Edit Prescribed Treatments" />
+              {s.aiConflicts.length > 0 && (
+                <div className="stack">
+                  <Label danger>{source === 'MANUAL' ? 'Risks noted by staff' : 'AI-detected conflicts'}</Label>
+                  {s.aiConflicts.map((c, i) => <RiskItem key={i} c={c} />)}
+                </div>
+              )}
+              <Card>
+                <CardHead icon={s.stylistConclusion ? <Verified size={18} /> : <Sparkles size={18} />}
+                  title={s.stylistConclusion ? 'Stylist clinical conclusion' : 'Executive consultation summary'}
+                  sub={s.stylistConclusion ? 'Verified by Licensed Salon Professional' : 'Client-Friendly Alignment & Final Clarity Wrap-up'}
+                  tag={s.stylistConclusion ? 'STYLIST' : 'SUMMARY'} onEdit={editable ? () => setEdit('conclusion') : undefined} editLabel="Edit / Provide Custom Stylist Conclusion" />
+                <p className="small" style={{ marginTop: 8 }}>{effectiveClientSummary(s)}</p>
+              </Card>
+            </>
+          ) : (
             <Card>
-              <Label>AI multimodal photo observations ({count} photo{count > 1 ? 's' : ''})</Label>
-              <p className="small">{s.aiImageAnalysisSummary}</p>
+              <div className="row between" style={{ alignItems: 'flex-start' }}>
+                <div>
+                  <p className="cs-label" style={{ margin: 0 }}>No analysis yet</p>
+                  <p className="small muted">
+                    {aiOff ? 'Write the analysis so the client gets a full plan.' : 'You can write the analysis yourself at any time.'}
+                  </p>
+                </div>
+                <Pill tone="warn">MANUAL</Pill>
+              </div>
+              {editable && (
+                <div className="row wrap" style={{ marginTop: 12 }}>
+                  <button className="btn btn-primary btn-sm" onClick={openManual}><PenLine size={14} /> Write it myself</button>
+                  {!aiOff && !s.aiError && <button className="btn btn-ghost btn-sm" onClick={() => runAnalysis()}><Sparkles size={14} /> Run the AI</button>}
+                </div>
+              )}
             </Card>
           )}
-          <ListCard icon={<Stethoscope size={18} />} title="Issues present & diagnosed risks" sub="Identified via photo evaluation and trichology intake"
-            tag={s.isIssuesEditedByStylist ? 'STYLIST EDITED' : 'AI DIAGNOSIS'} items={effectiveIssuesPresent(s)} onEdit={editable ? () => setEdit('issues') : undefined} editLabel="Edit Issues Present (Stylist Authority)" />
-          <Card>
-            <CardHead icon={<Scissors size={18} />} title="What you do today (in-chair protocol)" sub="Agreed formulation & execution protocol for this session"
-              tag={s.isWhatToDoEditedByStylist ? 'STYLIST PLAN' : 'CHAIR ACTION'} onEdit={editable ? () => setEdit('today') : undefined} editLabel="Edit Today's In-Chair Action Plan" />
-            <p className="small" style={{ marginTop: 8 }}>{effectiveWhatToDoToday(s)}</p>
-          </Card>
-          <ListCard icon={<Utensils size={18} />} title="Food & nutrition suggestions" sub="Internal nutrition & vitamins to reinforce follicle health"
-            tag={s.isDietEditedByStylist ? 'STYLIST EDITED' : 'NUTRITION'} items={effectiveDietSuggestions(s)} onEdit={editable ? () => setEdit('diet') : undefined} editLabel="Edit Food & Diet Suggestions" />
-          <ListCard icon={<Leaf size={18} />} title="Prescribed at-home treatments & care" sub="Prescribed clinical routine to sustain results between visits"
-            tag={s.isTreatmentEditedByStylist ? 'STYLIST PRESCRIBED' : 'AT-HOME'} items={effectiveTreatmentSuggestions(s)} onEdit={editable ? () => setEdit('treat') : undefined} editLabel="Edit Prescribed Treatments" />
-          {s.aiConflicts.length > 0 && (
-            <div className="stack">
-              <Label danger>AI-detected conflicts</Label>
-              {s.aiConflicts.map((c, i) => <RiskItem key={i} c={c} />)}
-            </div>
-          )}
-          <Card>
-            <CardHead icon={s.stylistConclusion ? <Verified size={18} /> : <Sparkles size={18} />}
-              title={s.stylistConclusion ? 'Stylist clinical conclusion' : 'Executive consultation summary'}
-              sub={s.stylistConclusion ? 'Verified by Licensed Salon Professional' : 'Client-Friendly Alignment & Final Clarity Wrap-up'}
-              tag={s.stylistConclusion ? 'STYLIST' : 'SUMMARY'} onEdit={editable ? () => setEdit('conclusion') : undefined} editLabel="Edit / Provide Custom Stylist Conclusion" />
-            <p className="small" style={{ marginTop: 8 }}>{effectiveClientSummary(s)}</p>
-          </Card>
         </>
-      ) : null}
+      )}
 
       {/* Clinical rules */}
       <div className="stack">
@@ -393,7 +480,7 @@ export function Step07({ s, set, next, back }: StepProps) {
       </Card>
 
       <NextBar onBack={back}
-        onNext={submitForApproval ? () => supervision(true) : next}
+        onNext={proceed}
         busy={busy || s.isAiEvaluating}
         label={submitForApproval ? (busy ? 'Sending…' : 'Submit for approval') : 'Next: Agreed Shared Summary'} />
 
@@ -425,7 +512,7 @@ export function Step07({ s, set, next, back }: StepProps) {
           presets={men ? ['Hairline recession & crown density depletion', 'Scalp sebum buildup & workout sweat irritation', 'Cuticle porosity from hot water & friction', 'Beard boundary coarseness & ingrown susceptibility']
             : ['Porosity elevation & cuticle weathering from heat tools', 'Tensile elasticity depletion from mechanical tension', 'Chemical fragility & moisture imbalance at mids/ends', 'Scalp barrier tightness & follicle dryness']}
           onClose={() => setEdit(null)}
-          onSave={(list) => { set((x) => ({ ...x, aiIssuesPresent: list, isIssuesEditedByStylist: true })); toast('Diagnosed issues updated by stylist!'); }} />
+          onSave={(list) => { set((x) => markEdited({ ...x, aiIssuesPresent: list, isIssuesEditedByStylist: true })); toast('Diagnosed issues updated by stylist!'); }} />
       )}
       {edit === 'diet' && (
         <ListEditor title="Edit Food & Nutrition Advice" sub="Tailor holistic follicle nutrition advice for the guest" currentLabel="Current nutrition suggestions (tap ✕ to remove)"
@@ -434,7 +521,7 @@ export function Step07({ s, set, next, back }: StepProps) {
           presets={men ? ['Pumpkin seeds & oysters (Zinc & Iron for follicle anchoring)', 'Eggs & Greek yogurt (Biotin & Keratin amino acid synthesis)', 'Omega-3 fatty acids (salmon, walnuts) to calm scalp sweat inflammation', 'Hydration: Minimum 2.5L clean water daily for root cellular elasticity']
             : ['Eggs, salmon & berries (High protein & antioxidants for tensile rebuild)', 'Spinach & lentils (Iron & Zinc to boost follicle root oxygenation)', 'Avocados, walnuts & chia seeds (Omega-3 for lipid envelope protection)', 'Citrus fruits & bell peppers (Vitamin C for collagen synthesis)']}
           onClose={() => setEdit(null)}
-          onSave={(list) => { set((x) => ({ ...x, aiDietSuggestions: list, isDietEditedByStylist: true })); toast('Food & nutrition plan updated by stylist!'); }} />
+          onSave={(list) => { set((x) => markEdited({ ...x, aiDietSuggestions: list, isDietEditedByStylist: true })); toast('Food & nutrition plan updated by stylist!'); }} />
       )}
       {edit === 'treat' && (
         <ListEditor title="Edit Prescribed Treatments & Routine" sub="Prescribe clinical at-home care routine for the guest" currentLabel="Prescribed care routine (tap ✕ to remove)"
@@ -443,7 +530,7 @@ export function Step07({ s, set, next, back }: StepProps) {
           presets={men ? ['Clarifying tea tree scalp wash 2x/week to clear sweat & cap friction buildup', 'Topical rosemary & caffeine scalp serum before bed to energize root circulation', 'Water-soluble lightweight styling clay to prevent pore clogging along hairline', 'Leave-in cooling scalp tonic after training sessions to rebalance microflora']
             : ['Acidic bonding repair mask (pH 4.5–5.5) weekly for 10 minutes to seal cuticle', 'Thermal defense spray (up to 450°F) before any blow-dry or iron styling', 'Scalp hydrating balancing serum 2-3x weekly on clean, towel-dried roots', 'Silk or satin pillowcase to minimize mechanical friction and split ends']}
           onClose={() => setEdit(null)}
-          onSave={(list) => { set((x) => ({ ...x, aiTreatmentSuggestions: list, isTreatmentEditedByStylist: true })); toast('Prescribed treatments updated by stylist!'); }} />
+          onSave={(list) => { set((x) => markEdited({ ...x, aiTreatmentSuggestions: list, isTreatmentEditedByStylist: true })); toast('Prescribed treatments updated by stylist!'); }} />
       )}
       {edit === 'today' && (
         <TextEditor title="Edit Chair Execution Plan" sub="Specify the exact service steps you will perform today" presetsLabel="Quick preset protocols (tap to insert)"
@@ -452,7 +539,7 @@ export function Step07({ s, set, next, back }: StepProps) {
           presets={men ? ['Tailored perimeter taper fade with precision crown weight balancing, followed by clarifying scalp stimulation wash and matte clay styling.', 'Textured scissor crop removing excess bulk, neckline contouring, beard edge alignment, and soothing tea-tree scalp rinse.', 'Low-maintenance scissor silhouette with density retention around receding temples, paired with follicle energizing serum application.']
             : ['Execute customized dimensional lightening using bonded plex safeguard, tone with neutralizing gloss, and apply deep cortex moisture infusion.', 'Face-framing layered cut preserving ponytail reach, clearing split ends, followed by an acidic cuticle-sealing gloss treatment.', 'Keratin smoothing infusion with anti-frizz barrier defense, thermal blow-dry calibration, and strand elasticity reinforcement.']}
           onClose={() => setEdit(null)}
-          onSave={(t) => { set((x) => ({ ...x, aiWhatToDoToday: t, isWhatToDoEditedByStylist: true })); toast('In-chair execution plan updated by stylist!'); }} />
+          onSave={(t) => { set((x) => markEdited({ ...x, aiWhatToDoToday: t, isWhatToDoEditedByStylist: true })); toast('In-chair execution plan updated by stylist!'); }} />
       )}
       {edit === 'conclusion' && (
         <TextEditor title="Stylist Consultation Conclusion" sub="Provide or refine your professional verdict for the guest" presetsLabel="Quick preset suggestions (tap to insert)"
@@ -461,7 +548,7 @@ export function Step07({ s, set, next, back }: StepProps) {
           presets={men ? ['Precision cut tailored to density, hairline reinforcement, and clarifying scalp refresh.', 'Taper fade calibrated to head shape, matte clay finish, and sweat-defense wash routine.', 'Clean beard contour with balanced crown density and daily follicle nourishment.']
             : ['Dimensional lightening with bond-preservation plex safeguard and customized toner.', 'Restorative haircut with face-framing layers clearing ponytail reach, plus moisture mask.', 'Hydrating blowout defense with thermal protectant and targeted scalp barrier therapy.']}
           onClose={() => setEdit(null)}
-          onSave={(t) => { set((x) => ({ ...x, stylistConclusion: t.trim() })); toast('Stylist Conclusion saved and locked to consultation!'); }} />
+          onSave={(t) => { set((x) => markEdited({ ...x, stylistConclusion: t.trim() })); toast('Stylist Conclusion saved and locked to consultation!'); }} />
       )}
     </div>
   );
@@ -500,34 +587,6 @@ function ListCard(props: { icon: React.ReactNode; title: string; sub: string; ta
     <Card>
       <CardHead {...props} />
       <ul className="cs-bullets small" style={{ marginTop: 10 }}>{props.items.map((x, i) => <li key={i}>{x}</li>)}</ul>
-    </Card>
-  );
-}
-
-function ConclusionCard({ s, onEdit, editable }: { s: ConsultState; onEdit: () => void; editable: boolean }) {
-  const has = !!s.stylistConclusion;
-  return (
-    <Card>
-      <div className="row between" style={{ alignItems: 'flex-start' }}>
-        <div>
-          <p className="cs-label" style={{ margin: 0 }}>{has ? 'Stylist conclusion verified' : 'Stylist conclusion (fallback)'}</p>
-          <p className="tiny muted">{has ? 'Authored and approved by Licensed Stylist' : 'AI unavailable — Provide manual guest verdict'}</p>
-        </div>
-        <Pill tone={has ? 'ok' : 'warn'}>{has ? 'AUTHORIZED' : 'MANUAL'}</Pill>
-      </div>
-      {has ? (
-        <>
-          <p className="small" style={{ marginTop: 10 }}>{s.stylistConclusion}</p>
-          {editable && <button className="btn btn-ghost btn-sm" style={{ marginTop: 10 }} onClick={onEdit}><Pencil size={14} /> Edit Stylist Conclusion</button>}
-        </>
-      ) : (
-        <>
-          <p className="small muted" style={{ marginTop: 10 }}>
-            Since the AI service is offline, give your clinical conclusion, service execution plan, and aftercare guidance so the consultation is complete for the client.
-          </p>
-          {editable && <button className="btn btn-primary btn-sm" style={{ marginTop: 10 }} onClick={onEdit}><Pencil size={14} /> Provide Stylist Conclusion</button>}
-        </>
-      )}
     </Card>
   );
 }

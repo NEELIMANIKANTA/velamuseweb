@@ -5,8 +5,9 @@ import SalonEdit from './SalonEdit';
 import AiSettings from './AiSettings';
 import AuditLog from './AuditLog';
 import Tools from './Tools';
+import ConsultOptions from './ConsultOptions';
 
-export { AdminHome, Salons, AiSettings, AuditLog, Tools };
+export { AdminHome, Salons, AiSettings, AuditLog, Tools, ConsultOptions };
 
 /** /app/salons/new adds a salon; /app/salons/:id edits one. */
 export const routes: FeatureRoute[] = [{ path: 'salons/:id', Component: SalonEdit }];
