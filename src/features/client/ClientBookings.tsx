@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
+import { BOOKING_OFF_NOTE, useFeatures } from '@/lib/features';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { CalendarCheck, CalendarPlus, CreditCard, Hourglass, Navigation, Plus, Star } from 'lucide-react';
 import { api, errorText } from '@/lib/api';
@@ -79,6 +80,7 @@ export default function ClientBookings() {
     onError: (e) => toast(errorText(e), true),
   });
 
+  const features = useFeatures();
   const newBooking = () => navigate(bookLink({ salonId: savedSalonId() }));
   const counts: [Tab, number][] = [['Upcoming', upcoming.length], ['Past', past.length], ['Cancelled', cancelled.length]];
 
@@ -87,12 +89,13 @@ export default function ClientBookings() {
       <PageHeader
         eyebrow="Your visits"
         title="Bookings"
-        actions={
+        actions={features.booking ? (
           <button className="btn btn-primary" onClick={newBooking}>
             <Plus size={18} /> Book
           </button>
-        }
+        ) : undefined}
       />
+      {!features.booking && <div style={{ marginBottom: 14 }}><Banner tone="info">{BOOKING_OFF_NOTE}</Banner></div>}
       <div className="chips" role="group" aria-label="Show" style={{ marginBottom: 14 }}>
         {counts.map(([t, n]) => (
           <button key={t} type="button" className="chip" aria-pressed={tab === t} onClick={() => setTab(t)}>
@@ -109,7 +112,7 @@ export default function ClientBookings() {
               spot={w}
               busy={leave.isPending && leave.variables?.id === w.id}
               onLeave={() => leave.mutate(w)}
-              onBook={() => navigate(bookLink({ serviceId: w.serviceId, salonId: w.salonId, date: w.date }))}
+              onBook={features.booking ? () => navigate(bookLink({ serviceId: w.serviceId, salonId: w.salonId, date: w.date })) : undefined}
             />
           ))}
         </div>
@@ -121,9 +124,9 @@ export default function ClientBookings() {
             <Empty
               icon={<CalendarCheck size={40} />}
               title={tab === 'Upcoming' ? 'No upcoming visits' : 'Nothing here yet'}
-              message={tab === 'Upcoming' ? 'Pick a service and a time that suits you.' : undefined}
+              message={tab === 'Upcoming' ? (features.booking ? 'Pick a service and a time that suits you.' : BOOKING_OFF_NOTE) : undefined}
               action={
-                tab === 'Upcoming' ? (
+                tab === 'Upcoming' && features.booking ? (
                   <button className="btn btn-primary btn-sm" onClick={newBooking}>
                     Book a visit
                   </button>
@@ -138,9 +141,9 @@ export default function ClientBookings() {
                   booking={b}
                   salon={b.salonId != null ? salons.get(b.salonId) : undefined}
                   onCancel={() => setCancelling(b)}
-                  onReschedule={() => navigate(bookLink({ serviceId: b.serviceId, salonId: b.salonId, reschedule: b.bookingId }))}
-                  onRate={() => setRating(b)}
-                  onBookAgain={() => navigate(bookLink({ serviceId: b.serviceId, salonId: b.salonId }))}
+                  onReschedule={features.booking ? () => navigate(bookLink({ serviceId: b.serviceId, salonId: b.salonId, reschedule: b.bookingId })) : undefined}
+                  onRate={features.reviews ? () => setRating(b) : undefined}
+                  onBookAgain={features.booking ? () => navigate(bookLink({ serviceId: b.serviceId, salonId: b.salonId })) : undefined}
                   onPay={() => payNow.mutate(b)}
                   paying={payNow.isPending && payNow.variables?.bookingId === b.bookingId}
                 />
@@ -170,12 +173,12 @@ export default function ClientBookings() {
         )}
       </Confirm>
 
-      <ReviewSheet booking={rating} onClose={() => setRating(null)} />
+      <ReviewSheet booking={features.reviews ? rating : null} onClose={() => setRating(null)} />
     </>
   );
 }
 
-function WaitCard({ spot: w, busy, onLeave, onBook }: { spot: WaitlistSpot; busy: boolean; onLeave: () => void; onBook: () => void }) {
+function WaitCard({ spot: w, busy, onLeave, onBook }: { spot: WaitlistSpot; busy: boolean; onLeave: () => void; onBook?: () => void }) {
   const offered = w.status === 'OFFERED' && !!w.offeredTime;
   return (
     <Card>
@@ -196,7 +199,7 @@ function WaitCard({ spot: w, busy, onLeave, onBook }: { spot: WaitlistSpot; busy
         <button className="btn btn-text btn-sm" disabled={busy} onClick={onLeave}>
           Leave waitlist
         </button>
-        {offered && (
+        {offered && onBook && (
           <button className="btn btn-primary btn-sm" onClick={onBook}>
             Book now
           </button>
@@ -216,7 +219,7 @@ function holdUntil(iso?: string | null): string {
 function BookingCard({
   booking: b, salon, onCancel, onReschedule, onRate, onBookAgain, onPay, paying,
 }: {
-  booking: Booking; salon?: Salon; onCancel: () => void; onReschedule: () => void; onRate: () => void; onBookAgain: () => void;
+  booking: Booking; salon?: Salon; onCancel: () => void; onReschedule?: () => void; onRate?: () => void; onBookAgain?: () => void;
   onPay: () => void; paying: boolean;
 }) {
   const upcoming = isUpcoming(b);
@@ -260,7 +263,7 @@ function BookingCard({
         )}
         {upcoming && b.status === 'CONFIRMED' && (
           <>
-            {!waiting && (
+            {!waiting && onReschedule && (
               <button className="btn btn-text btn-sm" onClick={onReschedule}>
                 Reschedule
               </button>
@@ -270,12 +273,12 @@ function BookingCard({
             </button>
           </>
         )}
-        {b.status === 'COMPLETED' && !b.reviewed && (
+        {b.status === 'COMPLETED' && !b.reviewed && onRate && (
           <button className="btn btn-gold btn-sm" onClick={onRate}>
             <Star size={16} /> Rate visit
           </button>
         )}
-        {!upcoming && (
+        {!upcoming && onBookAgain && (
           <button className="btn btn-ghost btn-sm" onClick={onBookAgain}>
             Book again
           </button>

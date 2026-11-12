@@ -5,6 +5,7 @@ import { ArrowRight, BadgeCheck, CalendarDays, ChevronRight, GraduationCap, Info
 import type { LucideIcon } from 'lucide-react';
 import { api, errorText } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
+import { useMentorWords } from '@/lib/features';
 import { minutesLabel, time12 } from '@/lib/format';
 import type { Booking } from '@/lib/types';
 import { Empty, Load, PageHeader, Pill, Section, useToast } from '@/components/ui';
@@ -43,6 +44,7 @@ function Tile({ to, icon: Icon, title, subtitle, badge }: { to: string; icon: Lu
 
 export function StylistToday() {
   const { user } = useAuth();
+  const mw = useMentorWords(user?.salonId);
   const qc = useQueryClient();
   const toast = useToast();
   const licensed = isLicensedStylist(user);
@@ -141,7 +143,7 @@ export function StylistToday() {
             <Tile to="/app/calendar" icon={CalendarDays} title="My calendar" subtitle="Next two weeks" />
             <Tile to="/app/services" icon={Scissors} title="My services" subtitle="Prices and times" />
             <Tile to="/app/leave" icon={Plane} title="My leave" subtitle="Ask for time off" />
-            <Tile to="/app/leave?tab=students" icon={GraduationCap} title="Student leave" subtitle="Students you mentor" badge={leaveCount} />
+            <Tile to="/app/leave?tab=students" icon={GraduationCap} title="Student leave" subtitle={mw.school ? 'Your students' : 'Students you mentor'} badge={leaveCount} />
           </div>
         </Section>
       </div>

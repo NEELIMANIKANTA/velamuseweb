@@ -57,12 +57,14 @@ export function Range({ id, value, min, max, step, onChange, left, right, label 
   );
 }
 
-export function NextBar({ onBack, onNext, label, busy, disabled }: { onBack?: () => void; onNext: () => void; label: string; busy?: boolean; disabled?: boolean }) {
+export function NextBar({ onBack, onNext, label, busy, disabled, backLabel = 'Back' }: {
+  onBack?: () => void; onNext: () => void; label: string; busy?: boolean; disabled?: boolean; backLabel?: string;
+}) {
   return (
     <div className="cs-actions">
       {onBack ? (
         <button type="button" className="btn btn-ghost" onClick={onBack}>
-          <ArrowLeft size={18} /> Back
+          <ArrowLeft size={18} /> {backLabel}
         </button>
       ) : <span />}
       <div className="right">
@@ -143,8 +145,8 @@ export interface SignaturePadHandle {
 
 type Pt = { x: number; y: number };
 
-export const SignaturePad = forwardRef<SignaturePadHandle, { label: string; height?: number; disabled?: boolean }>(function SignaturePad(
-  { label, height = 140, disabled },
+export const SignaturePad = forwardRef<SignaturePadHandle, { label: string; height?: number; disabled?: boolean; hintText?: string; clearText?: string }>(function SignaturePad(
+  { label, height = 140, disabled, hintText = 'Sign here', clearText = 'Clear' },
   ref,
 ) {
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -218,7 +220,7 @@ export const SignaturePad = forwardRef<SignaturePadHandle, { label: string; heig
         <p className="cs-label" style={{ margin: 0 }}>{label}</p>
         <button type="button" className="btn btn-text btn-sm" disabled={empty || disabled}
           onClick={() => { strokes.current = []; setEmpty(true); redraw(); }}>
-          <Eraser size={15} /> Clear
+          <Eraser size={15} /> {clearText}
         </button>
       </div>
       <div className="cs-sig">
@@ -245,7 +247,7 @@ export const SignaturePad = forwardRef<SignaturePadHandle, { label: string; heig
           onPointerCancel={() => { drawing.current = false; }}
         />
         <span className="line" aria-hidden="true" />
-        {empty && <span className="hint" aria-hidden="true">Sign here</span>}
+        {empty && <span className="hint" aria-hidden="true">{hintText}</span>}
       </div>
     </div>
   );

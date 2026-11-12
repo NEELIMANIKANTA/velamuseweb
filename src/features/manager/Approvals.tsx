@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { CalendarX, CheckCircle2, GraduationCap } from 'lucide-react';
 import { api, errorText } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
+import { useMentorWords } from '@/lib/features';
 import { ymd, addDays, today } from '@/lib/format';
 import { Avatar, Card, Confirm, Empty, ErrorState, Field, Load, Modal, PageHeader, Pill, Section, useToast } from '@/components/ui';
 import {
@@ -14,6 +15,7 @@ import {
 export default function Approvals() {
   const { user } = useAuth();
   const { salonId, picker } = useSalonChoice(user);
+  const w = useMentorWords(salonId ?? user?.salonId);
   const location = useLocation();
   useEffect(() => {
     if (location.hash === '#mentors') {
@@ -25,7 +27,7 @@ export default function Approvals() {
   return (
     <>
       <PageHeader title={isAdmin(user) ? 'Leave & approvals' : 'Approvals'}
-        sub="Stylists' leave and students' leave for your salon, student consultations waiting for approval, and student mentors."
+        sub={`Stylists' leave and students' leave for your salon, student consultations waiting for approval, and student ${w.mentor}s.`}
         actions={picker} />
       <div className="grid-2" style={{ alignItems: 'start' }}>
         <div>
@@ -48,6 +50,7 @@ export default function Approvals() {
 
 function LeaveReview({ salonId }: { salonId: number | null | undefined }) {
   const { user } = useAuth();
+  const w = useMentorWords(salonId ?? user?.salonId);
   const qc = useQueryClient();
   const toast = useToast();
   const pending = useQuery({ queryKey: ['manager', 'leave', 'review'], queryFn: () => api.get<Leave[]>('/leave/to-review') });
@@ -99,7 +102,7 @@ function LeaveReview({ salonId }: { salonId: number | null | undefined }) {
                     </div>
                     <p className="bold" style={{ marginTop: 10 }}>{leaveRange(l)}</p>
                     {l.reason && <p className="small" style={{ marginTop: 4 }}>“{l.reason}”</p>}
-                    {l.role === 'ROLE_STUDENT' && l.mentorName && <p className="tiny muted" style={{ marginTop: 4 }}>Mentor: {l.mentorName}</p>}
+                    {l.role === 'ROLE_STUDENT' && l.mentorName && <p className="tiny muted" style={{ marginTop: 4 }}>{w.Mentor}: {l.mentorName}</p>}
                     {(l.bookingsAffected ?? 0) > 0 && (
                       <div style={{ marginTop: 8 }}>
                         <Pill tone="warn"><CalendarX size={13} aria-hidden="true" /> {plural(l.bookingsAffected!, 'booked client')} in this period</Pill>
@@ -164,6 +167,7 @@ function MentorsBoard({ salonId }: { salonId: number | null | undefined }) {
   const qc = useQueryClient();
   const toast = useToast();
   const admin = isAdmin(user);
+  const w = useMentorWords(salonId ?? user?.salonId);
   const q = useQuery({
     queryKey: ['manager', 'mentors', salonId],
     queryFn: () => api.get<MentorBoard>(`/leave/mentors${admin && salonId ? `?salonId=${salonId}` : ''}`),
@@ -175,14 +179,14 @@ function MentorsBoard({ salonId }: { salonId: number | null | undefined }) {
     onSuccess: (d, v) => {
       qc.setQueryData(['manager', 'mentors', salonId], d);
       qc.invalidateQueries({ queryKey: ['manager', 'mentors'] });
-      toast(v.mentorId == null ? 'Mentor removed' : 'Mentor saved');
+      toast(v.mentorId == null ? `${w.Mentor} removed` : `${w.Mentor} saved`);
     },
     onError: (e) => toast(errorText(e), true),
   });
 
   return (
-    <Section title="Student mentors">
-      <p className="small muted" style={{ marginBottom: 10 }}>Each student's mentor stylist approves their leave (the manager can too).</p>
+    <Section title={`Student ${w.mentor}s`}>
+      <p className="small muted" style={{ marginBottom: 10 }}>Each student's {w.mentorStylist} approves their leave (the manager can too).</p>
       {salonId === null ? (
         <ErrorState error="You are not assigned to a salon yet." />
       ) : (
@@ -197,13 +201,13 @@ function MentorsBoard({ salonId }: { salonId: number | null | undefined }) {
                     <div key={s.userId} className="list-row wrap">
                       <Avatar name={s.fullName} size={36} />
                       <p className="bold grow" style={{ minWidth: 120 }}>{s.fullName}</p>
-                      <select className="select" style={{ width: 'min(220px, 100%)' }} aria-label={`Mentor for ${s.fullName}`}
+                      <select className="select" style={{ width: 'min(220px, 100%)' }} aria-label={`${w.Mentor} for ${s.fullName}`}
                         value={s.mentorUserId ?? ''} disabled={assign.isPending}
                         onChange={(e) => {
                           const v = e.target.value === '' ? null : Number(e.target.value);
                           if (v !== s.mentorUserId) assign.mutate({ studentId: s.userId, mentorId: v });
                         }}>
-                        <option value="">No mentor</option>
+                        <option value="">No {w.mentor}</option>
                         {d.stylists.map((st) => (
                           <option key={st.userId} value={st.userId}>{st.fullName}</option>
                         ))}

@@ -1,0 +1,58 @@
+// Platform feature switches (GET /public/features, set by the admin) and the salon's "Mentor" / "Instructor" wording.
+import { useQuery } from '@tanstack/react-query';
+import { api } from './api';
+
+export interface Features {
+  studioDiscovery: boolean;
+  booking: boolean;
+  reviews: boolean;
+  practiceMode: boolean;
+  updatedAt?: string | null;
+  updatedBy?: string | null;
+}
+
+/** Everything on until the server answers (or when it can't be reached), so nothing flickers away. */
+const ALL_ON: Features = { studioDiscovery: true, booking: true, reviews: true, practiceMode: true };
+
+export const FEATURES_KEY = ['features'] as const;
+
+export const fetchFeatures = () => api.get<Features>('/public/features', { auth: false });
+
+/** The switches, loaded once and kept for a while. */
+export function useFeatures(): Features {
+  const q = useQuery({ queryKey: FEATURES_KEY, queryFn: fetchFeatures, staleTime: 15 * 60_000, gcTime: 60 * 60_000, retry: 1 });
+  return { ...ALL_ON, ...(q.data ?? {}) };
+}
+
+export const BOOKING_OFF_NOTE = "Booking isn't available online. Please contact the studio.";
+export const DISCOVERY_OFF_NOTE = "Browsing studios isn't available right now. Please sign in, or contact your studio.";
+
+/** SALON, ACADEMY or HYBRID for one salon (GET /salons/{id}); null while loading or unknown. */
+export function useSalonType(salonId: number | null | undefined): string | null {
+  const q = useQuery({
+    queryKey: ['salon-type', salonId],
+    queryFn: () => api.get<{ salonType?: string | null }>(`/salons/${salonId}`),
+    enabled: salonId != null && salonId > 0,
+    staleTime: 30 * 60_000,
+    retry: 1,
+  });
+  return q.data?.salonType ? q.data.salonType.toUpperCase() : null;
+}
+
+export const isSchool = (type: string | null | undefined) => type === 'ACADEMY' || type === 'HYBRID';
+
+/** Academies and hybrid studios call a student's guide an "Instructor"; salons say "Mentor". */
+export function useMentorWords(salonId: number | null | undefined) {
+  const school = isSchool(useSalonType(salonId));
+  return {
+    school,
+    /** "Instructor" / "Mentor" */
+    Mentor: school ? 'Instructor' : 'Mentor',
+    /** "instructor" / "mentor" */
+    mentor: school ? 'instructor' : 'mentor',
+    /** "Instructor" / "Mentor stylist" */
+    MentorStylist: school ? 'Instructor' : 'Mentor stylist',
+    /** "instructor" / "mentor stylist" */
+    mentorStylist: school ? 'instructor' : 'mentor stylist',
+  };
+}

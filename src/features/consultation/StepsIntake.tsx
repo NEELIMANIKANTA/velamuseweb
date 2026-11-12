@@ -7,8 +7,9 @@ import { usd } from '@/lib/format';
 import { Avatar, Field, Modal, Pill, Switch, useToast } from '@/components/ui';
 import { consultApi, type Updater } from './data';
 import {
-  audienceMatches, displayClientName, displayClientSubtitle, effectivePrice, isMen, servicesFor, setGender, uploadedImageCount,
-  type ConsultState, type Gender, type Photo, type ServiceLite,
+  audienceMatches, displayClientName, displayClientSubtitle, effectivePrice, FOAM_DECLINED_STATEMENT, heatOnDamagedHair, isMen, rollerSetAuto,
+  rollerSetPlanned, ROLLER_EXPECTATIONS, servicesFor, setGender, uploadedImageCount,
+  type ConsultState, type Gender, type MenCutDetails, type Photo, type ServiceLite, type TextureProfile,
 } from './model';
 import { imageToJpegBase64, jpegSrc, Label, ManyOf, NextBar, OneOf, Range, StepHead, toggle } from './parts';
 import { MAN_BUN, useConsultOptions, withChosen, type OptionItem } from './options';
@@ -170,6 +171,7 @@ export function Step02({ s, set, next, back }: StepProps) {
             <OneOf label="Fade profile" options={fades} value={s.fadeProfile} onChange={(x) => set((p) => ({ ...p, fadeProfile: x }))} /></div>
           <div><Label>Beard & facial hair profile</Label>
             <OneOf label="Beard style" options={beards} value={s.beardStyle} onChange={(x) => set((p) => ({ ...p, beardStyle: x }))} /></div>
+          <MenCutForm s={s} set={set} />
         </>
       )}
       <div className="card">
@@ -239,6 +241,11 @@ export function Step03({ s, set, next, back }: StepProps) {
           <PhotoSlot key={slot.key} slot={slot} photo={s[slot.key]} onSet={(p) => set((x) => ({ ...x, [slot.key]: p }))} />
         ))}
       </div>
+
+      <div><Label>How is the inspiration photo finished?</Label>
+        <p className="small muted" style={{ marginBottom: 8 }}>A heat-styled photo looks more polished than the same cut air-dried at home.</p>
+        <OneOf label="How the inspiration photo is finished" options={withChosen(o.labels('inspiration.finish'), s.inspirationFinish)} value={s.inspirationFinish}
+          onChange={(x) => set((p) => ({ ...p, inspirationFinish: x }))} /></div>
 
       <div><Label>Features I love in this look</Label>
         <ManyOf label="Loved features" variant="love" options={[...likes, ...customLikes]} values={s.likedFeatures}
@@ -471,11 +478,128 @@ export function Step06({ s, set, next, back }: StepProps) {
         <Range id="lvl" label="Natural base level" value={s.currentLevel} min={1} max={10} step={1} onChange={(v) => set((p) => ({ ...p, currentLevel: v }))} left="Lvl 1 (Black)" right="Lvl 10 (Plat)" />
         <p className="tiny muted" style={{ textAlign: 'center' }}>Lvl 5 (Brown)</p>
       </div>
+      <TextureForm s={s} set={set} />
+      <RollerSetForm s={s} set={set} />
       <Field label="Stylist chemical formula & technique notes" htmlFor="fn">
         <textarea id="fn" className="textarea" rows={3} value={s.stylistFormulaNotes} onChange={(e) => set((p) => ({ ...p, stylistFormulaNotes: e.target.value }))}
           placeholder="e.g., Wella Blondor 20 Vol (1:2) + Wellaplex. Toning: Color Touch 8/73." />
       </Field>
       <NextBar onBack={back} onNext={next} label="Run AI Clarity Analysis" />
+    </div>
+  );
+}
+
+// ------------------------------------------------------------------ men's cut details (02), texture and roller set (06)
+
+function MenCutForm({ s, set }: { s: ConsultState; set: Updater }) {
+  const o = useConsultOptions();
+  const m = s.menCutDetails;
+  const put = (patch: Partial<MenCutDetails>) => set((p) => ({ ...p, menCutDetails: { ...p.menCutDetails, ...patch } }));
+  const guards = o.labels('men.guards');
+  const guard = (key: 'guardSides' | 'guardBack' | 'guardTop', label: string) => (
+    <Field label={label} htmlFor={`mc-${key}`}>
+      <select id={`mc-${key}`} className="select" value={m[key]} onChange={(e) => put({ [key]: e.target.value } as Partial<MenCutDetails>)}>
+        <option value="">Not set</option>
+        {withChosen(guards, m[key]).map((g) => <option key={g} value={g}>{g}</option>)}
+      </select>
+    </Field>
+  );
+  return (
+    <div className="card">
+      <Label>Haircut details</Label>
+      <p className="small muted" style={{ marginBottom: 10 }}>Clipper guards, fade and neckline. The client sees these as "Your cut" on the summary.</p>
+      <div className="stack">
+        <div className="cs-grid3">
+          {guard('guardSides', 'Guard on the sides')}
+          {guard('guardBack', 'Guard on the back')}
+          {guard('guardTop', 'Guard on top')}
+        </div>
+        <div><p className="small bold" style={{ marginBottom: 6 }}>Fade height</p>
+          <OneOf label="Fade height" options={withChosen(o.labels('men.fadeHeight'), m.fadeHeight)} value={m.fadeHeight} onChange={(v) => put({ fadeHeight: v })} /></div>
+        <div><p className="small bold" style={{ marginBottom: 6 }}>Where the fade starts</p>
+          <OneOf label="Where the fade starts" options={withChosen(o.labels('men.fadeStart'), m.fadeStart)} value={m.fadeStart} onChange={(v) => put({ fadeStart: v })} /></div>
+        <div><p className="small bold" style={{ marginBottom: 6 }}>Neckline</p>
+          <OneOf label="Neckline" options={withChosen(o.labels('men.neckline'), m.neckline)} value={m.neckline} onChange={(v) => put({ neckline: v })} /></div>
+        <Field label="Length on top (inches)" htmlFor="mc-top">
+          <input id="mc-top" className="input" type="number" inputMode="decimal" min={0} max={24} step={0.25} style={{ maxWidth: 160 }}
+            value={m.topLengthInches ?? ''} placeholder="e.g., 2"
+            onChange={(e) => {
+              const v = e.target.value.trim();
+              const n = Number(v);
+              put({ topLengthInches: v === '' || !Number.isFinite(n) ? null : Math.min(24, Math.max(0, n)) });
+            }} />
+        </Field>
+        <Field label="Cut notes" htmlFor="mc-notes">
+          <textarea id="mc-notes" className="textarea" rows={2} value={m.notes} onChange={(e) => put({ notes: e.target.value })}
+            placeholder="e.g., Keep the part line, square off the sideburns" />
+        </Field>
+      </div>
+    </div>
+  );
+}
+
+function TextureForm({ s, set }: { s: ConsultState; set: Updater }) {
+  const o = useConsultOptions();
+  const t = s.textureProfile;
+  const put = (patch: Partial<TextureProfile>) => set((p) => ({ ...p, textureProfile: { ...p.textureProfile, ...patch } }));
+  return (
+    <div className="card">
+      <Label>Texture & damage</Label>
+      <div className="stack">
+        <div><p className="small bold" style={{ marginBottom: 6 }}>Natural texture</p>
+          <OneOf label="Natural texture" options={withChosen(o.labels('texture.curlPattern'), t.curlPattern)} value={t.curlPattern} onChange={(v) => put({ curlPattern: v })} /></div>
+        <div><p className="small bold" style={{ marginBottom: 6 }}>Current damage</p>
+          <OneOf label="Current damage" options={withChosen(o.labels('texture.damage'), t.damageLevel)} value={t.damageLevel} onChange={(v) => put({ damageLevel: v })} /></div>
+        <div><p className="small bold" style={{ marginBottom: 6 }}>Heat use</p>
+          <OneOf label="Heat use" options={withChosen(o.labels('texture.heatHistory'), t.heatHistory)} value={t.heatHistory} onChange={(v) => put({ heatHistory: v })} /></div>
+        {heatOnDamagedHair(s) && (
+          <div className="banner warn" role="note"><BadgeCheck size={18} aria-hidden="true" /><span><b>Recommended: wet set instead of heat.</b> The hair is damaged and heat is planned or used often.</span></div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function RollerSetForm({ s, set }: { s: ConsultState; set: Updater }) {
+  const on = rollerSetPlanned(s);
+  const auto = rollerSetAuto(s);
+  return (
+    <div className={`card ${on ? 'warm' : ''}`}>
+      <div className="row between">
+        <div style={{ minWidth: 0 }}>
+          <p className="bold">Roller set</p>
+          <p className="small muted">{on
+            ? auto && s.rollerSetSwitch == null ? 'On because of the service or the wet-set recommendation.' : 'Planned for today.'
+            : 'Switch on for a roller set or wet set.'}</p>
+        </div>
+        <Switch label="Roller set planned" checked={on} onChange={(v) => set((p) => ({ ...p, rollerSetSwitch: v }))} />
+      </div>
+      {on && (
+        <div className="stack" style={{ marginTop: 12 }}>
+          <div>
+            <p className="small bold" style={{ marginBottom: 6 }} id="foam-l">Setting foam</p>
+            <div className="chips" role="radiogroup" aria-labelledby="foam-l">
+              {([['YES', 'Client agrees'], ['NO', 'Client declines']] as const).map(([v, l]) => (
+                <button key={v} type="button" role="radio" className="chip" aria-checked={s.rollerFoam === v} aria-pressed={s.rollerFoam === v}
+                  onClick={() => set((p) => ({ ...p, rollerFoam: p.rollerFoam === v ? null : v, rollerClientAgreed: false }))}>{l}</button>
+              ))}
+            </div>
+          </div>
+          <Field label="Expectations we discussed" htmlFor="rs-exp" hint="Plain words the client will read on the summary.">
+            <textarea id="rs-exp" className="textarea" rows={3} value={s.rollerExpectations}
+              onChange={(e) => set((p) => ({ ...p, rollerExpectations: e.target.value }))} />
+          </Field>
+          {s.rollerExpectations.trim() !== ROLLER_EXPECTATIONS && (
+            <button type="button" className="btn btn-text btn-sm" style={{ justifySelf: 'start' }}
+              onClick={() => set((p) => ({ ...p, rollerExpectations: ROLLER_EXPECTATIONS }))}>Use the standard wording</button>
+          )}
+          {s.rollerFoam === 'NO' && (
+            <div className="banner info" role="note">
+              <span><b>Client statement:</b> “{FOAM_DECLINED_STATEMENT}” The client ticks this on the confidence check.</span>
+            </div>
+          )}
+        </div>
+      )}
     </div>
   );
 }

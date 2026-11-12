@@ -3,10 +3,11 @@ import { Link, useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { ArrowLeft, ArrowRight, MapPin, Phone } from 'lucide-react';
 import { api } from '@/lib/api';
+import { DISCOVERY_OFF_NOTE, useFeatures } from '@/lib/features';
 import { minutesLabel, time12, usd } from '@/lib/format';
 import { LEGAL } from '@/lib/legal';
 import type { Salon, Service } from '@/lib/types';
-import { Card, Chips, Load, Modal, PageHeader, Pill, Section, Thumb } from '@/components/ui';
+import { Card, Chips, Empty, Load, Modal, PageHeader, Pill, Section, Thumb } from '@/components/ui';
 
 /** Look around without an account: salons and the service menu. Booking needs an account. */
 export default function Guest() {
@@ -17,6 +18,19 @@ export default function Guest() {
   const [open, setOpen] = useState<Service | null>(null);
   const cats = useMemo(() => ['All', ...new Set((services.data ?? []).map((s) => s.category))], [services.data]);
   const shown = (services.data ?? []).filter((s) => cat === 'All' || s.category === cat);
+  const features = useFeatures();
+
+  if (!features.studioDiscovery) {
+    return (
+      <div className="content" style={{ maxWidth: 720 }}>
+        <div className="row between" style={{ marginBottom: 12 }}>
+          <Link to="/login" className="btn btn-text"><ArrowLeft size={18} /> Sign in</Link>
+          <Link to="/signup" className="btn btn-primary btn-sm">Create account</Link>
+        </div>
+        <Empty icon={<MapPin size={40} />} title="Browsing is off" message={DISCOVERY_OFF_NOTE} />
+      </div>
+    );
+  }
 
   return (
     <div className="content" style={{ maxWidth: 1100 }}>
@@ -25,13 +39,13 @@ export default function Guest() {
         <Link to="/signup" className="btn btn-primary btn-sm">Create account</Link>
       </div>
       <PageHeader eyebrow="Welcome" title="Explore Vela Muse" sub="Look around our salons and menu. Create a free account when you're ready to book." />
-      <div className="hero row between" role="button" tabIndex={0} style={{ cursor: 'pointer' }} onClick={() => navigate('/signup')} onKeyDown={(e) => e.key === 'Enter' && navigate('/signup')}>
+      {features.booking && <div className="hero row between" role="button" tabIndex={0} style={{ cursor: 'pointer' }} onClick={() => navigate('/signup')} onKeyDown={(e) => e.key === 'Enter' && navigate('/signup')}>
         <div>
           <h2 style={{ fontSize: 24 }}>Book your first visit</h2>
           <p className="muted small">Free account · reminders · your hair history</p>
         </div>
         <span className="icon-btn" style={{ background: 'var(--champagne)', border: 0, color: '#17130F' }}><ArrowRight size={20} /></span>
-      </div>
+      </div>}
 
       <Section title="Salons" count={salons.data?.length}>
         <Load q={salons}>
@@ -72,7 +86,7 @@ export default function Guest() {
                     <Thumb url={s.imageUrl} size={72} label={s.name} />
                     <div className="grow">
                       <p className="bold">{s.name}</p>
-                      <p className="small muted">{minutesLabel(s.durationMinutes)}{s.rating ? ` · ★ ${s.rating}` : ''}</p>
+                      <p className="small muted">{minutesLabel(s.durationMinutes)}{features.reviews && s.rating ? ` · ★ ${s.rating}` : ''}</p>
                     </div>
                     <span style={{ font: '600 18px var(--display)' }}>{usd(s.discountPrice ?? s.price)}</span>
                   </div>
@@ -98,7 +112,7 @@ export default function Guest() {
           <div className="stack">
             <Thumb url={open.imageUrl} w="100%" h={200} radius={16} label={open.name} />
             <p className="muted small">
-              {[open.category, minutesLabel(open.durationMinutes), open.rating ? `★ ${open.rating} (${open.reviewCount})` : null, open.salonName ?? 'Every salon'].filter(Boolean).join(' · ')}
+              {[open.category, minutesLabel(open.durationMinutes), features.reviews && open.rating ? `★ ${open.rating} (${open.reviewCount})` : null, open.salonName ?? 'Every salon'].filter(Boolean).join(' · ')}
             </p>
             {open.description && <p>{open.description}</p>}
             <p style={{ font: '600 26px var(--display)' }}>

@@ -4,9 +4,10 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { BadgeCheck, CalendarCheck, Clock, Scissors, Star, ThumbsUp, User as UserIcon } from 'lucide-react';
 import { api, errorText } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
+import { BOOKING_OFF_NOTE, useFeatures } from '@/lib/features';
 import { ago, longDate, minutesLabel, usd } from '@/lib/format';
 import type { Review } from '@/lib/types';
-import { Avatar, Card, Empty, ErrorState, Pill, Section, Spinner, useToast } from '@/components/ui';
+import { Avatar, Banner, Card, Empty, ErrorState, Pill, Section, Spinner, useToast } from '@/components/ui';
 import { ReviewSheet } from './ClientBookings';
 import { BackLink, QK, Stars, bookLink, fetchMyBookings, photoSrc, priceOf, useService } from './shared';
 
@@ -35,12 +36,13 @@ export default function ServiceDetail() {
   const serviceId = Number(id) > 0 ? Number(id) : null;
   const salonId = Number(params.get('salonId')) > 0 ? Number(params.get('salonId')) : null;
   const isClient = user?.activeRole === 'ROLE_CLIENT';
+  const features = useFeatures();
 
   const svcQ = useService(serviceId);
   const reviewsQ = useQuery({
     queryKey: ['client', 'reviews', serviceId],
     queryFn: () => api.get<Review[]>(`/catalog/services/${serviceId}/reviews`),
-    enabled: serviceId != null,
+    enabled: serviceId != null && features.reviews,
   });
   const bookingsQ = useQuery({ queryKey: QK.bookings, queryFn: fetchMyBookings, enabled: isClient });
   const [starFilter, setStarFilter] = useState<number | null>(null);
@@ -93,7 +95,7 @@ export default function ServiceDetail() {
           <div className="row wrap" style={{ gap: 8, marginTop: 12 }}>
             <Pill><Clock size={13} aria-hidden="true" /> {minutesLabel(s.durationMinutes)}</Pill>
             {s.targetAudience && <Pill><UserIcon size={13} aria-hidden="true" /> {s.targetAudience}</Pill>}
-            {s.rating != null && (
+            {features.reviews && s.rating != null && (
               <Pill tone="warn">
                 <Star size={13} aria-hidden="true" /> {s.rating.toFixed(1)} · {s.reviewCount ?? 0} review{s.reviewCount === 1 ? '' : 's'}
               </Pill>
@@ -109,6 +111,7 @@ export default function ServiceDetail() {
         </div>
       </div>
 
+      {features.reviews && (
       <Section
         title="Reviews"
         count={reviews.length}
@@ -201,8 +204,12 @@ export default function ServiceDetail() {
           </div>
         )}
       </Section>
+      )}
 
-      {isClient && (
+      {isClient && !features.booking && (
+        <div style={{ marginTop: 20 }}><Banner tone="info">{BOOKING_OFF_NOTE}</Banner></div>
+      )}
+      {isClient && features.booking && (
         <div className="cl-sticky" style={{ maxWidth: 560, marginLeft: 'auto', marginRight: 'auto' }}>
           <button className="btn btn-primary btn-block" style={{ boxShadow: 'var(--shadow-lg)' }} onClick={() => navigate(bookLink({ serviceId: s.id, salonId: s.salonId ?? salonId }))}>
             <CalendarCheck size={18} /> Book · {usd(priceOf(s))}
@@ -210,7 +217,7 @@ export default function ServiceDetail() {
         </div>
       )}
 
-      <ReviewSheet booking={rateOpen ? toReview : null} onClose={() => setRateOpen(false)} />
+      <ReviewSheet booking={rateOpen && features.reviews ? toReview : null} onClose={() => setRateOpen(false)} />
     </>
   );
 }

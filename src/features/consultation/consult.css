@@ -128,3 +128,16 @@
 @media (max-width: 480px) { .cs-risk-edit-top { grid-template-columns: minmax(0, 1fr) 44px; } .cs-risk-edit-top .select { grid-column: 1; grid-row: 2; } }
 .cs-ma-h { font: 800 15px var(--ui); color: var(--ink); margin: 0; padding-top: 4px; border-top: 1px solid var(--line); padding-top: 14px; }
 .cs-manual { border-color: var(--champagne); }
+
+/* conflicts confirmed with the client (step 07) */
+.cs-confirm { margin-top: -4px; padding: 10px 14px; border: 1px dashed var(--line-strong); border-radius: 12px; background: var(--warm); }
+.cs-confirm.on { border-style: solid; border-color: var(--champagne); }
+.cs-outcomes { display: grid; gap: 6px; }
+.cs-outcome { display: flex; align-items: center; gap: 10px; min-height: 40px; padding: 6px 10px; border-radius: 10px; border: 1px solid var(--line); background: var(--card); cursor: pointer; font-size: 14px; }
+.cs-outcome input { accent-color: var(--bronze); width: 18px; height: 18px; flex: 0 0 auto; }
+.cs-outcome:has(input:checked) { border-color: var(--champagne); background: var(--gold-light); }
+.cs-quote { font-style: italic; padding: 10px 12px; border-left: 3px solid var(--champagne); background: var(--warm); border-radius: 8px; }
+.cs-practice { position: sticky; top: 0; z-index: 5; display: flex; align-items: center; gap: 8px; padding: 8px 12px; margin-bottom: 12px; border-radius: 10px;
+  background: var(--warn-bg, var(--gold-light)); color: var(--warn-text, var(--bronze)); font: 700 13.5px var(--ui); border: 1px solid var(--warn, var(--champagne)); }
+.cs-grid3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+@media (max-width: 480px) { .cs-grid3 { grid-template-columns: minmax(0, 1fr); } }

@@ -2,14 +2,18 @@
 import { useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Armchair, ArrowLeft, ClipboardCheck, FilePlus2, Pencil, ShieldCheck, Sparkles, Verified } from 'lucide-react';
+import { Armchair, ArrowLeft, ClipboardCheck, FilePlus2, FlaskConical, Pencil, ShieldCheck, Sparkles, Verified } from 'lucide-react';
 import { errorText } from '@/lib/api';
 import { hasRole, useAuth } from '@/lib/auth';
 import { dateTime, usd } from '@/lib/format';
 import { Banner, Card, Empty, ErrorState, Field, Modal, PageHeader, Pill, Section, Spinner, useToast } from '@/components/ui';
 import { consultApi, loadDraft } from './data';
-import { BUCKET_KEYS, displayClientName, effectiveConclusion, formattedDate, formattedTime, type CaseRecord } from './model';
+import {
+  BUCKET_KEYS, displayClientName, effectiveConclusion, formattedDate, formattedTime, hasMenCut, hasTexture, readMenCut, readResolutions, readRollerSet,
+  readTexture, type CaseRecord,
+} from './model';
 import { pngSrc, RiskItem } from './parts';
+import { AgreedCard, MenCutCard, RollerSetCard } from './Agreed';
 import { supervisionLabel, supervisionTone } from './Hub';
 import './consult.css';
 
@@ -44,6 +48,10 @@ export default function ConsultRecord() {
   const name = displayClientName(c.clientName, c.clientPhone);
   const clarity = c.clarityScore ?? 0;
   const enc = encodeURIComponent(c.id);
+  const agreed = readResolutions(c.conflictResolutions);
+  const cut = readMenCut(c.menCutDetails);
+  const roller = readRollerSet(c.rollerSet);
+  const texture = readTexture(c.textureProfile);
 
   return (
     <>
@@ -73,7 +81,9 @@ export default function ConsultRecord() {
             {c.locked ? <Pill tone="ok"><ShieldCheck size={13} /> Signed & locked</Pill> : <Pill tone="warn">Not signed</Pill>}
             {c.supervisionStatus && <Pill tone={supervisionTone(c.supervisionStatus)}>{supervisionLabel(c.supervisionStatus)}{c.supervisorName ? ` • ${c.supervisorName}` : ''}</Pill>}
             {c.status && <Pill tone="neutral">{c.status}</Pill>}
+            {c.practice && <Pill tone="info"><FlaskConical size={13} /> Practice</Pill>}
           </div>
+          {c.practice && <Banner tone="info"><FlaskConical size={18} /> Practice consultation with a sample client. It is not a real client and is left out of salon numbers.</Banner>}
 
           {(c.stylistConclusion || c.clientSummary) && (
             <Card className="warm">
@@ -110,6 +120,22 @@ export default function ConsultRecord() {
               <p className="cs-label" style={{ margin: 0 }}>Resolved safety conflicts</p>
               {c.conflicts!.map((x, i) => <RiskItem key={i} c={x} />)}
             </div>
+          )}
+
+          <AgreedCard items={agreed} />
+          {cut && hasMenCut(cut) && <MenCutCard m={cut} />}
+          {roller && roller.planned && <RollerSetCard r={roller} />}
+          {((texture && hasTexture(texture)) || c.inspirationFinish || (c.language && c.language !== 'English')) && (
+            <Card>
+              <p className="cs-label">Hair & consultation details</p>
+              <dl className="cs-kv">
+                {texture?.curlPattern && <><dt>Natural texture</dt><dd>{texture.curlPattern}</dd></>}
+                {texture?.damageLevel && <><dt>Current damage</dt><dd>{texture.damageLevel}</dd></>}
+                {texture?.heatHistory && <><dt>Heat use</dt><dd>{texture.heatHistory}</dd></>}
+                {c.inspirationFinish && <><dt>Inspiration photo</dt><dd>{c.inspirationFinish}</dd></>}
+                {c.language && c.language !== 'English' && <><dt>Language</dt><dd>{c.language}</dd></>}
+              </dl>
+            </Card>
           )}
 
           {c.imageAnalysisNotes && (

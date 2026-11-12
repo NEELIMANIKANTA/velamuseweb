@@ -3,10 +3,11 @@ import { Link, useNavigate } from 'react-router-dom';
 import { useMutation, useQueries, useQueryClient } from '@tanstack/react-query';
 import type { LucideIcon } from 'lucide-react';
 import {
-  Armchair, BadgeCheck, BarChart3, ChevronRight, Clock, Eye, GraduationCap, Plane, PlayCircle, Scissors, Sparkles, UserCog, Users, UsersRound,
+  Armchair, BadgeCheck, BarChart3, ChevronRight, Clock, Eye, GraduationCap, Package, Plane, PlayCircle, Scissors, Sparkles, UserCog, Users, UsersRound,
 } from 'lucide-react';
 import { api, errorText } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
+import { useMentorWords } from '@/lib/features';
 import { longDate } from '@/lib/format';
 import type { Booking, User } from '@/lib/types';
 import { Card, Confirm, PageHeader, Section, Spinner, Stat, useToast } from '@/components/ui';
@@ -24,6 +25,7 @@ const TILES: { to: string; icon: LucideIcon; title: string; subtitle: string }[]
   { to: '/app/approvals#mentors', icon: UserCog, title: 'Student mentors', subtitle: 'Who guides each student' },
   { to: '/app/team', icon: Users, title: 'Team', subtitle: 'Staff, students, clients' },
   { to: '/app/services', icon: Scissors, title: 'Services', subtitle: 'Menu and prices' },
+  { to: '/app/product-lines', icon: Package, title: 'Product lines', subtitle: 'Brands the AI suggests' },
   { to: '/app/roster', icon: Armchair, title: 'Roster', subtitle: 'Chairs, stylists, students' },
   { to: '/app/academy', icon: GraduationCap, title: 'Academy', subtitle: 'Lessons and grading' },
   { to: '/app/analytics', icon: BarChart3, title: 'Analytics', subtitle: 'Trends and risks' },
@@ -34,6 +36,7 @@ const TILES: { to: string; icon: LucideIcon; title: string; subtitle: string }[]
 /** Manager's "Your salon": this week's numbers, what needs a decision, and every area to manage. */
 export default function ManagerHome() {
   const { user } = useAuth();
+  const mw = useMentorWords(user?.salonId);
   const navigate = useNavigate();
   const qc = useQueryClient();
   const toast = useToast();
@@ -122,7 +125,7 @@ export default function ManagerHome() {
                   <Link key={t.to} to={t.to} className="mgr-tile">
                     <span className="ic" aria-hidden="true"><t.icon size={20} /></span>
                     <span className="grow">
-                      <span className="t" style={{ display: 'block' }}>{t.title}</span>
+                      <span className="t" style={{ display: 'block' }}>{t.title === 'Student mentors' ? `Student ${mw.mentor}s` : t.title}</span>
                       <span className="s">{t.subtitle}</span>
                     </span>
                   </Link>

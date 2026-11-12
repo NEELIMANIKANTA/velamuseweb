@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   AlertCircle, Bot, Brush, ListTree, CheckCircle2, Smile, FileClock, HardDrive, LayoutList, Leaf, MonitorSmartphone, Palette, Pencil, Plus,
   RefreshCw, Scissors, Search, Smartphone, Sparkles, Store, Tags, Trash2, Users, Waves, Wind, CreditCard, BadgeDollarSign,
+  Package, ToggleRight,
 } from 'lucide-react';
 import { api, errorText } from '@/lib/api';
 import { hasRole, useAuth } from '@/lib/auth';
@@ -34,6 +35,8 @@ const TOOLS: Tool[] = [
   { name: 'Devices', group: 'Security', icon: <MonitorSmartphone size={20} />, description: 'Your signed-in devices (on your Profile).', tags: ['Sessions', 'Sign out'], to: '/app/profile' },
   { name: 'Consultation', group: 'Operations', icon: <Sparkles size={20} />, description: 'Consultation flow and chair board.', tags: ['AI clarity', 'Chairs'], to: '/app/consult' },
   { name: 'Consultation questions', group: 'Operations', icon: <ListTree size={20} />, description: 'Choices staff pick from in consultation steps 1 to 6.', tags: ['Steps 1-6', 'Choices'], to: '/app/consult-options' },
+  { name: 'Features', group: 'Platform', icon: <ToggleRight size={20} />, description: 'Turn studio discovery, online booking, reviews and practice mode on or off.', tags: ['Switches', 'Everyone'], to: '/app/features' },
+  { name: 'Product lines', group: 'Catalog', icon: <Package size={20} />, description: 'Brands and lines each salon uses. The consultation AI suggests only these.', tags: ['Brands', 'AI'], to: '/app/product-lines' },
   { name: 'Payments', group: 'Platform', icon: <CreditCard size={20} />, description: 'Stripe keys for plans, and booking payments for each studio.', tags: ['Stripe', 'Deposits'], to: '/app/payments' },
   { name: 'Plans & subscriptions', group: 'Platform', icon: <BadgeDollarSign size={20} />, description: 'Plans people can buy, and who has which plan.', tags: ['Plans', 'Subscriptions'], to: '/app/plans' },
   { name: 'AI settings', group: 'Security', icon: <Bot size={20} />, description: 'Gemini and ChatGPT keys, models, and photo reading.', tags: ['Gemini', 'ChatGPT', 'Vision'], to: '/app/ai' },

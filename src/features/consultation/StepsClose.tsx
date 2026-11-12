@@ -9,62 +9,68 @@ import { Banner, Card, Field, Pill, Spinner, Stat, useToast } from '@/components
 import { chairGrid, consultApi, CONSENT_VERSION, removeDraft } from './data';
 import {
   afterSigningRecord, BUCKET_TITLES, chairSeconds, detectedConflicts, fallbackBuckets, displayClientName, effectiveClientSummary, effectiveDietSuggestions, effectiveIssuesPresent,
-  effectiveTreatmentSuggestions, hasUploadedImages, isMen, localIso, parseLocal, parseServer, photosSharedWithAi, stationSeconds, timerText,
-  timerVerbose, toCaseRecord, type CaseRecord, type ChairStation, type ConsultState,
+  effectiveTreatmentSuggestions, FOAM_DECLINED_STATEMENT, foamDeclined, hasMenCut, hasUploadedImages, heatOnDamagedHair, isMen, keptResolutions, localIso, parseLocal, parseServer,
+  photosSharedWithAi, rollerSetOf, stationSeconds, timerText, timerVerbose, toCaseRecord, type CaseRecord, type ChairStation, type ConsultState,
 } from './model';
 import { Label, NextBar, SignaturePad, Stars, StepHead, type SignaturePadHandle } from './parts';
+import { AgreedCard, MenCutCard, RollerSetCard, WetSetNote } from './Agreed';
+import { isHindi, starsText, trOf } from './i18n';
 import type { StepProps } from './StepsIntake';
 
 // ------------------------------------------------------------------ 08
 
 export function Step08({ s, next, back }: StepProps) {
+  const t = trOf(s);
   const sum = s.bucketSummary;
+  const agreed = keptResolutions(s);
+  const roller = rollerSetOf(s);
   const men = isMen(s);
   const fb = fallbackBuckets(s);
   const buckets = [
     {
-      num: '01', title: BUCKET_TITLES.serviceToday, icon: <Sparkles size={18} />,
+      num: '01', title: t(BUCKET_TITLES.serviceToday), icon: <Sparkles size={18} />,
       val: sum?.serviceToday || fb.serviceToday,
-      sub: s.agreedFormula ? `Formula: ${s.agreedFormula}` : s.stylistFormulaNotes ? `Stylist Notes: ${s.stylistFormulaNotes}` : 'Formulation to be prepared at chair',
+      sub: s.agreedFormula ? `${t('Formula: ')}${s.agreedFormula}` : s.stylistFormulaNotes ? `${t('Stylist Notes: ')}${s.stylistFormulaNotes}` : t('Formulation to be prepared at chair'),
     },
     {
-      num: '02', title: BUCKET_TITLES.targetShape, icon: <Scissors size={18} />,
+      num: '02', title: t(BUCKET_TITLES.targetShape), icon: <Scissors size={18} />,
       val: sum?.targetShape || fb.targetShape,
-      sub: men ? 'Barber taper & perimeter alignment' : s.frontMustReachPonytail ? 'Protects ponytail reach during styling' : 'Custom movement and texture framing',
+      sub: t(men ? 'Barber taper & perimeter alignment' : s.frontMustReachPonytail ? 'Protects ponytail reach during styling' : 'Custom movement and texture framing'),
     },
     {
-      num: '03', title: BUCKET_TITLES.maintenance, icon: <CalendarDays size={18} />,
+      num: '03', title: t(BUCKET_TITLES.maintenance), icon: <CalendarDays size={18} />,
       val: sum?.maintenance || fb.maintenance,
-      sub: s.maintenanceCycle && s.maintenanceCycle !== (sum?.maintenance || fb.maintenance) ? `Cycle: ${s.maintenanceCycle}` : 'Recommended salon cadence to preserve look',
+      sub: s.maintenanceCycle && s.maintenanceCycle !== (sum?.maintenance || fb.maintenance) ? `${t('Cycle: ')}${s.maintenanceCycle}` : t('Recommended salon cadence to preserve look'),
     },
     {
-      num: '04', title: BUCKET_TITLES.atHomeRoutine, icon: <Sun size={18} />,
+      num: '04', title: t(BUCKET_TITLES.atHomeRoutine), icon: <Sun size={18} />,
       val: sum?.atHomeRoutine || fb.atHomeRoutine,
-      sub: 'Stylist-prescribed daily home regimen',
+      sub: t('Stylist-prescribed daily home regimen'),
     },
     {
-      num: '05', title: BUCKET_TITLES.roadmap, icon: <TrendingUp size={18} />,
+      num: '05', title: t(BUCKET_TITLES.roadmap), icon: <TrendingUp size={18} />,
       val: sum?.roadmap || fb.roadmap,
-      sub: 'Prioritizes strand integrity and chemical safety',
+      sub: t('Prioritizes strand integrity and chemical safety'),
     },
     {
-      num: '06', title: BUCKET_TITLES.investment, icon: <Timer size={18} />,
+      num: '06', title: t(BUCKET_TITLES.investment), icon: <Timer size={18} />,
       val: sum?.investment || fb.investment,
-      sub: 'Transparent agreement agreed before service begins',
+      sub: t('Transparent agreement agreed before service begins'),
     },
   ];
   const summary = effectiveClientSummary(s);
   return (
     <div className="cs-step">
-      <StepHead badge="Screen 08 • Mutual agreement" title="Shared Consultation Summary"
-        sub="The 6 clarity buckets mutually agreed across the chair before scissors or chemicals touch hair." />
+      <StepHead badge={t('Screen 08 • Mutual agreement')} title={t('Shared Consultation Summary')}
+        sub={t('The 6 clarity buckets mutually agreed across the chair before scissors or chemicals touch hair.')} />
+      {heatOnDamagedHair(s) && <WetSetNote tr={t} />}
       {summary && (
         <Card className="warm">
           <div className="row between">
             <p className="cs-label" style={{ margin: 0 }}>
-              {s.stylistConclusion ? <><Verified size={14} /> Stylist clinical conclusion</> : <><Sparkles size={14} /> Executive consultation summary</>}
+              {s.stylistConclusion ? <><Verified size={14} /> {t('Stylist clinical conclusion')}</> : <><Sparkles size={14} /> {t('Executive consultation summary')}</>}
             </p>
-            <Pill tone={s.stylistConclusion ? 'ok' : 'info'}>{s.stylistConclusion ? 'STYLIST' : s.analysisSource === 'MANUAL' ? 'WRITTEN BY STAFF' : 'AI ALIGNED'}</Pill>
+            <Pill tone={s.stylistConclusion ? 'ok' : 'info'}>{t(s.stylistConclusion ? 'STYLIST' : s.analysisSource === 'MANUAL' ? 'WRITTEN BY STAFF' : 'AI ALIGNED')}</Pill>
           </div>
           <p style={{ marginTop: 8, fontWeight: 600 }}>{summary}</p>
         </Card>
@@ -83,29 +89,34 @@ export function Step08({ s, next, back }: StepProps) {
           </Card>
         ))}
       </div>
+      <AgreedCard items={agreed} tr={t} />
+      {men && hasMenCut(s.menCutDetails) && <MenCutCard m={s.menCutDetails} tr={t} />}
+      {roller && <RollerSetCard r={roller} tr={t} />}
       <Card>
-        <Label>Diagnosed issues identified</Label>
+        <Label>{t('Diagnosed issues identified')}</Label>
         <ul className="cs-bullets small">{effectiveIssuesPresent(s).map((x, i) => <li key={i}>{x}</li>)}</ul>
         <hr className="sep" />
-        <Label>Trichology food & nutritional suggestions</Label>
+        <Label>{t('Trichology food & nutritional suggestions')}</Label>
         <ul className="cs-bullets small">{effectiveDietSuggestions(s).map((x, i) => <li key={i}>{x}</li>)}</ul>
         <hr className="sep" />
-        <Label>Prescribed at-home treatments & care protocol</Label>
+        <Label>{t('Prescribed at-home treatments & care protocol')}</Label>
         <ul className="cs-bullets small">{effectiveTreatmentSuggestions(s).map((x, i) => <li key={i}>{x}</li>)}</ul>
         {s.prescribedProducts.length > 0 && (
           <>
-            <p className="cs-label" style={{ marginTop: 14 }}>Prescribed salon products:</p>
+            <p className="cs-label" style={{ marginTop: 14 }}>{t('Prescribed salon products:')}</p>
             <div className="cs-tags">{s.prescribedProducts.map((x) => <span key={x} className="cs-tag">{x}</span>)}</div>
           </>
         )}
       </Card>
-      <NextBar onBack={back} onNext={next} label="Next: Dual Confidence Sign-Off" />
+      <NextBar onBack={back} onNext={next} label={t('Next: Dual Confidence Sign-Off')} backLabel={t('Back')} />
     </div>
   );
 }
 
 // ------------------------------------------------------------------ 09
 
+const PLAN_TEXT =
+  'I have reviewed the 6 agreed consultation buckets, chemical history disclosures, and maintenance roadmap. Both parties consent to proceed.';
 const ESIGN_TEXT =
   'I agree to use an electronic signature. It has the same legal effect as my handwritten signature. I can ask the salon for a paper or PDF copy of this signed consultation at any time.';
 
@@ -118,11 +129,14 @@ export function Step09({ s, set, next, back }: StepProps) {
   const [saving, setSaving] = useState(false);
   const locked = s.isSignedAndLocked;
   const high = s.clientConfidence >= 4 && s.stylistConfidence >= 4;
+  const t = trOf(s);
+  const noFoam = foamDeclined(s);
 
   async function signAndLock() {
     const name = clientName.trim();
     if (!s.termsAccepted) return toast('Please acknowledge the consultation terms & chemical plan first.', true);
     if (!s.esignConsentAccepted) return toast('The client must agree to sign electronically.', true);
+    if (noFoam && !s.rollerClientAgreed) return toast('The client must tick that they continue without setting foam.', true);
     if (!name) return toast("Enter the client's printed name.", true);
     if (clientPad.current?.isEmpty() !== false) return toast('The client needs to sign in the box.', true);
     if (stylistPad.current?.isEmpty() !== false) return toast('The stylist needs to sign in the box.', true);
@@ -140,7 +154,7 @@ export function Step09({ s, set, next, back }: StepProps) {
         planConsent: s.termsAccepted,
         esignConsent: s.esignConsentAccepted,
         photoConsent: photosSharedWithAi(s),
-        consentVersion: CONSENT_VERSION,
+        consentVersion: isHindi(s.language) ? `${CONSENT_VERSION}-hi` : CONSENT_VERSION,
       });
       const signedAt = parseServer(result?.signedAt ?? null)?.toISOString() ?? new Date().toISOString();
       set((x) => ({ ...x, clientSignerName: name, isSignedAndLocked: true, signedAt, signatureHash: result?.contentHash ?? null, signedRecord: record }));
@@ -159,52 +173,60 @@ export function Step09({ s, set, next, back }: StepProps) {
   }
 
   const stylistLabel = s.performedByStudent
-    ? s.supervisorName ? `Supervising stylist signature • ${s.supervisorName}` : 'Supervising stylist signature'
-    : s.assignedStylist ? `Stylist signature • ${s.assignedStylist}` : 'Stylist signature';
+    ? s.supervisorName ? `${t('Supervising stylist signature')} • ${s.supervisorName}` : t('Supervising stylist signature')
+    : s.assignedStylist ? `${t('Stylist signature')} • ${s.assignedStylist}` : t('Stylist signature');
 
   return (
     <div className="cs-step">
-      <StepHead badge="Screen 09 • Dual sign-off & legal lock" title="Confidence Check"
-        sub="Both client and stylist confirm mutual alignment before scissors or chemicals touch hair." />
+      <StepHead badge={t('Screen 09 • Dual sign-off & legal lock')} title={t('Confidence Check')}
+        sub={t('Both client and stylist confirm mutual alignment before scissors or chemicals touch hair.')} />
       <div className="grid-2">
         <Card>
-          <Label>Client confidence</Label>
-          <p className="small muted" style={{ fontStyle: 'italic' }}>“I feel heard and understand the expected result and at-home maintenance.”</p>
-          <Stars label="Client confidence" value={s.clientConfidence} disabled={locked} onChange={(v) => set((x) => ({ ...x, clientConfidence: v }))} />
-          <p className="small bold">{s.clientConfidence} of 5 Stars</p>
+          <Label>{t('Client confidence')}</Label>
+          <p className="small muted" style={{ fontStyle: 'italic' }}>{t('“I feel heard and understand the expected result and at-home maintenance.”')}</p>
+          <Stars label={t('Client confidence')} value={s.clientConfidence} disabled={locked} onChange={(v) => set((x) => ({ ...x, clientConfidence: v }))} />
+          <p className="small bold">{starsText(s, s.clientConfidence)}</p>
         </Card>
         <Card>
-          <Label>Master stylist confidence</Label>
-          <p className="small muted" style={{ fontStyle: 'italic' }}>“I have tested strand integrity and can safely deliver the agreed formulation.”</p>
-          <Stars label="Stylist confidence" value={s.stylistConfidence} disabled={locked} onChange={(v) => set((x) => ({ ...x, stylistConfidence: v }))} />
-          <p className="small bold">{s.stylistConfidence} of 5 Stars</p>
+          <Label>{t('Master stylist confidence')}</Label>
+          <p className="small muted" style={{ fontStyle: 'italic' }}>{t('“I have tested strand integrity and can safely deliver the agreed formulation.”')}</p>
+          <Stars label={t('Master stylist confidence')} value={s.stylistConfidence} disabled={locked} onChange={(v) => set((x) => ({ ...x, stylistConfidence: v }))} />
+          <p className="small bold">{starsText(s, s.stylistConfidence)}</p>
         </Card>
       </div>
-      {!high && <Banner tone="warn">Rating is below 4/5. Please pause to clarify haircut length or chemistry expectations before signing.</Banner>}
+      {!high && <Banner tone="warn">{t('Rating is below 4/5. Please pause to clarify haircut length or chemistry expectations before signing.')}</Banner>}
 
       <Card>
         <div className="stack">
           <label className="check">
             <input type="checkbox" checked={s.termsAccepted} disabled={locked} onChange={(e) => set((x) => ({ ...x, termsAccepted: e.target.checked }))} />
             <span>
-              <span className="bold">Mutual Understanding & Consent</span>
-              <span className="small muted" style={{ display: 'block' }}>
-                I have reviewed the 6 agreed consultation buckets, chemical history disclosures, and maintenance roadmap. Both parties consent to proceed.
-              </span>
+              <span className="bold">{t('Mutual Understanding & Consent')}</span>
+              <span className="small muted" style={{ display: 'block' }}>{t(PLAN_TEXT)}</span>
             </span>
           </label>
           <label className="check">
             <input type="checkbox" checked={s.esignConsentAccepted} disabled={locked} onChange={(e) => set((x) => ({ ...x, esignConsentAccepted: e.target.checked }))} />
             <span>
-              <span className="bold">Consent to Sign Electronically</span>
-              <span className="small muted" style={{ display: 'block' }}>{ESIGN_TEXT}</span>
+              <span className="bold">{t('Consent to Sign Electronically')}</span>
+              <span className="small muted" style={{ display: 'block' }}>{t(ESIGN_TEXT)}</span>
             </span>
           </label>
+          {noFoam && (
+            <label className="check">
+              <input type="checkbox" checked={s.rollerClientAgreed} disabled={locked} required aria-required="true"
+                onChange={(e) => set((x) => ({ ...x, rollerClientAgreed: e.target.checked }))} />
+              <span>
+                <span className="bold">{t('Client agrees to continue without setting foam')}</span>
+                <span className="small muted" style={{ display: 'block' }}>“{t(FOAM_DECLINED_STATEMENT)}”</span>
+              </span>
+            </label>
+          )}
           <div className="row small muted">
             {photosSharedWithAi(s) ? <Camera size={16} /> : <CameraOff size={16} />}
             <span>
-              {!hasUploadedImages(s) ? 'No photos were taken for this consultation.'
-                : photosSharedWithAi(s) ? 'Client agreed to share their photos with the AI analysis.' : "Client's photos were NOT shared with the AI."}
+              {t(!hasUploadedImages(s) ? 'No photos were taken for this consultation.'
+                : photosSharedWithAi(s) ? 'Client agreed to share their photos with the AI analysis.' : "Client's photos were NOT shared with the AI.")}
             </span>
           </div>
         </div>
@@ -214,29 +236,29 @@ export function Step09({ s, set, next, back }: StepProps) {
         <>
           <Card>
             <div className="stack-lg">
-              <Field label="Client's printed name" htmlFor="signer">
+              <Field label={t("Client's printed name")} htmlFor="signer">
                 <input id="signer" className="input" autoComplete="off" value={clientName} onChange={(e) => setClientName(e.target.value)} />
               </Field>
-              <SignaturePad ref={clientPad} label="Client signature" />
-              <SignaturePad ref={stylistPad} label={stylistLabel} />
-              <p className="tiny muted">The signed plan is locked. Later corrections are added as dated amendments.</p>
+              <SignaturePad ref={clientPad} label={t('Client signature')} hintText={t('Sign here')} clearText={t('Clear')} />
+              <SignaturePad ref={stylistPad} label={stylistLabel} hintText={t('Sign here')} clearText={t('Clear')} />
+              <p className="tiny muted">{t('The signed plan is locked. Later corrections are added as dated amendments.')}</p>
             </div>
           </Card>
           <div className="cs-actions">
-            <button type="button" className="btn btn-ghost" onClick={back}>Back</button>
+            <button type="button" className="btn btn-ghost" onClick={back}>{t('Back')}</button>
             <button type="button" className="btn btn-primary" disabled={saving} onClick={signAndLock}>
-              <Lock size={18} /> {saving ? 'Signing…' : 'Sign & Lock Consultation'}
+              <Lock size={18} /> {t(saving ? 'Signing…' : 'Sign & Lock Consultation')}
             </button>
           </div>
         </>
       ) : (
         <Card className="warm">
-          <div className="row"><CheckCircle2 size={22} color="var(--ok)" /><p className="cs-label" style={{ margin: 0 }}>Consultation locked & sealed</p></div>
+          <div className="row"><CheckCircle2 size={22} color="var(--ok)" /><p className="cs-label" style={{ margin: 0 }}>{t('Consultation locked & sealed')}</p></div>
           <p className="small" style={{ marginTop: 6 }}>
-            Signed {s.signedAt ? new Date(s.signedAt).toLocaleString('en-US', { month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' }) : ''} • Ready for Chair Station
+            {t('Signed')} {s.signedAt ? new Date(s.signedAt).toLocaleString('en-US', { month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' }) : ''} • {t('Ready for Chair Station')}
           </p>
           {s.signatureHash && s.signatureHash.length >= 12 && <p className="tiny muted">Record fingerprint {s.signatureHash.substring(0, 12)}…</p>}
-          <button className="btn btn-primary" style={{ marginTop: 12 }} onClick={next}><Armchair size={18} /> Go to Live Chair Station</button>
+          <button className="btn btn-primary" style={{ marginTop: 12 }} onClick={next}><Armchair size={18} /> {t('Go to Live Chair Station')}</button>
         </Card>
       )}
     </div>

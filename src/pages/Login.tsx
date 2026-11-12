@@ -5,6 +5,7 @@ import { Eye, EyeOff, Store } from 'lucide-react';
 import { useAuth } from '@/lib/auth';
 import { errorText } from '@/lib/api';
 import { LEGAL } from '@/lib/legal';
+import { useFeatures } from '@/lib/features';
 import { homePath } from '@/shell/nav';
 import { BrandMark } from '@/components/BrandMark';
 import { Banner, Field, Modal } from '@/components/ui';
@@ -170,9 +171,7 @@ export default function Login({ signUp: startSignUp = false }: { signUp?: boolea
               {signUp ? 'Sign in' : 'Create an account'}
             </button>
           </p>
-          <Link to="/browse" className="btn btn-ghost btn-block" style={{ marginTop: 8 }}>
-            <Store size={18} /> Browse salons and services without signing in
-          </Link>
+          <BrowseLink />
           <p className="row center small" style={{ marginTop: 18, gap: 4 }}>
             <a className="btn btn-text btn-sm" href={LEGAL.privacy} target="_blank" rel="noreferrer">Privacy</a>
             <a className="btn btn-text btn-sm" href={LEGAL.terms} target="_blank" rel="noreferrer">Terms</a>
@@ -189,5 +188,16 @@ export default function Login({ signUp: startSignUp = false }: { signUp?: boolea
         </p>
       </Modal>
     </div>
+  );
+}
+
+/** "Browse without signing in", hidden when the admin turned studio discovery off. */
+function BrowseLink() {
+  const features = useFeatures();
+  if (!features.studioDiscovery) return null;
+  return (
+    <Link to="/browse" className="btn btn-ghost btn-block" style={{ marginTop: 8 }}>
+      <Store size={18} /> Browse salons and services without signing in
+    </Link>
   );
 }

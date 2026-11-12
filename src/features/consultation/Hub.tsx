@@ -1,12 +1,14 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Armchair, CalendarDays, CheckCircle2, ClipboardList, RefreshCw, Sparkles, UserPlus, Verified } from 'lucide-react';
+import { Armchair, CalendarDays, CheckCircle2, ClipboardList, FlaskConical, RefreshCw, Sparkles, UserPlus, Verified } from 'lucide-react';
+import { useFeatures } from '@/lib/features';
 import { errorText } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { usd } from '@/lib/format';
 import { Avatar, Card, Confirm, Empty, ErrorState, PageHeader, Pill, Section, Spinner, useToast } from '@/components/ui';
-import { chairGrid, consultApi, listDrafts, openChair } from './data';
+import { chairGrid, consultApi, listDrafts, openChair, saveDraft } from './data';
+import { PRACTICE_CASES, practiceState, type PracticeCase } from './practice';
 import {
   displayClientName, formattedDate, formattedTime, isSameDay, stationSeconds, timerVerbose,
   type CaseRecord, type ChairStation,
@@ -30,6 +32,28 @@ export default function ConsultHub() {
   const toast = useToast();
   const salonId = user?.salonId ?? null;
   const isStudent = user?.activeRole === 'ROLE_STUDENT';
+  const features = useFeatures();
+  const canPractice = features.practiceMode && (isStudent || user?.activeRole === 'ROLE_STYLIST');
+  const [practiceBusy, setPracticeBusy] = useState<string | null>(null);
+
+  async function startPractice(c: PracticeCase) {
+    if (!user) return;
+    setPracticeBusy(c.id);
+    let services: Awaited<ReturnType<typeof consultApi.services>> = [];
+    try {
+      services = await consultApi.services(salonId);
+    } catch {
+      /* no services: the flow uses its default service */
+    }
+    const st = practiceState(c, {
+      stylist: { userId: user.userId, fullName: user.fullName, salonId: user.salonId, salonName: user.salonName },
+      services,
+      student: isStudent,
+    });
+    saveDraft(st);
+    setPracticeBusy(null);
+    nav(`/app/consult/${encodeURIComponent(st.caseId)}/edit`);
+  }
 
   const cases = useQuery({ queryKey: ['consult', 'list', salonId], queryFn: () => consultApi.list(salonId) });
   const chairs = useQuery({ queryKey: ['consult', 'chairs', salonId], queryFn: () => chairGrid(salonId) });
@@ -158,6 +182,31 @@ export default function ConsultHub() {
           </Card>
         </div>
 
+        {canPractice && (
+          <Section title="Practice with a sample client">
+            <p className="small muted" style={{ marginBottom: 10 }}>
+              Go through the whole consultation with a made-up client. It works like a real one{isStudent ? ' (your supervisor reviews it)' : ''}, but it is marked Practice and left out of salon numbers.
+            </p>
+            <div className="grid-3">
+              {PRACTICE_CASES.map((c) => (
+                <Card key={c.id}>
+                  <div className="row" style={{ alignItems: 'flex-start' }}>
+                    <FlaskConical size={20} color="var(--bronze)" aria-hidden="true" style={{ flex: '0 0 auto', marginTop: 2 }} />
+                    <div style={{ minWidth: 0 }}>
+                      <p className="bold">{c.title}</p>
+                      <p className="small muted">{c.summary}</p>
+                    </div>
+                  </div>
+                  <button className="btn btn-ghost btn-sm btn-block" style={{ marginTop: 12 }} disabled={!!practiceBusy} onClick={() => startPractice(c)}
+                    aria-label={`Practice with ${c.title}`}>
+                    {practiceBusy === c.id ? 'Starting…' : 'Practice'}
+                  </button>
+                </Card>
+              ))}
+            </div>
+          </Section>
+        )}
+
         {drafts.length > 0 && (
           <Section title="Unfinished on this device" count={drafts.length}>
             <div className="grid-auto">
@@ -167,6 +216,7 @@ export default function ConsultHub() {
                   <p className="small muted ellipsis">{d.serviceCategory} • #{d.caseId}</p>
                   <div className="row wrap" style={{ marginTop: 8, gap: 6 }}>
                     {d.isChairActive ? <Pill tone="info">On chair</Pill> : <Pill tone="warn">In progress</Pill>}
+                    {d.practice && <Pill tone="info"><FlaskConical size={13} /> Practice</Pill>}
                     {d.supervisionStatus && <Pill tone={supervisionTone(d.supervisionStatus)}>{supervisionLabel(d.supervisionStatus)}</Pill>}
                   </div>
                 </Card>
@@ -287,6 +337,7 @@ function CaseRow({ c, onOpen }: { c: CaseRecord; onOpen: () => void }) {
               <Pill tone="info"><Sparkles size={13} /> AI Summary Generated</Pill>
             ) : null}
             {c.locked && <Pill tone="ok"><CheckCircle2 size={13} /> Signed</Pill>}
+            {c.practice && <Pill tone="info"><FlaskConical size={13} /> Practice</Pill>}
             {c.supervisionStatus && <Pill tone={supervisionTone(c.supervisionStatus)}>{supervisionLabel(c.supervisionStatus)}</Pill>}
             {c.stylistName && <span className="tiny muted">{c.stylistName}</span>}
           </div>

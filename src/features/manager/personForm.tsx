@@ -1,5 +1,6 @@
 // Add / edit a person (same fields and rules as the app's user management dialogs).
 import { useEffect, useState } from 'react';
+import { useMentorWords } from '@/lib/features';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { AlertTriangle, Eye, EyeOff } from 'lucide-react';
 import { api, errorText } from '@/lib/api';
@@ -87,6 +88,7 @@ export function PersonModal({ open, onClose, user, onSaved }: { open: boolean; o
 
   const salons = useSalons(open && !manager);
   const student = f.roles.includes('ROLE_STUDENT');
+  const w = useMentorWords(f.salonId);
   const mentors = useQuery({
     queryKey: ['manager', 'stylists', f.salonId],
     queryFn: () => api.get<StylistLite[]>(`/catalog/stylists?salonId=${f.salonId}`),
@@ -243,10 +245,10 @@ export function PersonModal({ open, onClose, user, onSaved }: { open: boolean; o
         </div>
 
         {!editing && student && (
-          <Field label="Mentor stylist" htmlFor={`${id}-mentor`}
+          <Field label={w.MentorStylist} htmlFor={`${id}-mentor`}
             hint={f.salonId == null
-              ? "Choose the student's salon first, then pick a stylist there to mentor them."
-              : "The mentor reviews this student's consultations and approves their leave. You can change it later in Student mentors."}>
+              ? `Choose the student's salon first, then pick a stylist there as their ${w.mentor}.`
+              : `The ${w.mentor} reviews this student's consultations and approves their leave. You can change it later in Student ${w.mentor}s.`}>
             <select id={`${id}-mentor`} className="select" disabled={f.salonId == null || mentors.isLoading} value={f.mentorId ?? ''}
               onChange={(e) => set('mentorId', e.target.value === '' ? null : Number(e.target.value))}>
               <option value="">Choose later</option>

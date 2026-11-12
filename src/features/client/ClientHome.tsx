@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { ChevronDown, ChevronRight, MapPin, Navigation, Phone, Search, SearchX, Sparkles, Star } from 'lucide-react';
 import { useAuth } from '@/lib/auth';
+import { useFeatures } from '@/lib/features';
 import { minutesLabel, parseYmd, time12, usd } from '@/lib/format';
 import type { Booking, Service } from '@/lib/types';
 import { Card, DateBlock, Empty, ErrorState, Pill, Section, Spinner } from '@/components/ui';
@@ -21,6 +22,9 @@ export default function ClientHome() {
   const { user } = useAuth();
   const navigate = useNavigate();
   const salonsQ = useSalons();
+  const features = useFeatures();
+  const discovery = features.studioDiscovery;
+  const reviews = features.reviews;
   const [chosenId, setChosenId] = useState<number | null>(savedSalonId);
   const [picking, setPicking] = useState(false);
   const [category, setCategory] = useState('All');
@@ -63,15 +67,22 @@ export default function ClientHome() {
       <header className="page-head" style={{ marginBottom: 0 }}>
         <div style={{ minWidth: 0, width: '100%' }}>
           <h1>{greeting()}{first ? `, ${first}` : ''}</h1>
-          <button className="cl-salon-line" onClick={() => salons.length && setPicking(true)} aria-label="Choose a studio">
-            <MapPin size={18} aria-hidden="true" />
-            <span>
-              {salon
-                ? `${salon.distanceMiles != null ? 'Near you: ' : ''}${salon.name}${distanceLabel(salon) ? ` · ${distanceLabel(salon)}` : ''}`
-                : 'Choose a studio'}
-            </span>
-            <ChevronDown size={18} aria-hidden="true" />
-          </button>
+          {discovery ? (
+            <button className="cl-salon-line" onClick={() => salons.length && setPicking(true)} aria-label="Choose a studio">
+              <MapPin size={18} aria-hidden="true" />
+              <span>
+                {salon
+                  ? `${salon.distanceMiles != null ? 'Near you: ' : ''}${salon.name}${distanceLabel(salon) ? ` · ${distanceLabel(salon)}` : ''}`
+                  : 'Choose a studio'}
+              </span>
+              <ChevronDown size={18} aria-hidden="true" />
+            </button>
+          ) : salon ? (
+            <p className="cl-salon-line" style={{ cursor: 'default' }}>
+              <MapPin size={18} aria-hidden="true" />
+              <span>{salon.name}</span>
+            </p>
+          ) : null}
         </div>
       </header>
 
@@ -93,14 +104,14 @@ export default function ClientHome() {
         <ErrorState error={(servicesQ.error as Error).message} onRetry={() => servicesQ.refetch()} />
       ) : q ? (
         <Section title="Results" count={matches.length}>
-          {matches.length ? <ServiceGrid services={matches} onOpen={openService} /> : <Empty icon={<SearchX size={40} />} title="No services match" message="Try another word." />}
+          {matches.length ? <ServiceGrid services={matches} onOpen={openService} showRating={reviews} /> : <Empty icon={<SearchX size={40} />} title="No services match" message="Try another word." />}
         </Section>
       ) : (
         <>
           {salon && (
             <div className="hero cl-hero">
               <div className="row between wrap" style={{ gap: 8 }}>
-                <span className="label">{salon.distanceMiles != null ? `Your nearest studio · ${distanceLabel(salon)}` : 'Your studio'}</span>
+                <span className="label">{discovery && salon.distanceMiles != null ? `Your nearest studio · ${distanceLabel(salon)}` : 'Your studio'}</span>
                 <Pill tone={salon.openNow ? 'ok' : 'neutral'}>{salon.openNow ? 'Open now' : 'Closed now'}</Pill>
               </div>
               <h2 style={{ fontSize: 24, marginTop: 8 }}>{salon.name}</h2>
@@ -115,7 +126,7 @@ export default function ClientHome() {
                     <Phone size={16} /> Call
                   </a>
                 )}
-                {salons.length > 1 && (
+                {discovery && salons.length > 1 && (
                   <button className="btn btn-text btn-sm" onClick={() => setPicking(true)}>
                     Change studio
                   </button>
@@ -149,7 +160,7 @@ export default function ClientHome() {
                         <span className="title">{s.name}</span>
                         <span className="meta">
                           <span>{minutesLabel(s.durationMinutes)} · {usd(priceOf(s))}</span>
-                          {s.rating != null && (
+                          {reviews && s.rating != null && (
                             <span className="row" style={{ gap: 3 }}>
                               <Star size={15} fill="var(--champagne)" color="var(--champagne)" aria-hidden="true" /> {s.rating.toFixed(1)}
                             </span>
@@ -178,7 +189,7 @@ export default function ClientHome() {
             const list = services.filter((s) => s.category === c);
             return (
               <Section key={c} title={c} count={list.length}>
-                <ServiceGrid services={list} onOpen={openService} />
+                <ServiceGrid services={list} onOpen={openService} showRating={reviews} />
               </Section>
             );
           })}
@@ -186,7 +197,7 @@ export default function ClientHome() {
       )}
 
       <SalonPicker
-        open={picking}
+        open={picking && discovery}
         onClose={() => setPicking(false)}
         salons={salons}
         selectedId={salon?.salonId}
@@ -215,7 +226,7 @@ function NextVisit({ booking, onOpen }: { booking: Booking; onOpen: () => void }
   );
 }
 
-export function ServiceGrid({ services, onOpen }: { services: Service[]; onOpen: (s: Service) => void }) {
+export function ServiceGrid({ services, onOpen, showRating = true }: { services: Service[]; onOpen: (s: Service) => void; showRating?: boolean }) {
   return (
     <div className="cl-grid">
       {services.map((s) => {
@@ -233,7 +244,7 @@ export function ServiceGrid({ services, onOpen }: { services: Service[]; onOpen:
                 <span className="cl-price">{usd(priceOf(s))}</span>
                 {s.discountPrice != null && <span className="cl-strike">{usd(s.price)}</span>}
                 <span className="grow" />
-                {s.rating != null && (
+                {showRating && s.rating != null && (
                   <span className="row small bold" style={{ gap: 2 }}>
                     <Star size={14} fill="var(--champagne)" color="var(--champagne)" aria-hidden="true" />
                     {s.rating.toFixed(1)}

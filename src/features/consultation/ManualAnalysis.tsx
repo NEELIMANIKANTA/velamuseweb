@@ -3,12 +3,16 @@
 import { useRef } from 'react';
 import { Plus, Save, Trash2 } from 'lucide-react';
 import { Card, Field } from '@/components/ui';
-import { BUCKET_KEYS, BUCKET_TITLES, SEVERITIES, type Conflict, type ManualAnalysis } from './model';
+import { BUCKET_KEYS, BUCKET_TITLES, SEVERITIES, type Conflict, type ConflictResolution, type ManualAnalysis } from './model';
+import { ConflictConfirm } from './Agreed';
 
 /** Editable list of short texts: one box per item, remove buttons, and an Add button. */
-export function ListField({ id, label, hint, items, onChange, addLabel, placeholder, multiline }: {
+export function ListField({ id, label, hint, items, onChange, addLabel, placeholder, multiline, suggestions }: {
   id: string; label: string; hint?: string; items: string[]; onChange: (items: string[]) => void; addLabel: string; placeholder?: string; multiline?: boolean;
+  /** Offered while typing (e.g. the salon's product lines). */
+  suggestions?: string[];
 }) {
+  const listId = suggestions?.length ? `${id}-suggest` : undefined;
   const box = useRef<HTMLDivElement>(null);
   const add = () => {
     onChange([...items, '']);
@@ -30,7 +34,7 @@ export function ListField({ id, label, hint, items, onChange, addLabel, placehol
               <textarea className="textarea" rows={2} aria-label={`${label} ${i + 1}`} value={x} placeholder={placeholder}
                 onChange={(e) => onChange(items.map((y, j) => (j === i ? e.target.value : y)))} />
             ) : (
-              <input className="input" aria-label={`${label} ${i + 1}`} value={x} placeholder={placeholder}
+              <input className="input" aria-label={`${label} ${i + 1}`} value={x} placeholder={placeholder} list={listId}
                 onChange={(e) => onChange(items.map((y, j) => (j === i ? e.target.value : y)))} />
             )}
             <button type="button" className="icon-btn" aria-label={`Remove ${label.toLowerCase()} ${i + 1}`} onClick={() => onChange(items.filter((_, j) => j !== i))}>
@@ -40,6 +44,12 @@ export function ListField({ id, label, hint, items, onChange, addLabel, placehol
         ))}
       </div>
       <button type="button" className="btn btn-ghost btn-sm" style={{ justifySelf: 'start', marginTop: 6 }} onClick={add}><Plus size={15} /> {addLabel}</button>
+      {listId && (
+        <>
+          <span className="hint">Your salon's product lines are suggested as you type.</span>
+          <datalist id={listId}>{suggestions!.map((x) => <option key={x} value={x} />)}</datalist>
+        </>
+      )}
     </div>
   );
 }
@@ -74,8 +84,11 @@ export function ConflictsField({ id, items, onChange }: { id: string; items: Con
 }
 
 /** The whole analysis as one form. Nothing here is required. */
-export function ManualAnalysisForm({ value, onChange, onSave, onCancel, editingAi }: {
+export function ManualAnalysisForm({ value, onChange, onSave, onCancel, editingAi, productSuggestions, resolutions, onResolutions }: {
   value: ManualAnalysis; onChange: (v: ManualAnalysis) => void; onSave: () => void; onCancel?: () => void; editingAi: boolean;
+  productSuggestions?: string[];
+  /** Conflicts talked through with the client (step 07): shown under the risks when given. */
+  resolutions?: ConflictResolution[]; onResolutions?: (list: ConflictResolution[]) => void;
 }) {
   const v = value;
   const put = (patch: Partial<ManualAnalysis>) => onChange({ ...v, ...patch });
@@ -101,6 +114,17 @@ export function ManualAnalysisForm({ value, onChange, onSave, onCancel, editingA
             <span className="hint">How well the client's wish fits their hair. 85+ is a good fit, under 70 needs a talk.</span>
           </div>
           <ConflictsField id="ma-risks" items={v.conflicts} onChange={(conflicts) => put({ conflicts })} />
+          {resolutions && onResolutions && v.conflicts.some((c) => c.title.trim()) && (
+            <div className="stack" style={{ gap: 8 }}>
+              <span className="cs-lf-label">Confirm with the client</span>
+              {v.conflicts.filter((c, i, all) => c.title.trim() && all.findIndex((x) => x.title.trim().toLowerCase() === c.title.trim().toLowerCase()) === i).map((c, i) => (
+                <div key={`${c.title}-${i}`} className="stack" style={{ gap: 6 }}>
+                  <p className="small bold">{c.title.trim()} <span className="muted">({c.severity})</span></p>
+                  <ConflictConfirm c={{ ...c, title: c.title.trim() }} idx={500 + i} list={resolutions} onChange={onResolutions} />
+                </div>
+              ))}
+            </div>
+          )}
         </section>
 
         <section className="stack" aria-labelledby="ma-h2">
@@ -113,7 +137,8 @@ export function ManualAnalysisForm({ value, onChange, onSave, onCancel, editingA
             <textarea id="ma-today" className="textarea" rows={3} value={v.whatToDoToday} onChange={(e) => put({ whatToDoToday: e.target.value })}
               placeholder="The steps you will do today" />
           </Field>
-          <ListField id="ma-products" label="Prescribed products" items={v.prescribedProducts} onChange={(prescribedProducts) => put({ prescribedProducts })} addLabel="Add a product" />
+          <ListField id="ma-products" label="Prescribed products" items={v.prescribedProducts} onChange={(prescribedProducts) => put({ prescribedProducts })} addLabel="Add a product"
+            suggestions={productSuggestions} />
           <Field label="Maintenance cycle" htmlFor="ma-maint">
             <input id="ma-maint" className="input" value={v.maintenanceCycle} onChange={(e) => put({ maintenanceCycle: e.target.value })} placeholder="e.g., Salon visit every 8–10 weeks" />
           </Field>

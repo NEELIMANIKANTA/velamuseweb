@@ -1,11 +1,13 @@
 // The 10-step consultation flow host (NativeConsultationFlowScreen): progress, jump between steps, exit.
 import { useEffect, useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { ArrowLeft, Layers, Lock, X } from 'lucide-react';
+import { ArrowLeft, FlaskConical, Layers, Lock, X } from 'lucide-react';
+import { useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '@/lib/auth';
 import { Confirm, Empty, Modal, Spinner, useToast } from '@/components/ui';
 import { consultApi, loadDraft, saveDraft, useDraft } from './data';
-import { applyApprovedResults, applySupervision, fromRecord } from './model';
+import { applyApprovedResults, applySupervision, fromRecord, unconfirmedConflicts, unconfirmedMessage } from './model';
+import { fetchProductLines, productLinesKey } from './productLines';
 import { Step01, Step02, Step03, Step04, Step05, Step06, type StepProps } from './StepsIntake';
 import { Step07 } from './StepAi';
 import { Step08, Step09, Step10 } from './StepsClose';
@@ -36,6 +38,13 @@ export default function ConsultFlow() {
   const [exitOpen, setExitOpen] = useState(false);
   const [jumpOpen, setJumpOpen] = useState(false);
   const isStudent = user?.activeRole === 'ROLE_STUDENT';
+  const qc = useQueryClient();
+  const salonForLines = s?.salonId ?? null;
+
+  // The salon's product lines, loaded once at the start (the AI prompt and the product boxes use them).
+  useEffect(() => {
+    qc.prefetchQuery({ queryKey: productLinesKey(salonForLines), queryFn: () => fetchProductLines(salonForLines), staleTime: 5 * 60_000 });
+  }, [qc, salonForLines]);
 
   // Not started in this tab: rebuild from the saved record.
   useEffect(() => {
@@ -78,7 +87,8 @@ export default function ConsultFlow() {
   const asked = Math.min(9, Math.max(0, (Number(params.get('step')) || 1) - 1));
   // Signed consultations are locked (as in the mobile app): only the chair station stays open.
   // Opened by link at a client-facing step before approval: stay on the analysis step.
-  const idx = s.isSignedAndLocked ? 9 : asked >= 7 && s.performedByStudent && s.supervisionStatus !== 'APPROVED' ? 6 : asked;
+  const open = s.isSignedAndLocked ? [] : unconfirmedConflicts(s);
+  const idx = s.isSignedAndLocked ? 9 : asked >= 7 && ((s.performedByStudent && s.supervisionStatus !== 'APPROVED') || open.length > 0) ? 6 : asked;
 
   /** Students reach the client-facing steps (shared summary onward) only after approval. */
   const blocked = (i: number) => {
@@ -88,6 +98,11 @@ export default function ConsultFlow() {
     }
     if (i >= 7 && s.performedByStudent && s.supervisionStatus !== 'APPROVED') {
       toast('Submit the consultation for approval first. The client sees the plan once it is approved.', true);
+      return true;
+    }
+    if (i >= 7 && open.length > 0) {
+      toast(unconfirmedMessage(open), true);
+      if (idx !== 6) setParams({ step: '7' }, { replace: true });
       return true;
     }
     return false;
@@ -147,7 +162,14 @@ export default function ConsultFlow() {
       </div>
       <div className="cs-flow">
         {rail(go, true)}
-        <div className="cs-main">{step}</div>
+        <div className="cs-main">
+          {s.practice && (
+            <div className="cs-practice" role="note">
+              <FlaskConical size={16} aria-hidden="true" /> Practice — not a real client
+            </div>
+          )}
+          {step}
+        </div>
       </div>
 
       <Modal open={jumpOpen} onClose={() => setJumpOpen(false)} title="Jump to Consultation Step">

@@ -21,6 +21,14 @@ export interface OptionList {
 
 const L = (...labels: string[]): OptionItem[] => labels.map((label) => ({ label }));
 
+// Choices the safety rules read. The server keeps these exact words (they can't be renamed there).
+export const FINISH_AIR = 'Natural / air-dried finish';
+export const FINISH_HEAT = 'Styled with heat (blowout, curls or straightened)';
+export const FINISH_WET = 'Wet set or roller set';
+export const DAMAGE_MODERATE = 'Moderate (breakage or weak elasticity)';
+export const DAMAGE_SEVERE = 'Severe (gummy or snapping strands)';
+export const AIR_DRY_ONLY = 'Air Dry Only (Heat-free)';
+
 export const DEFAULT_OPTIONS = {
   'intake.languages': L('English', 'Hindi', 'Spanish', 'French'),
   'vision.loves.women': L('Natural wave pattern', 'Healthy roots', 'Current length', 'Natural thickness', 'Hairline shape'),
@@ -55,6 +63,14 @@ export const DEFAULT_OPTIONS = {
     { label: 'Chemical Relaxer / Japanese Straightening', risk: 'Critical', desc: 'Sodium hydroxide or thioglycolate bonds; high risk of chemical shear if bleached' },
     { label: 'Virgin Hair (Zero Chemical History)', risk: 'Safe', desc: 'Intact cuticle and natural cortex; predictable lift and processing time' },
   ],
+  'inspiration.finish': L(FINISH_AIR, FINISH_HEAT, FINISH_WET),
+  'men.fadeHeight': L('Low', 'Mid', 'High'),
+  'men.fadeStart': L('At the hairline (skin)', 'Just above the ear', 'At the temple', 'Below the crown'),
+  'men.neckline': L('Tapered', 'Blocked (squared)', 'Rounded'),
+  'men.guards': L('0 (skin)', '0.5', '1', '1.5', '2', '3', '4', '5', '6', '7', '8', 'Scissor only'),
+  'texture.curlPattern': L('Straight (Type 1)', 'Wavy (2A to 2C)', 'Curly (3A to 3C)', 'Coily (4A to 4C)'),
+  'texture.damage': L('Healthy', 'Mild (some dryness or split ends)', DAMAGE_MODERATE, DAMAGE_SEVERE),
+  'texture.heatHistory': L('Rarely uses heat', 'Heat styles weekly', 'Heat styles daily', 'Recent heat damage'),
   'assessment.porosity': L('Low (Resistant)', 'Medium (Balanced)', 'High (Porous / Over-processed)'),
   'assessment.density': L('Fine (Fragile)', 'Medium (Average)', 'Coarse (Heavy / Thick)'),
   'assessment.scalp': L('Healthy / Normal', 'Sensitive / Reactive', 'Flaking / Dry', 'Oily'),

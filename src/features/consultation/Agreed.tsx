@@ -1,0 +1,132 @@
+// Conflicts confirmed with the client ("What we agreed"), the men's cut card, the roller set card and the
+// wet-set note: edited on step 07 and shown on step 08, the signed record and the supervisor review.
+import { CheckCircle2, Droplets, Handshake, MessageSquareWarning, Scissors } from 'lucide-react';
+import { Card, Pill, type Tone } from '@/components/ui';
+import {
+  OUTCOMES, menCutRows, outcomeLabel, resolutionComplete, resolutionFor, needsConfirm, severityTone,
+  type Conflict, type ConflictResolution, type MenCutDetails, type ResolutionOutcome, type RollerSet,
+} from './model';
+import type { Tr } from './i18n';
+
+const ident: Tr = (x) => x;
+
+/** "Discussed with client" with the outcome and what was agreed, under one conflict on step 07. */
+export function ConflictConfirm({ c, list, onChange, disabled, idx }: {
+  c: Conflict; list: ConflictResolution[]; onChange: (next: ConflictResolution[]) => void; disabled?: boolean; idx: number;
+}) {
+  const r = resolutionFor(list, c.title);
+  const base = `cc-${idx}`;
+  const required = needsConfirm(c);
+  const others = list.filter((x) => x !== r);
+  const put = (patch: Partial<ConflictResolution>) => {
+    const cur: ConflictResolution = r ?? { title: c.title, severity: c.severity, outcome: 'RECOMMENDED', agreed: '', at: new Date().toISOString() };
+    onChange([...others, { ...cur, ...patch, title: c.title, severity: c.severity, at: new Date().toISOString() }]);
+  };
+  const needsText = !!r && r.outcome !== 'RECOMMENDED';
+  const done = resolutionComplete(r);
+  return (
+    <div className={`cs-confirm ${r ? 'on' : ''}`}>
+      <label className="check">
+        <input type="checkbox" checked={!!r} disabled={disabled}
+          onChange={(e) => (e.target.checked ? put({}) : onChange(others))} />
+        <span>
+          <span className="bold">Discussed with client</span>
+          {required && !done && <span className="tiny" style={{ display: 'block', color: 'var(--danger-text)' }}>Needed before the next step</span>}
+          {done && <span className="tiny" style={{ display: 'block', color: 'var(--ok-text)' }}><CheckCircle2 size={12} aria-hidden="true" /> Confirmed</span>}
+        </span>
+      </label>
+      {r && (
+        <div className="stack" style={{ gap: 8, marginTop: 8 }}>
+          <div className="cs-outcomes" role="radiogroup" aria-label={`Outcome for ${c.title}`}>
+            {OUTCOMES.map((o) => (
+              <label key={o.value} className="cs-outcome">
+                <input type="radio" name={`${base}-o`} value={o.value} checked={r.outcome === o.value} disabled={disabled}
+                  onChange={() => put({ outcome: o.value as ResolutionOutcome })} />
+                <span>{o.label}</span>
+              </label>
+            ))}
+          </div>
+          <div className="field">
+            <label htmlFor={`${base}-a`} className="small bold">What was agreed{needsText ? ' (required)' : ' (optional)'}</label>
+            <textarea id={`${base}-a`} className="textarea" rows={2} value={r.agreed} disabled={disabled}
+              aria-invalid={needsText && !r.agreed.trim() ? true : undefined}
+              placeholder={r.outcome === 'ACCEPTED_RISK' ? 'e.g., Client knows the front pieces will fall out of the ponytail and wants them anyway.' : 'e.g., Chin-length framing that still ties back.'}
+              onChange={(e) => put({ agreed: e.target.value })} />
+            {needsText && !r.agreed.trim() && <span className="hint" style={{ color: 'var(--danger-text)' }}>Write what you and the client agreed.</span>}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** "What we agreed": every conflict confirmed with the client. */
+export function AgreedCard({ items, tr = ident }: { items: ConflictResolution[]; tr?: Tr }) {
+  if (!items.length) return null;
+  return (
+    <Card className="warm">
+      <p className="cs-label row" style={{ gap: 6 }}><Handshake size={15} aria-hidden="true" /> {tr('What we agreed')}</p>
+      <div className="stack" style={{ gap: 10 }}>
+        {items.map((r, i) => {
+          const tone = severityTone(r.severity || 'Notice');
+          return (
+            <div key={`${r.title}-${i}`} className={`cs-risk ${tone}`}>
+              <div className="row between wrap" style={{ alignItems: 'flex-start' }}>
+                <p className="bold" style={{ minWidth: 0 }}>{r.title}</p>
+                <Pill tone={(r.outcome === 'ACCEPTED_RISK' ? 'warn' : 'ok') as Tone}>{tr(outcomeLabel(r.outcome))}</Pill>
+              </div>
+              {r.agreed.trim() && <p className="small" style={{ marginTop: 6 }}><b>{tr('What was agreed')}:</b> {r.agreed}</p>}
+            </div>
+          );
+        })}
+      </div>
+    </Card>
+  );
+}
+
+export function MenCutCard({ m, tr = ident }: { m: MenCutDetails; tr?: Tr }) {
+  const rows = menCutRows(m, tr);
+  if (!rows.length) return null;
+  return (
+    <Card>
+      <p className="cs-label row" style={{ gap: 6 }}><Scissors size={15} aria-hidden="true" /> {tr('Your cut')}</p>
+      <dl className="cs-kv">
+        {rows.map(([k, v]) => (
+          <div key={k} style={{ display: 'contents' }}>
+            <dt>{k}</dt>
+            <dd>{v}</dd>
+          </div>
+        ))}
+      </dl>
+    </Card>
+  );
+}
+
+export function RollerSetCard({ r, tr = ident }: { r: RollerSet; tr?: Tr }) {
+  return (
+    <Card>
+      <p className="cs-label row" style={{ gap: 6 }}><Droplets size={15} aria-hidden="true" /> {tr('Roller set')}</p>
+      <dl className="cs-kv">
+        <dt>{tr('Setting foam')}</dt>
+        <dd>{r.foam === 'YES' ? tr('Client agrees') : r.foam === 'NO' ? tr('Client declines') : tr('Not decided yet')}</dd>
+        {r.expectations && <><dt>{tr('Expectations we discussed')}</dt><dd>{tr(r.expectations)}</dd></>}
+      </dl>
+      {r.foam === 'NO' && r.declinedStatement && (
+        <p className="small cs-quote" style={{ marginTop: 10 }}>“{tr(r.declinedStatement)}”{r.clientAgreed ? ' ✓' : ''}</p>
+      )}
+    </Card>
+  );
+}
+
+export function WetSetNote({ tr = ident }: { tr?: Tr }) {
+  return (
+    <div className="banner warn" role="note">
+      <MessageSquareWarning size={18} aria-hidden="true" />
+      <div>
+        <p className="bold">{tr('Recommended: wet set instead of heat')}</p>
+        <p className="small">{tr('Your hair is already damaged, so today we use a wet set (roller set) instead of heat styling.')}</p>
+      </div>
+    </div>
+  );
+}
+

@@ -1,8 +1,59 @@
 // Port of ConsultationAiService.buildDynamicPrompt: the app builds the prompt, the server adds the key.
-import { hasPhoto, isMen, photosSharedWithAi, uploadedImageCount, type ConsultState } from './model';
+import {
+  hasMenCut, hasPhoto, hasTexture, isMen, photosSharedWithAi, rollerSetOf, uploadedImageCount, type ConsultState,
+} from './model';
+import { categoryLabel, type ProductLine } from './productLines';
 
-export function buildDynamicPrompt(s: ConsultState, customInstruction?: string): string {
+export function buildDynamicPrompt(s: ConsultState, customInstruction?: string, productLines: ProductLine[] = []): string {
   const men = isMen(s);
+  const cut = s.menCutDetails;
+  const menCutBlock = men && hasMenCut(cut)
+    ? `
+CLIPPER & CUT SPECIFICATION (agreed with the client):
+- Guard on the sides: ${cut.guardSides || 'Not specified'}
+- Guard on the back: ${cut.guardBack || 'Not specified'}
+- Guard on top: ${cut.guardTop || 'Not specified'}
+- Fade height: ${cut.fadeHeight || 'Not specified'}
+- Where the fade starts: ${cut.fadeStart || 'Not specified'}
+- Neckline: ${cut.neckline || 'Not specified'}
+- Length on top: ${cut.topLengthInches != null ? `${cut.topLengthInches} inches` : 'Not specified'}
+- Cut notes: ${cut.notes.trim() || 'None'}
+`
+    : '';
+  const tex = s.textureProfile;
+  const textureBlock = hasTexture(tex)
+    ? `
+TEXTURE & DAMAGE PROFILE:
+- Natural curl pattern: ${tex.curlPattern || 'Not specified'}
+- Current damage: ${tex.damageLevel || 'Not specified'}
+- Heat use: ${tex.heatHistory || 'Not specified'}
+- If the hair is damaged and heat is planned or used often, recommend a wet set (roller set) instead of heat styling today.
+`
+    : '';
+  const roller = rollerSetOf(s);
+  const rollerBlock = roller
+    ? `
+ROLLER SET / WET SET PLANNED:
+- Setting foam: ${roller.foam === 'YES' ? 'Client agrees' : roller.foam === 'NO' ? 'Client declines (the set may not hold as long or be as defined)' : 'Not decided'}
+- Expectations discussed: ${roller.expectations || 'None'}
+`
+    : '';
+  const lines = productLines.filter((l) => l.brand.trim() || l.line.trim());
+  const productBlock = lines.length
+    ? `
+SALON PRODUCT LINES (USE ONLY THESE):
+- Suggest formulas ("agreedFormula") and products ("prescribedProducts", "treatmentSuggestions") ONLY from the product lines below. Do not name any other brand.
+${lines.map((l) => `- ${l.brand.trim()} ${l.line.trim()} (${categoryLabel(l.category)})`).join('\n')}
+`
+    : '';
+  const language = (s.language || 'English').trim();
+  const languageBlock = /^english$/i.test(language)
+    ? ''
+    : `
+CLIENT LANGUAGE: ${language.toUpperCase()}
+- Write EVERY client-facing text value in ${language}: "consultationSummary", all six "sixBuckets" values, "treatmentSuggestions", "foodAndDietSuggestions", "whatToDoToday", "issuesPresent", "maintenanceCycle", and each conflict's "title", "desc" and "action".
+- Keep every JSON key exactly in English as shown. Keep "severity" as "Critical", "Warning" or "Notice". Brand and product names stay as they are.
+`;
 
   const genderSpecificIntake = men
     ? `
@@ -77,18 +128,20 @@ CLIENT PROFILE:
 - Client Name: ${s.clientName}
 - Gender Profile: ${s.clientGender}
 - Target Service: ${s.serviceCategory}
+- Consultation Language: ${language}
 - Liked Inspiration Tags: ${s.likedFeatures.join(', ')}
 - Disliked Inspiration Tags: ${s.dislikedFeatures.join(', ')}
+- Inspiration Photo Finish: ${s.inspirationFinish || 'Not specified'}
 
 ${photoContextBlock}
-${genderSpecificIntake}
+${genderSpecificIntake}${menCutBlock}
 PHYSICAL STRAND & SCALP ASSESSMENT:
 - Cuticle Porosity: ${s.porosity || 'Not specified'}
 - Hair Density: ${s.density || 'Not specified'}
 - Scalp Condition: ${s.scalpHealth || 'Not specified'}
 - Natural Base Level: Level ${s.currentLevel}
 - Stylist Formula & Execution Notes: ${s.stylistFormulaNotes}
-
+${textureBlock}${rollerBlock}${productBlock}${languageBlock}
 ${customBlock}
 CLARITY & USER-UNDERSTANDING GUIDELINES:
 - Communicate all findings clearly and empathetically so everyday salon clients easily understand their hair health, risks, and solutions.
@@ -101,7 +154,7 @@ ${taskPhotoInstruction}
 3. Determine what to do today in chair (actionable salon formula, clipper/cut technique, chemical safeguard).
 4. Provide trichologist food & nutrition suggestions (Biotin, Zinc, Protein, Vitamin D3, Omega-3, Iron, hydration).
 5. Prescribe at-home clinical treatments (bonding masks, scalp balancing serums, washing routine).
-6. Provide an Executive Consultation Summary: Write 2-3 clear sentences in plain English summarizing the hair diagnosis, today's service execution, and the expected outcome for client peace of mind.
+6. Provide an Executive Consultation Summary: Write 2-3 clear sentences in plain ${language} summarizing the hair diagnosis, today's service execution, and the expected outcome for client peace of mind.
 7. Evaluate feasibility score (0-100%) and detect any chemical/lifestyle conflicts.
 8. Output strict JSON with the following structure:
 {
@@ -122,12 +175,12 @@ ${taskPhotoInstruction}
     "Topical Rosemary / Niacinamide scalp stimulation serum 3x/week",
     "Thermal heat defense spray before any heat tools"
   ],
-  "consultationSummary": "2-3 clear, conversational sentences in plain English for client understanding...",
+  "consultationSummary": "2-3 clear, conversational sentences in plain ${language} for client understanding...",
   "detectedConflicts": [
     {
       "title": "Conflict Title",
       "severity": "Critical" | "Warning" | "Notice",
-      "desc": "Explanation of structural or aesthetic risk in plain English",
+      "desc": "Explanation of structural or aesthetic risk in plain ${language}",
       "action": "Actionable compromise strategy for stylist"
     }
   ],

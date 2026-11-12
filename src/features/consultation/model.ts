@@ -3,12 +3,68 @@
 
 export type Gender = 'Women' | 'Men' | 'Unisex';
 
+import { AIR_DRY_ONLY, DAMAGE_MODERATE, DAMAGE_SEVERE, FINISH_HEAT } from './options';
+
 export interface Conflict {
   title: string;
   severity: string; // 'Critical' | 'Warning' | 'Notice'
   desc: string;
   action: string;
 }
+
+export type ResolutionOutcome = 'RECOMMENDED' | 'ALTERNATIVE' | 'ACCEPTED_RISK';
+
+/** A conflict the stylist talked through with the client (step 07), and what they agreed. */
+export interface ConflictResolution {
+  title: string;
+  severity: string;
+  outcome: ResolutionOutcome;
+  agreed: string;
+  at: string; // ISO
+}
+
+export const OUTCOMES: { value: ResolutionOutcome; label: string }[] = [
+  { value: 'RECOMMENDED', label: 'Agreed to the recommended plan' },
+  { value: 'ALTERNATIVE', label: 'Chose an alternative' },
+  { value: 'ACCEPTED_RISK', label: 'Accepts the risk' },
+];
+export const outcomeLabel = (o?: string | null) => OUTCOMES.find((x) => x.value === o)?.label ?? (o || '—');
+
+export interface TextureProfile {
+  curlPattern: string;
+  damageLevel: string;
+  heatHistory: string;
+}
+
+export interface RollerSet {
+  planned: boolean;
+  foam: 'YES' | 'NO' | null;
+  expectations: string;
+  declinedStatement: string;
+  /** Step 09: the client ticked that they continue without setting foam. */
+  clientAgreed?: boolean;
+}
+
+export interface MenCutDetails {
+  guardSides: string;
+  guardBack: string;
+  guardTop: string;
+  fadeHeight: string;
+  fadeStart: string;
+  neckline: string;
+  topLengthInches: number | null;
+  notes: string;
+}
+
+export const ROLLER_EXPECTATIONS =
+  'A roller set gives soft, rounded volume. Humidity and sleep relax it over a few days. Results vary with hair texture.';
+export const FOAM_DECLINED_STATEMENT =
+  'I understand that without setting foam my set may not hold as long or be as defined. I choose to continue without it.';
+
+export const emptyTexture = (): TextureProfile => ({ curlPattern: '', damageLevel: '', heatHistory: '' });
+export const emptyMenCut = (): MenCutDetails => ({
+  guardSides: '', guardBack: '', guardTop: '', fadeHeight: '', fadeStart: '', neckline: '', topLengthInches: null, notes: '',
+});
 
 export interface Buckets {
   serviceToday: string;
@@ -71,6 +127,14 @@ export interface CaseRecord {
   maintenanceCycle?: string | null;
   analysisSource?: AnalysisSource | null;
   status?: string;
+  language?: string;
+  inspirationFinish?: string;
+  conflictResolutions?: ConflictResolution[];
+  textureProfile?: TextureProfile | null;
+  rollerSet?: RollerSet | null;
+  menCutDetails?: MenCutDetails | null;
+  /** A practice consultation with a sample client (left out of salon analytics). */
+  practice?: boolean;
   // read-only facts from the server
   locked?: boolean;
   signedAt?: string | null;
@@ -136,6 +200,7 @@ export interface ConsultState {
   beardDensity: string;
   groomingProduct: string;
   grayPercentage: number;
+  menCutDetails: MenCutDetails;
 
   // 03
   likedFeatures: string[];
@@ -145,6 +210,7 @@ export interface ConsultState {
   currentHairImage: Photo | null;
   aiImageAnalysisSummary: string | null;
   photoAiConsent: boolean | null;
+  inspirationFinish: string;
 
   // student supervision
   performedByStudent: boolean;
@@ -174,6 +240,12 @@ export interface ConsultState {
   scalpHealth: string;
   currentLevel: number;
   stylistFormulaNotes: string;
+  textureProfile: TextureProfile;
+  /** null = decided by the service name and the wet-set rule; true/false = the stylist switched it. */
+  rollerSetSwitch: boolean | null;
+  rollerFoam: 'YES' | 'NO' | null;
+  rollerExpectations: string;
+  rollerClientAgreed: boolean;
 
   // 07
   isAiEvaluating: boolean;
@@ -196,6 +268,7 @@ export interface ConsultState {
   isTreatmentEditedByStylist: boolean;
   /** Set once there is an analysis: 'AI', 'AI_EDITED' or 'MANUAL'. */
   analysisSource: AnalysisSource | null;
+  conflictResolutions: ConflictResolution[];
 
   // 08
   agreedFormula: string;
@@ -221,6 +294,9 @@ export interface ConsultState {
   chairEndTime: number | null;
   actualChairMinutesElapsed: number;
   actualChairSecondsElapsed: number;
+
+  /** Practice consultation with a sample client. */
+  practice: boolean;
 
   /** The payload as signed (or as stored on the server): later saves only change the fields allowed after signing. */
   signedRecord: CaseRecord | null;
@@ -260,6 +336,7 @@ export function emptyState(): ConsultState {
     beardDensity: '',
     groomingProduct: '',
     grayPercentage: 0,
+    menCutDetails: emptyMenCut(),
     likedFeatures: [],
     dislikedFeatures: [],
     inspirationImage: null,
@@ -267,6 +344,7 @@ export function emptyState(): ConsultState {
     currentHairImage: null,
     aiImageAnalysisSummary: null,
     photoAiConsent: null,
+    inspirationFinish: '',
     performedByStudent: false,
     supervisionStatus: null,
     supervisorName: null,
@@ -288,6 +366,11 @@ export function emptyState(): ConsultState {
     scalpHealth: '',
     currentLevel: 5,
     stylistFormulaNotes: '',
+    textureProfile: emptyTexture(),
+    rollerSetSwitch: null,
+    rollerFoam: null,
+    rollerExpectations: ROLLER_EXPECTATIONS,
+    rollerClientAgreed: false,
     isAiEvaluating: false,
     hasAiEvaluated: false,
     isAiKeyMissing: false,
@@ -307,6 +390,7 @@ export function emptyState(): ConsultState {
     isDietEditedByStylist: false,
     isTreatmentEditedByStylist: false,
     analysisSource: null,
+    conflictResolutions: [],
     agreedFormula: '',
     bucketSummary: null,
     prescribedProducts: [],
@@ -326,6 +410,7 @@ export function emptyState(): ConsultState {
     chairEndTime: null,
     actualChairMinutesElapsed: 0,
     actualChairSecondsElapsed: 0,
+    practice: false,
     signedRecord: null,
     updatedAt: Date.now(),
   };
@@ -461,15 +546,43 @@ export function clarityScore(s: ConsultState): number {
   } else {
     if (s.chemicalHistory.some((h) => lc(h).includes('box dark dye') || lc(h).includes('henna'))) score -= 18;
     if (s.elasticityScore < 3) score -= 15;
-    if (s.frontMustReachPonytail && (s.selectedVibes.includes('Short Bangs') || s.selectedVibes.includes('Bold & Edgy'))) score -= 10;
-    if (lc(s.porosity) === 'high' && s.transformationLevel >= 4) score -= 8;
+    if (framingVsPonytail(s)) score -= 10;
+    if (isHighPorosity(s) && s.transformationLevel >= 4) score -= 8;
   }
+  if (styledPhotoVsAirDry(s)) score -= 6;
+  if (heatOnDamagedHair(s)) score -= 15;
   return Math.min(100, Math.max(35, score));
 }
 
 export function detectedConflicts(s: ConsultState): Conflict[] {
   return hasResults(s) ? s.aiConflicts : ruleConflicts(s);
 }
+
+export const isHighPorosity = (s: ConsultState) => lc(s.porosity.trim()).startsWith('high');
+
+/** The client wants face framing (or an edgy front) while the front must still reach the ponytail. */
+export function framingVsPonytail(s: ConsultState): boolean {
+  if (isMen(s) || !s.frontMustReachPonytail) return false;
+  const likes = s.likedFeatures.map(lc);
+  return likes.includes('face framing') || likes.includes('curtain fringe') || s.selectedVibes.includes('Bold & Edgy');
+}
+
+/** The inspiration photo is heat-styled, but the client air-dries or spends little time styling. */
+export function styledPhotoVsAirDry(s: ConsultState): boolean {
+  if (s.inspirationFinish !== FINISH_HEAT) return false;
+  return s.heatToolUsage === AIR_DRY_ONLY || s.stylingMinutes <= 10;
+}
+
+/** Damaged hair (or weak and porous) that would get heat today or at home: a wet set is safer. */
+export function heatOnDamagedHair(s: ConsultState): boolean {
+  const dmg = s.textureProfile?.damageLevel ?? '';
+  const damaged = dmg === DAMAGE_MODERATE || dmg === DAMAGE_SEVERE || /^(moderate|severe)/i.test(dmg) || (s.elasticityScore <= 2 && isHighPorosity(s));
+  if (!damaged) return false;
+  const heat = lc(s.textureProfile?.heatHistory ?? '');
+  return heat.includes('daily') || heat.includes('damage') || s.inspirationFinish === FINISH_HEAT;
+}
+
+export const WET_SET_TITLE = 'Heat styling on damaged hair';
 
 /** The built-in safety rules (they read the answers from steps 02-06). */
 export function ruleConflicts(s: ConsultState): Conflict[] {
@@ -532,7 +645,15 @@ export function ruleConflicts(s: ConsultState): Conflict[] {
         action: 'Perform bond-reconstruction service before any chemical lightening.',
       });
     }
-    if (s.frontMustReachPonytail && s.ponytailHeight) {
+    if (framingVsPonytail(s)) {
+      // Says the same as the general ponytail rule, but about the framing the client asked for: show this one instead.
+      list.push({
+        title: 'Face framing vs ponytail reach',
+        severity: 'Warning',
+        desc: "Cheekbone-length framing pieces won't reach a ponytail.",
+        action: 'Agree on chin-length framing that still ties back, or accept that the front pieces will fall out of the ponytail.',
+      });
+    } else if (s.frontMustReachPonytail && s.ponytailHeight) {
       list.push({
         title: 'Lifestyle Ponytail Reach Constraint',
         severity: 'Warning',
@@ -540,7 +661,7 @@ export function ruleConflicts(s: ConsultState): Conflict[] {
         action: 'Anchor face-framing layers at chin-length to ensure 100% hair-tie reach.',
       });
     }
-    if (lc(s.porosity) === 'high' && s.transformationLevel >= 4) {
+    if (isHighPorosity(s) && s.transformationLevel >= 4) {
       list.push({
         title: 'High Porosity Fast Absorption',
         severity: 'Warning',
@@ -549,7 +670,100 @@ export function ruleConflicts(s: ConsultState): Conflict[] {
       });
     }
   }
+  if (styledPhotoVsAirDry(s)) {
+    list.push({
+      title: 'Styled photo vs air-dry routine',
+      severity: 'Warning',
+      desc: 'The inspiration photo is heat-styled, but the client usually air-dries. At home it will look softer and less polished than the photo.',
+      action: 'Show how the cut looks air-dried, or agree on a quick styling routine and the tools needed.',
+    });
+  }
+  if (heatOnDamagedHair(s)) {
+    list.push({
+      title: WET_SET_TITLE,
+      severity: 'Critical',
+      desc: 'The hair is already damaged. More heat today can cause breakage.',
+      action: 'Recommend a wet set (roller set) instead of heat styling today.',
+    });
+  }
   return list;
+}
+
+// ------------------------------------------------------------------ conflicts talked through with the client
+
+const sameTitle = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
+
+/** Every conflict step 07 shows: the analysis' risks plus the built-in rules (same title only once). */
+export function shownConflicts(s: ConsultState): Conflict[] {
+  const out: Conflict[] = [];
+  for (const c of [...(hasResults(s) ? s.aiConflicts : []), ...ruleConflicts(s)]) {
+    if (c.title && !out.some((x) => sameTitle(x.title, c.title))) out.push(c);
+  }
+  return out;
+}
+
+export const needsConfirm = (c: Conflict) => /^(critical|warning)$/i.test((c.severity || '').trim());
+export const resolutionFor = (list: ConflictResolution[] | undefined, title: string) => (list ?? []).find((r) => sameTitle(r.title, title));
+/** "What was agreed" is needed unless the client took the recommended plan. */
+export const resolutionComplete = (r?: ConflictResolution | null) => !!r && !!r.outcome && (r.outcome === 'RECOMMENDED' || !!r.agreed.trim());
+
+/** Critical and Warning conflicts not yet confirmed with the client. */
+export function unconfirmedConflicts(s: ConsultState): Conflict[] {
+  return shownConflicts(s).filter((c) => needsConfirm(c) && !resolutionComplete(resolutionFor(s.conflictResolutions, c.title)));
+}
+
+export function unconfirmedMessage(list: Conflict[]): string {
+  return list.length === 1
+    ? `Confirm "${list[0].title}" with the client first: tick "Discussed with client" and choose what they agreed.`
+    : `Confirm the ${list.length} Critical and Warning conflicts with the client first: tick "Discussed with client" on each and choose what they agreed.`;
+}
+
+/** Resolutions kept with the record: complete ones for conflicts still shown. */
+export function keptResolutions(s: ConsultState): ConflictResolution[] {
+  const shown = shownConflicts(s);
+  return s.conflictResolutions
+    .filter((r) => resolutionComplete(r) && shown.some((c) => sameTitle(c.title, r.title)))
+    .map((r) => ({ ...r, agreed: r.agreed.trim() }));
+}
+
+// ------------------------------------------------------------------ roller set
+
+export function rollerSetAuto(s: ConsultState): boolean {
+  const svc = lc(s.serviceCategory);
+  return svc.includes('roller') || svc.includes('wet set') || heatOnDamagedHair(s);
+}
+export const rollerSetPlanned = (s: ConsultState) => s.rollerSetSwitch ?? rollerSetAuto(s);
+/** Step 09 needs the client's tick: a roller set without setting foam. */
+export const foamDeclined = (s: ConsultState) => rollerSetPlanned(s) && s.rollerFoam === 'NO';
+
+export function rollerSetOf(s: ConsultState): RollerSet | null {
+  if (!rollerSetPlanned(s)) return null;
+  return {
+    planned: true,
+    foam: s.rollerFoam,
+    expectations: s.rollerExpectations.trim(),
+    declinedStatement: s.rollerFoam === 'NO' ? FOAM_DECLINED_STATEMENT : '',
+    ...(s.rollerFoam === 'NO' && s.rollerClientAgreed ? { clientAgreed: true } : {}),
+  };
+}
+
+export const hasMenCut = (m?: MenCutDetails | null) =>
+  !!m && (!!(m.guardSides || m.guardBack || m.guardTop || m.fadeHeight || m.fadeStart || m.neckline || (m.notes ?? '').trim()) || m.topLengthInches != null);
+export const hasTexture = (t?: TextureProfile | null) => !!t && !!(t.curlPattern || t.damageLevel || t.heatHistory);
+
+/** Rows of the men's cut card, as label / value. */
+export function menCutRows(m: MenCutDetails, tr: (en: string) => string = (x) => x): [string, string][] {
+  const rows: [string, string][] = [
+    [tr('Sides (guard)'), m.guardSides],
+    [tr('Back (guard)'), m.guardBack],
+    [tr('Top (guard)'), m.guardTop],
+    [tr('Fade height'), m.fadeHeight],
+    [tr('Fade starts'), m.fadeStart],
+    [tr('Neckline'), m.neckline],
+    [tr('Length on top'), m.topLengthInches != null ? `${m.topLengthInches} in` : ''],
+    [tr('Notes'), (m.notes ?? '').trim()],
+  ];
+  return rows.filter(([, v]) => !!v);
 }
 
 export function effectiveIssuesPresent(s: ConsultState): string[] {
@@ -564,7 +778,7 @@ export function effectiveIssuesPresent(s: ConsultState): string[] {
   } else {
     if (s.elasticityScore <= 2) list.push(`Depleted tensile elasticity (Level ${s.elasticityScore}/5 snaps under tension)`);
     if (s.chemicalHistory.length) list.push(`Prior chemical processing: ${s.chemicalHistory.join(', ')}`);
-    if (lc(s.porosity) === 'high') list.push('Elevated cuticle porosity (rapid chemical absorption risk)');
+    if (isHighPorosity(s)) list.push('Elevated cuticle porosity (rapid chemical absorption risk)');
     if (s.scalpHealth && !s.scalpHealth.includes('Healthy')) list.push(`Scalp barrier condition: ${s.scalpHealth}`);
     if (s.heatToolUsage.includes('Daily')) list.push('Thermal cuticle dehydration from daily hot tools');
     if (!list.length) list.push('Mild surface cuticle dehydration & styling fatigue');
@@ -843,6 +1057,13 @@ export function toCaseRecord(s: ConsultState): CaseRecord {
     maintenanceCycle: s.maintenanceCycle || null,
     analysisSource: s.analysisSource ?? (s.hasAiEvaluated ? 'AI' : null),
     status: 'Completed',
+    language: s.language,
+    ...(s.inspirationFinish ? { inspirationFinish: s.inspirationFinish } : {}),
+    conflictResolutions: keptResolutions(s),
+    ...(hasTexture(s.textureProfile) ? { textureProfile: { ...s.textureProfile } } : {}),
+    ...(rollerSetPlanned(s) ? { rollerSet: rollerSetOf(s) } : {}),
+    ...(isMen(s) && hasMenCut(s.menCutDetails) ? { menCutDetails: { ...s.menCutDetails, notes: s.menCutDetails.notes.trim() } } : {}),
+    ...(s.practice ? { practice: true } : {}),
   };
 }
 
@@ -927,8 +1148,65 @@ export function fromRecord(r: CaseRecord, opts: { student: boolean }): ConsultSt
     supervisionStatus: st === 'NOT_REQUESTED' ? null : st,
     supervisorName: r.supervisorName ?? null,
     supervisorEdited: r.supervisorEdited ?? [],
+    language: typeof r.language === 'string' && r.language ? r.language : base.language,
+    inspirationFinish: typeof r.inspirationFinish === 'string' ? r.inspirationFinish : '',
+    conflictResolutions: readResolutions(r.conflictResolutions),
+    textureProfile: readTexture(r.textureProfile) ?? base.textureProfile,
+    menCutDetails: readMenCut(r.menCutDetails) ?? base.menCutDetails,
+    ...readRoller(r.rollerSet),
+    practice: r.practice === true,
     signedRecord: r.locked ? storedPayload(r) : null,
   };
+}
+
+const text = (v: unknown) => (typeof v === 'string' ? v : '');
+
+export function readResolutions(v: unknown): ConflictResolution[] {
+  if (!Array.isArray(v)) return [];
+  return (v as Record<string, unknown>[])
+    .filter((x) => x && typeof x === 'object' && text(x.title))
+    .map((x) => ({
+      title: text(x.title),
+      severity: text(x.severity) || 'Notice',
+      outcome: (['RECOMMENDED', 'ALTERNATIVE', 'ACCEPTED_RISK'].includes(text(x.outcome)) ? text(x.outcome) : 'RECOMMENDED') as ResolutionOutcome,
+      agreed: text(x.agreed),
+      at: text(x.at),
+    }));
+}
+
+export function readTexture(v: unknown): TextureProfile | null {
+  if (!v || typeof v !== 'object') return null;
+  const m = v as Record<string, unknown>;
+  return { curlPattern: text(m.curlPattern), damageLevel: text(m.damageLevel), heatHistory: text(m.heatHistory) };
+}
+
+export function readMenCut(v: unknown): MenCutDetails | null {
+  if (!v || typeof v !== 'object') return null;
+  const m = v as Record<string, unknown>;
+  const raw = m.topLengthInches;
+  const n = typeof raw === 'number' ? raw : typeof raw === 'string' && raw.trim() ? Number(raw) : null;
+  return {
+    guardSides: text(m.guardSides), guardBack: text(m.guardBack), guardTop: text(m.guardTop), fadeHeight: text(m.fadeHeight),
+    fadeStart: text(m.fadeStart), neckline: text(m.neckline), topLengthInches: n != null && Number.isFinite(n) ? n : null, notes: text(m.notes),
+  };
+}
+
+export function readRollerSet(v: unknown): RollerSet | null {
+  if (!v || typeof v !== 'object') return null;
+  const m = v as Record<string, unknown>;
+  return {
+    planned: m.planned !== false,
+    foam: m.foam === 'YES' || m.foam === 'NO' ? m.foam : null,
+    expectations: text(m.expectations),
+    declinedStatement: text(m.declinedStatement),
+    clientAgreed: m.clientAgreed === true,
+  };
+}
+
+function readRoller(v: unknown): Partial<ConsultState> {
+  const r = readRollerSet(v);
+  if (!r) return {};
+  return { rollerSetSwitch: r.planned, rollerFoam: r.foam, rollerExpectations: r.expectations || ROLLER_EXPECTATIONS, rollerClientAgreed: !!r.clientAgreed };
 }
 
 /** Results of POST /ai/consultation/evaluate (ConsultationAiService._applyAiResults). */
@@ -1032,6 +1310,11 @@ export function applyApprovedResults(s: ConsultState, c: Record<string, unknown>
   if (typeof c.stylistConclusion === 'string') n.stylistConclusion = c.stylistConclusion;
   if (typeof c.notes === 'string') n.stylistFormulaNotes = c.notes;
   if (Array.isArray(c.prescribedProducts)) n.prescribedProducts = c.prescribedProducts.map(String);
+  if (Array.isArray(c.conflictResolutions)) n.conflictResolutions = readResolutions(c.conflictResolutions);
+  const tex = readTexture(c.textureProfile);
+  if (tex) n.textureProfile = tex;
+  const cut = readMenCut(c.menCutDetails);
+  if (cut) n.menCutDetails = cut;
   n.supervisorEdited = Array.isArray(c.supervisorEdited) ? c.supervisorEdited.map(String) : [];
   return n;
 }
@@ -1080,6 +1363,9 @@ export function fieldLabel(key: string): string {
     maintenanceCycle: 'maintenance',
     analysisSource: 'analysis source',
     clientSummary: 'client summary',
+    conflictResolutions: 'what was agreed',
+    textureProfile: 'texture',
+    menCutDetails: 'cut details',
   };
   return m[key] ?? key;
 }

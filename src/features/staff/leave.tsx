@@ -5,6 +5,7 @@ import { useSearchParams } from 'react-router-dom';
 import { CalendarX2, CheckCircle2, Plane, Plus } from 'lucide-react';
 import { api, errorText } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
+import { useMentorWords } from '@/lib/features';
 import { addDays, shortDate, today, ymd } from '@/lib/format';
 import { Avatar, Card, Chips, Confirm, Empty, Field, Load, Modal, PageHeader, Pill, Section, Segmented, useToast } from '@/components/ui';
 import { plural, type Leave } from './shared';
@@ -67,6 +68,7 @@ function MyLeave() {
   const qc = useQueryClient();
   const toast = useToast();
   const isStudent = user?.activeRole === 'ROLE_STUDENT';
+  const w = useMentorWords(user?.salonId);
   const [asking, setAsking] = useState(false);
   const [cancelling, setCancelling] = useState<Leave | null>(null);
   const q = useQuery({ queryKey: ['staff', 'leave', 'mine'], queryFn: () => api.get<Leave[]>('/leave/mine') });
@@ -115,7 +117,7 @@ function MyLeave() {
         eyebrow={isStudent ? 'Student' : 'Stylist'}
         title="My leave"
         sub={isStudent
-          ? 'Your mentor stylist or the salon manager approves your leave.'
+          ? `Your ${w.mentorStylist} or the salon manager approves your leave.`
           : "Your salon manager approves your leave. While you are on approved leave, clients can't book you."}
         actions={<button className="btn btn-primary" onClick={() => setAsking(true)}><Plus size={18} /> Request leave</button>}
       />
@@ -144,7 +146,7 @@ function MyLeave() {
           onClose={() => setAsking(false)}
           onSent={() => {
             setAsking(false);
-            toast(isStudent ? 'Sent to your mentor stylist and the salon manager' : 'Sent to your salon manager');
+            toast(isStudent ? `Sent to your ${w.mentorStylist} and the salon manager` : 'Sent to your salon manager');
             qc.invalidateQueries({ queryKey: ['staff', 'leave'] });
           }}
         />
@@ -224,6 +226,7 @@ function StudentLeaveReview() {
   const [note, setNote] = useState('');
   const [approving, setApproving] = useState<Leave | null>(null);
   const isManager = user?.activeRole === 'ROLE_MANAGER' || user?.activeRole === 'ROLE_ADMIN';
+  const w = useMentorWords(user?.salonId);
 
   const pending = useQuery({ queryKey: ['staff', 'leave', 'to-review'], queryFn: () => api.get<Leave[]>('/leave/to-review') });
   const off = useQuery({
@@ -248,9 +251,9 @@ function StudentLeaveReview() {
   return (
     <>
       <PageHeader
-        eyebrow="Students you mentor"
+        eyebrow={w.school ? 'Your students' : 'Students you mentor'}
         title="Student leave"
-        sub={isManager ? "Stylists' leave and students' leave for your salon." : 'Leave requests from the students you mentor.'}
+        sub={isManager ? "Stylists' leave and students' leave for your salon." : w.school ? 'Leave requests from your students.' : 'Leave requests from the students you mentor.'}
       />
       <div className="stack-lg">
         <Section title="Waiting for you" count={pending.data?.length}>

@@ -3,6 +3,7 @@ import { useQueries } from '@tanstack/react-query';
 import { Armchair, GraduationCap, Scissors } from 'lucide-react';
 import { api, errorText } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
+import { useMentorWords } from '@/lib/features';
 import { time12 } from '@/lib/format';
 import type { Booking } from '@/lib/types';
 import { Avatar, Card, Empty, ErrorState, PageHeader, Pill, Section, Spinner, Stat } from '@/components/ui';
@@ -28,6 +29,7 @@ export default function Roster() {
   const { salonId, picker } = useSalonChoice(user);
   const q = (path: string) => (salonId ? `${path}${path.includes('?') ? '&' : '?'}salonId=${salonId}` : path);
   const enabled = salonId != null;
+  const w = useMentorWords(salonId ?? user?.salonId);
   const today = salonNow().ymd;
   const in45 = (() => {
     const d = new Date();
@@ -47,7 +49,7 @@ export default function Roster() {
     ],
   });
 
-  const header = <PageHeader eyebrow={schedule.data?.salonName ?? user?.salonName ?? undefined} title="Roster" sub="Live chairs, today's stylists and students with their mentors." actions={picker} />;
+  const header = <PageHeader eyebrow={schedule.data?.salonName ?? user?.salonName ?? undefined} title="Roster" sub={`Live chairs, today's stylists and students with their ${w.mentor}s.`} actions={picker} />;
 
   if (salonId === null) return <>{header}<ErrorState error="Your account is not linked to a salon yet." /></>;
   if (salonId === undefined || [schedule, stylistsQ, mentorsQ, bookingsQ, leaveQ, chairsQ].some((x) => x.isLoading)) return <>{header}<Spinner /></>;
@@ -88,7 +90,7 @@ export default function Roster() {
         <Stat label="Chairs in use" value={`${busy} of ${chairsCount}`} hint="right now" />
         <Stat label="Bookings today" value={bookings.length} hint="all stylists" />
         <Stat label="Stylists" value={stylists.length} hint={`${licensed} licensed`} />
-        <Stat label="Students" value={students.length} hint={`${mentored} with a mentor`} />
+        <Stat label="Students" value={students.length} hint={`${mentored} with a ${w.mentor}`} />
       </div>
 
       <Section title="Chairs now" action={<Link className="btn btn-text btn-sm" to="/app/hours">Hours & chairs</Link>}>
@@ -125,7 +127,7 @@ export default function Roster() {
           </Section>
         </div>
         <div>
-          <Section title="Students and mentors" count={students.length} action={<Link className="btn btn-text btn-sm" to="/app/approvals#mentors">Change</Link>}>
+          <Section title={`Students and ${w.mentor}s`} count={students.length} action={<Link className="btn btn-text btn-sm" to="/app/approvals#mentors">Change</Link>}>
             {students.length === 0 ? (
               <Empty icon={<GraduationCap size={40} />} title="No students at this salon yet" />
             ) : (
@@ -138,7 +140,7 @@ export default function Roster() {
                         <Avatar name={s.fullName} size={38} />
                         <div className="grow">
                           <p className="bold">{s.fullName}</p>
-                          <p className="small muted">{s.mentorUserId == null ? 'No mentor yet' : `Mentor: ${mentor ?? 'stylist'}`}</p>
+                          <p className="small muted">{s.mentorUserId == null ? `No ${w.mentor} yet` : `${w.Mentor}: ${mentor ?? 'stylist'}`}</p>
                         </div>
                         {offToday.has(s.userId) && <Pill>Off today</Pill>}
                       </div>

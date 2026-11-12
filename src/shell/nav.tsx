@@ -2,7 +2,7 @@ import type { LucideIcon } from 'lucide-react';
 import {
   BarChart3, BookOpen, CalendarDays, ClipboardCheck, Cog, FileClock, GraduationCap, Home, LayoutDashboard, ListChecks,
   Plane, Scissors, ShieldCheck, Sparkles, Store, Sun, User as UserIcon, Users, Video, Wrench, Armchair, Eye, Building2, Bot, ListTree,
-  CreditCard, BadgeDollarSign,
+  CreditCard, BadgeDollarSign, Package, ToggleRight,
 } from 'lucide-react';
 import type { Role } from '@/lib/types';
 
@@ -52,6 +52,7 @@ export const NAV: Record<Role, NavItem[]> = {
     { id: 'manager.approvals', path: 'approvals', label: 'Approvals', icon: ClipboardCheck },
     { id: 'consult.hub', path: 'consult', label: 'Consultations', icon: Sparkles },
     { id: 'staff.services', path: 'services', label: 'Services', icon: Scissors },
+    { id: 'consult.productlines', path: 'product-lines', label: 'Product lines', icon: Package },
     { id: 'manager.settings', path: 'hours', label: 'Hours & chairs', icon: Cog },
     { id: 'manager.clientview', path: 'client-view', label: 'Client view', icon: Eye },
     { id: 'billing.plan', path: 'plan', label: 'Your plan', icon: CreditCard },
@@ -59,6 +60,7 @@ export const NAV: Record<Role, NavItem[]> = {
   ],
   ROLE_ADMIN: [
     { id: 'admin.home', path: 'platform', label: 'Platform', icon: LayoutDashboard, primary: true },
+    { id: 'admin.features', path: 'features', label: 'Features', icon: ToggleRight },
     { id: 'manager.team', path: 'users', label: 'Users', icon: Users, primary: true },
     { id: 'manager.analytics', path: 'analytics', label: 'Analytics', icon: BarChart3, primary: true },
     { id: 'admin.salons', path: 'salons', label: 'Salons', icon: Building2 },
@@ -69,6 +71,7 @@ export const NAV: Record<Role, NavItem[]> = {
     { id: 'staff.academy', path: 'academy', label: 'Academy', icon: GraduationCap },
     { id: 'admin.ai', path: 'ai', label: 'AI settings', icon: Bot },
     { id: 'admin.consultopts', path: 'consult-options', label: 'Consultation questions', icon: ListTree },
+    { id: 'consult.productlines', path: 'product-lines', label: 'Product lines', icon: Package },
     { id: 'admin.payments', path: 'payments', label: 'Payments', icon: CreditCard },
     { id: 'admin.plans', path: 'plans', label: 'Plans & subscriptions', icon: BadgeDollarSign },
     { id: 'admin.audit', path: 'audit', label: 'Audit log', icon: FileClock },

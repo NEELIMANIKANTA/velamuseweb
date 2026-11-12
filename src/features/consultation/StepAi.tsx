@@ -12,10 +12,13 @@ import { Banner, Card, Field, Modal, Pill, Spinner, Switch, useToast } from '@/c
 import { consultApi, type AiStatus } from './data';
 import {
   applyAiResults, applyApprovedResults, applyManual, applySupervision, clarityScore, effectiveClientSummary, effectiveDietSuggestions,
-  effectiveIssuesPresent, effectiveTreatmentSuggestions, effectiveWhatToDoToday, fieldLabel, hasPhoto, hasResults, hasUploadedImages, isMen, manualFrom,
-  markEdited, photosSharedWithAi, ruleConflicts, toCaseRecord, uploadedImageCount, type ConsultState, type ManualAnalysis, type Photo,
+  effectiveIssuesPresent, effectiveTreatmentSuggestions, effectiveWhatToDoToday, fieldLabel, hasPhoto, hasResults, hasUploadedImages, heatOnDamagedHair, isMen, manualFrom,
+  markEdited, photosSharedWithAi, ruleConflicts, toCaseRecord, unconfirmedConflicts, unconfirmedMessage, uploadedImageCount,
+  type Conflict, type ConflictResolution, type ConsultState, type ManualAnalysis, type Photo,
 } from './model';
 import { ManualAnalysisForm } from './ManualAnalysis';
+import { ConflictConfirm, WetSetNote } from './Agreed';
+import { productName, useProductLines } from './productLines';
 import { jpegSrc, Label, NextBar, RiskItem, StepHead } from './parts';
 import { buildDynamicPrompt } from './prompt';
 import type { StepProps } from './StepsIntake';
@@ -42,6 +45,8 @@ export function Step07({ s, set, next, back }: StepProps) {
   /** The AI is switched off or has no key for this salon (GET /ai/status). */
   const [aiOff, setAiOff] = useState<AiStatus | null>(null);
 
+  const productLines = useProductLines(s.salonId);
+  const productSuggestions = productLines.map(productName).filter(Boolean);
   const student = s.performedByStudent;
   const canEdit = (x: ConsultState) => !(x.performedByStudent && (x.supervisionStatus === 'REQUESTED' || x.supervisionStatus === 'APPROVED')) && !x.isSignedAndLocked;
   const editable = canEdit(s);
@@ -127,7 +132,7 @@ export function Step07({ s, set, next, back }: StepProps) {
       const consent = photosSharedWithAi(st);
       const images = consent ? [st.inspirationImage, st.scalpImage, st.currentHairImage].filter(hasPhoto).map((p) => (p as Photo).base64) : [];
       const data = await consultApi.evaluate({
-        prompt: buildDynamicPrompt(st, custom ?? directive),
+        prompt: buildDynamicPrompt(st, custom ?? directive, productLines),
         images,
         photoConsent: consent,
         consultationId: st.caseId,
@@ -182,6 +187,12 @@ export function Step07({ s, set, next, back }: StepProps) {
       set(() => n);
       setManual(null);
     }
+    const open = unconfirmedConflicts(latest.current);
+    if (open.length) {
+      toast(unconfirmedMessage(open), true);
+      document.querySelector('.cs-confirm:not(.on), .cs-confirm [aria-invalid="true"]')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      return;
+    }
     if (submitForApproval) supervision(true);
     else next();
   }
@@ -208,7 +219,21 @@ export function Step07({ s, set, next, back }: StepProps) {
   const checklist = ruleConflicts(s);
   const source = s.analysisSource ?? (s.hasAiEvaluated ? 'AI' : null);
   const isAdmin = user?.activeRole === 'ROLE_ADMIN';
-  const prompt = buildDynamicPrompt(s, directive);
+  const prompt = buildDynamicPrompt(s, directive, productLines);
+  // Talking a conflict through with the client stays possible after approval; only signing ends it.
+  const canConfirm = !s.isSignedAndLocked;
+  const setResolutions = (list: ConflictResolution[]) => set((x) => ({ ...x, conflictResolutions: list }));
+  const aiShown = hasResults(s) ? s.aiConflicts : [];
+  const seen = new Set<string>(manual && editable ? manual.conflicts.map((c) => c.title.trim().toLowerCase()).filter(Boolean) : []);
+  /** The confirm box goes under the first conflict with that title. */
+  const confirmFor = (c: Conflict, key: number) => {
+    const t = c.title.trim().toLowerCase();
+    if (!t || seen.has(t)) return null;
+    seen.add(t);
+    return <ConflictConfirm c={c} idx={key} list={s.conflictResolutions} onChange={setResolutions} disabled={!canConfirm} />;
+  };
+  const open = unconfirmedConflicts(s);
+  const wetSet = heatOnDamagedHair(s);
   const men = isMen(s);
   const count = uploadedImageCount(s);
 
@@ -352,7 +377,8 @@ export function Step07({ s, set, next, back }: StepProps) {
         </Card>
       ) : manual && editable ? (
         <ManualAnalysisForm value={manual} onChange={setManual} onSave={saveManual} editingAi={s.hasAiEvaluated}
-          onCancel={() => setManual(null)} />
+          onCancel={() => setManual(null)} productSuggestions={productSuggestions}
+          resolutions={s.conflictResolutions} onResolutions={setResolutions} />
       ) : (
         <>
           {s.aiError && !aiOff && (
@@ -419,10 +445,16 @@ export function Step07({ s, set, next, back }: StepProps) {
                 tag={s.isDietEditedByStylist || source === 'MANUAL' ? 'STYLIST EDITED' : 'NUTRITION'} items={effectiveDietSuggestions(s)} onEdit={editable ? () => setEdit('diet') : undefined} editLabel="Edit Food & Diet Suggestions" />
               <ListCard icon={<Leaf size={18} />} title="Prescribed at-home treatments & care" sub="Prescribed clinical routine to sustain results between visits"
                 tag={s.isTreatmentEditedByStylist || source === 'MANUAL' ? 'STYLIST PRESCRIBED' : 'AT-HOME'} items={effectiveTreatmentSuggestions(s)} onEdit={editable ? () => setEdit('treat') : undefined} editLabel="Edit Prescribed Treatments" />
-              {s.aiConflicts.length > 0 && (
+              {wetSet && <WetSetNote />}
+              {aiShown.length > 0 && (
                 <div className="stack">
                   <Label danger>{source === 'MANUAL' ? 'Risks noted by staff' : 'AI-detected conflicts'}</Label>
-                  {s.aiConflicts.map((c, i) => <RiskItem key={i} c={c} />)}
+                  {aiShown.map((c, i) => (
+                    <div key={i} className="stack" style={{ gap: 0 }}>
+                      <RiskItem c={c} />
+                      {confirmFor(c, i)}
+                    </div>
+                  ))}
                 </div>
               )}
               <Card>
@@ -461,10 +493,23 @@ export function Step07({ s, set, next, back }: StepProps) {
           <Label>Physical diagnostic checklist (clinical rules)</Label>
           <p className="small muted">Automated salon safety rules derived from physical pull elasticity and chemical history:</p>
         </div>
+        {!hasResults(s) && wetSet && <WetSetNote />}
         {checklist.length === 0 ? (
           <div className="cs-risk ok small">No physical or chemical contraindications detected in entered diagnostic profile.</div>
-        ) : checklist.map((c, i) => <RiskItem key={i} c={c} showGuideline />)}
+        ) : checklist.map((c, i) => (
+          <div key={i} className="stack" style={{ gap: 0 }}>
+            <RiskItem c={c} showGuideline />
+            {confirmFor(c, 100 + i)}
+          </div>
+        ))}
       </div>
+
+      {open.length > 0 && (
+        <Banner tone="warn">
+          <AlertTriangle size={18} aria-hidden="true" />
+          <span>{unconfirmedMessage(open)}</span>
+        </Banner>
+      )}
 
       <Card>
         <div className="row between">

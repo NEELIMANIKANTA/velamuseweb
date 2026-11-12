@@ -42,6 +42,10 @@ interface Consultation {
   locked?: boolean;
   signedAt?: string | null;
   signedByName?: string | null;
+  practice?: boolean;
+  conflictResolutions?: { title?: string; severity?: string; outcome?: string; agreed?: string }[] | null;
+  menCutDetails?: Record<string, unknown> | null;
+  rollerSet?: { planned?: boolean; foam?: string | null; expectations?: string; declinedStatement?: string; clientAgreed?: boolean } | null;
 }
 interface SignatureRecord {
   signedAt?: string | null;
@@ -64,8 +68,16 @@ interface Amendment {
 // Old sample records the mobile app also hides.
 const DEMO_EMAILS = new Set(['elena.vance@example.com', 'priya.sharma@example.com', 'elena.rostova@example.com', 'marcus.s@example.com', 'elena.r@example.com']);
 const DEMO_NAMES = new Set(['Elena Rostova', 'Marcus Sterling', 'Sophia Laurent', 'Liam Gallagher', 'Amara Okafor', 'Lucas Vance']);
+const OUTCOME: Record<string, string> = {
+  RECOMMENDED: 'Agreed to the recommended plan', ALTERNATIVE: 'Chose an alternative', ACCEPTED_RISK: 'Accepts the risk',
+};
+const CUT_ROWS: [string, string][] = [
+  ['guardSides', 'Sides (guard)'], ['guardBack', 'Back (guard)'], ['guardTop', 'Top (guard)'], ['fadeHeight', 'Fade height'],
+  ['fadeStart', 'Fade starts'], ['neckline', 'Neckline'], ['topLengthInches', 'Length on top'], ['notes', 'Notes'],
+];
+// Practice consultations with sample clients never belong in a client's journey.
 const notDemo = (c: Consultation) =>
-  !c.id.startsWith('VM-2026-894') && !c.id.startsWith('VM-2026-71') && !DEMO_EMAILS.has(c.clientEmail ?? '') && !DEMO_NAMES.has(c.clientName ?? '');
+  c.practice !== true && !c.id.startsWith('VM-2026-894') && !c.id.startsWith('VM-2026-71') && !DEMO_EMAILS.has(c.clientEmail ?? '') && !DEMO_NAMES.has(c.clientName ?? '');
 
 function visitDate(c: Consultation): Date {
   if (c.signedAt) {
@@ -198,6 +210,27 @@ export function JourneyRecord() {
   if (b?.maintenance) blocks.push(['Maintenance', b.maintenance]);
   if (b?.roadmap) blocks.push(['Longer-term plan', b.roadmap]);
   if (c.prescribedProducts?.length) blocks.push(['Recommended products', c.prescribedProducts.map((p) => `• ${p}`).join('\n')]);
+  const agreed = (c.conflictResolutions ?? []).filter((r) => r && r.title);
+  if (agreed.length)
+    blocks.push(['What we agreed', agreed.map((r) => `• ${r.title}: ${OUTCOME[r.outcome ?? ''] ?? r.outcome ?? ''}${r.agreed?.trim() ? ` (${r.agreed.trim()})` : ''}`).join('\n')]);
+  const cut = c.menCutDetails;
+  if (cut && typeof cut === 'object') {
+    const rows = CUT_ROWS.map(([k, label]) => {
+      const v = cut[k];
+      const txt = v == null || v === '' ? '' : k === 'topLengthInches' ? `${v} in` : String(v).trim();
+      return txt ? `${label}: ${txt}` : '';
+    }).filter(Boolean);
+    if (rows.length) blocks.push(['Your cut', rows.join('\n')]);
+  }
+  const roller = c.rollerSet;
+  if (roller && roller.planned !== false) {
+    const lines = [
+      `Setting foam: ${roller.foam === 'YES' ? 'You agreed' : roller.foam === 'NO' ? 'You chose not to use it' : 'Not decided'}`,
+      roller.expectations ? `What to expect: ${roller.expectations}` : '',
+      roller.foam === 'NO' && roller.declinedStatement ? `"${roller.declinedStatement}"` : '',
+    ].filter(Boolean);
+    blocks.push(['Roller set', lines.join('\n')]);
+  }
   if (c.conflicts?.length)
     blocks.push(['Risks we talked about', c.conflicts.map((x) => `• ${x.title ?? ''} (${x.severity ?? ''}): ${x.action ?? ''}`).join('\n')]);
   if (c.stylistConclusion) blocks.push(["Stylist's notes after the service", c.stylistConclusion]);

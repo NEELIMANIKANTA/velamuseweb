@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { CheckCircle2, ChevronRight, Hourglass, Lock, Pencil } from 'lucide-react';
 import { api, ApiError, errorText } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
+import { BOOKING_OFF_NOTE, useFeatures } from '@/lib/features';
 import { addDays, minutesLabel, parseYmd, shortDate, time12, today, usd, weekdayShort, ymd, zoneLabel } from '@/lib/format';
 import type { Booking, Service } from '@/lib/types';
 import { Avatar, Card, Empty, ErrorState, Field, Modal, PageHeader, Spinner, useToast } from '@/components/ui';
@@ -52,6 +53,7 @@ export default function BookVisit() {
   const qc = useQueryClient();
   const toast = useToast();
   const { user } = useAuth();
+  const features = useFeatures();
 
   const [paramServiceId] = useState(() => num(params.get('serviceId')));
   const [rescheduleId] = useState(() => params.get('reschedule') || null);
@@ -194,6 +196,14 @@ export default function BookVisit() {
   const fixedStylist = s?.stylistId != null;
   const title = rescheduleId ? 'Reschedule' : 'Book a visit';
 
+  if (!features.booking && !redirecting && !done) {
+    return (
+      <>
+        <BackLink to="/app/bookings" />
+        <Empty title="Online booking is off" message={BOOKING_OFF_NOTE} />
+      </>
+    );
+  }
   if (!ready) return <Spinner />;
   if (redirecting) {
     return (

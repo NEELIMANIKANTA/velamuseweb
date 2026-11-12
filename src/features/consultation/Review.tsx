@@ -2,14 +2,20 @@
 import { useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArrowLeft, EyeOff } from 'lucide-react';
+import { ArrowLeft, EyeOff, Trash2 } from 'lucide-react';
 import { errorText } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { dateTime, usd } from '@/lib/format';
 import { Banner, Card, Empty, ErrorState, Field, PageHeader, Pill, Section, Spinner, useToast } from '@/components/ui';
 import { consultApi } from './data';
-import { BUCKET_KEYS, BUCKET_TITLES, sourceLabel, type Buckets, type CaseRecord, type Conflict, type Supervision } from './model';
+import {
+  BUCKET_KEYS, BUCKET_TITLES, emptyMenCut, emptyTexture, hasMenCut, hasTexture, outcomeLabel, readMenCut, readResolutions, readTexture, resolutionComplete,
+  sourceLabel, type Buckets, type CaseRecord, type Conflict, type ConflictResolution, type MenCutDetails, type Supervision, type TextureProfile,
+} from './model';
 import { ConflictsField, ListField } from './ManualAnalysis';
+import { ConflictConfirm } from './Agreed';
+import { useConsultOptions, withChosen, type OptionKey } from './options';
+import { productName, useProductLines } from './productLines';
 import { SendBackModal } from './Supervision';
 import './consult.css';
 
@@ -64,6 +70,16 @@ function ReviewForm({ item }: { item: Supervision }) {
   const [treatments, setTreatments] = useState<string[]>(() => strs(c.treatmentSuggestions));
   const [diet, setDiet] = useState<string[]>(() => strs(c.foodAndDietSuggestions));
   const [maintenance, setMaintenance] = useState(c.maintenanceCycle ?? '');
+  const origResolutions = readResolutions(c.conflictResolutions);
+  const [resolutions, setResolutions] = useState<ConflictResolution[]>(() => origResolutions.map((r) => ({ ...r })));
+  const origTexture = readTexture(c.textureProfile);
+  const [texture, setTexture] = useState<TextureProfile>(() => origTexture ?? emptyTexture());
+  const origCut = readMenCut(c.menCutDetails);
+  const showCut = c.clientGender === 'Men' || !!origCut;
+  const [cut, setCut] = useState<MenCutDetails>(() => origCut ?? emptyMenCut());
+  const productSuggestions = useProductLines(c.salonId ?? null).map(productName).filter(Boolean);
+  const titles = new Set(conflicts.map((x) => x.title.trim().toLowerCase()).filter(Boolean));
+  const orphans = resolutions.filter((r) => !titles.has(r.title.trim().toLowerCase()));
 
   /** Only the fields the supervisor actually changed (the server keeps everything else). */
   function edited(): Record<string, unknown> {
@@ -85,6 +101,10 @@ function ReviewForm({ item }: { item: Supervision }) {
       ...(!sameList(diet, c.foodAndDietSuggestions) ? { foodAndDietSuggestions: list(diet) } : {}),
       ...(maintenance.trim() !== orig(c.maintenanceCycle) ? { maintenanceCycle: maintenance.trim() } : {}),
     };
+    const cleanRes = resolutions.filter(resolutionComplete).map((r) => ({ ...r, agreed: r.agreed.trim() }));
+    if (JSON.stringify(cleanRes) !== JSON.stringify(origResolutions)) out.conflictResolutions = cleanRes;
+    if (JSON.stringify(texture) !== JSON.stringify(origTexture ?? emptyTexture()) && (hasTexture(texture) || origTexture)) out.textureProfile = texture;
+    if (showCut && JSON.stringify(cut) !== JSON.stringify(origCut ?? emptyMenCut()) && (hasMenCut(cut) || origCut)) out.menCutDetails = { ...cut, notes: cut.notes.trim() };
     return {
       id: c.id,
       ...out,
@@ -99,7 +119,7 @@ function ReviewForm({ item }: { item: Supervision }) {
   /** The approval payload: an AI result the supervisor changed becomes 'AI_EDITED'. */
   function approval(): Record<string, unknown> {
     const e = edited();
-    const changed = Object.keys(e).some((k) => k !== 'id' && k !== 'notes');
+    const changed = Object.keys(e).some((k) => !['id', 'notes', 'conflictResolutions', 'textureProfile', 'menCutDetails'].includes(k));
     return changed && c.analysisSource === 'AI' ? { ...e, analysisSource: 'AI_EDITED' } : e;
   }
 
@@ -132,6 +152,68 @@ function ReviewForm({ item }: { item: Supervision }) {
           <Card><ConflictsField id="rv-risks" items={conflicts} onChange={setConflicts} /></Card>
         </Section>
 
+        <Section title="What we agreed with the client (you can edit)" count={resolutions.filter(resolutionComplete).length}>
+          <Card>
+            <div className="stack">
+              <p className="small muted">How each risk was settled with the client. The client sees this on their record.</p>
+              {conflicts.filter((x) => x.title.trim()).length === 0 && orphans.length === 0 && <p className="small muted">No risks to confirm.</p>}
+              {conflicts.filter((x, i, all) => x.title.trim() && all.findIndex((y) => y.title.trim().toLowerCase() === x.title.trim().toLowerCase()) === i).map((x, i) => (
+                <div key={`${x.title}-${i}`} className="stack" style={{ gap: 6 }}>
+                  <p className="small bold">{x.title.trim()} <span className="muted">({x.severity})</span></p>
+                  <ConflictConfirm c={{ ...x, title: x.title.trim() }} idx={700 + i} list={resolutions} onChange={setResolutions} />
+                </div>
+              ))}
+              {orphans.map((r) => (
+                <div key={r.title} className="card warm tight row between">
+                  <div style={{ minWidth: 0 }}>
+                    <p className="small bold">{r.title}</p>
+                    <p className="tiny muted">{outcomeLabel(r.outcome)}{r.agreed ? ` • ${r.agreed}` : ''}</p>
+                  </div>
+                  <button type="button" className="icon-btn" aria-label={`Remove agreement for ${r.title}`} onClick={() => setResolutions((l) => l.filter((y) => y !== r))}><Trash2 size={16} /></button>
+                </div>
+              ))}
+            </div>
+          </Card>
+        </Section>
+
+        <Section title="Texture (you can edit)">
+          <Card>
+            <div className="grid-3">
+              <OptionSelect id="rv-curl" label="Natural texture" listKey="texture.curlPattern" value={texture.curlPattern} onChange={(v) => setTexture((t) => ({ ...t, curlPattern: v }))} />
+              <OptionSelect id="rv-dmg" label="Current damage" listKey="texture.damage" value={texture.damageLevel} onChange={(v) => setTexture((t) => ({ ...t, damageLevel: v }))} />
+              <OptionSelect id="rv-heat" label="Heat use" listKey="texture.heatHistory" value={texture.heatHistory} onChange={(v) => setTexture((t) => ({ ...t, heatHistory: v }))} />
+            </div>
+          </Card>
+        </Section>
+
+        {showCut && (
+          <Section title="Haircut details (you can edit)">
+            <Card>
+              <div className="stack">
+                <div className="grid-3">
+                  <OptionSelect id="rv-gs" label="Guard on the sides" listKey="men.guards" value={cut.guardSides} onChange={(v) => setCut((m) => ({ ...m, guardSides: v }))} />
+                  <OptionSelect id="rv-gb" label="Guard on the back" listKey="men.guards" value={cut.guardBack} onChange={(v) => setCut((m) => ({ ...m, guardBack: v }))} />
+                  <OptionSelect id="rv-gt" label="Guard on top" listKey="men.guards" value={cut.guardTop} onChange={(v) => setCut((m) => ({ ...m, guardTop: v }))} />
+                  <OptionSelect id="rv-fh" label="Fade height" listKey="men.fadeHeight" value={cut.fadeHeight} onChange={(v) => setCut((m) => ({ ...m, fadeHeight: v }))} />
+                  <OptionSelect id="rv-fs" label="Where the fade starts" listKey="men.fadeStart" value={cut.fadeStart} onChange={(v) => setCut((m) => ({ ...m, fadeStart: v }))} />
+                  <OptionSelect id="rv-nl" label="Neckline" listKey="men.neckline" value={cut.neckline} onChange={(v) => setCut((m) => ({ ...m, neckline: v }))} />
+                </div>
+                <Field label="Length on top (inches)" htmlFor="rv-top">
+                  <input id="rv-top" className="input" type="number" min={0} max={24} step={0.25} style={{ maxWidth: 160 }} value={cut.topLengthInches ?? ''}
+                    onChange={(e) => {
+                      const v = e.target.value.trim();
+                      const n = Number(v);
+                      setCut((m) => ({ ...m, topLengthInches: v === '' || !Number.isFinite(n) ? null : Math.min(24, Math.max(0, n)) }));
+                    }} />
+                </Field>
+                <Field label="Cut notes" htmlFor="rv-cutnotes">
+                  <textarea id="rv-cutnotes" className="textarea" rows={2} value={cut.notes} onChange={(e) => setCut((m) => ({ ...m, notes: e.target.value }))} />
+                </Field>
+              </div>
+            </Card>
+          </Section>
+        )}
+
         {c.imageAnalysisNotes && (
           <Section title="Photo analysis">
             <Card><p className="small">{c.imageAnalysisNotes}</p></Card>
@@ -160,7 +242,7 @@ function ReviewForm({ item }: { item: Supervision }) {
               <Field label="In-chair plan" htmlFor="rv-today">
                 <textarea id="rv-today" className="textarea" rows={3} value={today} onChange={(e) => setToday(e.target.value)} />
               </Field>
-              <ListField id="rv-products" label="Prescribed products" items={products} onChange={setProducts} addLabel="Add a product" />
+              <ListField id="rv-products" label="Prescribed products" items={products} onChange={setProducts} addLabel="Add a product" suggestions={productSuggestions} />
               <Field label="Maintenance cycle" htmlFor="rv-maint">
                 <input id="rv-maint" className="input" value={maintenance} onChange={(e) => setMaintenance(e.target.value)} />
               </Field>
@@ -200,5 +282,17 @@ function ReviewForm({ item }: { item: Supervision }) {
       <SendBackModal key={String(sendBack)} open={sendBack} busy={decide.isPending} onClose={() => setSendBack(false)}
         onSend={(note) => decide.mutate({ approve: false, note })} />
     </>
+  );
+}
+
+function OptionSelect({ id, label, listKey, value, onChange }: { id: string; label: string; listKey: OptionKey; value: string; onChange: (v: string) => void }) {
+  const options = withChosen(useConsultOptions().labels(listKey), value);
+  return (
+    <Field label={label} htmlFor={id}>
+      <select id={id} className="select" value={value} onChange={(e) => onChange(e.target.value)}>
+        <option value="">Not set</option>
+        {options.map((o) => <option key={o} value={o}>{o}</option>)}
+      </select>
+    </Field>
   );
 }

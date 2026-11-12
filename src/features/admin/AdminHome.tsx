@@ -4,6 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 import {
   AlertCircle, Armchair, Bot, CalendarDays, CheckCircle2, ChevronRight, Clock, FileClock, LayoutGrid, MapPin, MoreHorizontal, Plane, RefreshCw,
   GraduationCap, ListTree, Scissors, Store, CreditCard, BadgeDollarSign,
+  Package, ToggleRight,
 } from 'lucide-react';
 import { api, errorText } from '@/lib/api';
 import { time12 } from '@/lib/format';
@@ -123,7 +124,9 @@ const AREAS: { icon: ReactNode; title: string; subtitle: string; to: string }[] 
   { icon: <CalendarDays size={20} />, title: 'Bookings', subtitle: 'All salons', to: '/app/bookings' },
   { icon: <GraduationCap size={20} />, title: 'Academy', subtitle: 'Lessons and grading', to: '/app/academy' },
   { icon: <Bot size={20} />, title: 'AI settings', subtitle: 'Provider, keys, on/off', to: '/app/ai' },
+  { icon: <ToggleRight size={20} />, title: 'Features', subtitle: 'Booking, reviews, discovery, practice', to: '/app/features' },
   { icon: <ListTree size={20} />, title: 'Consultation questions', subtitle: 'Choices in steps 1 to 6', to: '/app/consult-options' },
+  { icon: <Package size={20} />, title: 'Product lines', subtitle: 'Brands each salon uses', to: '/app/product-lines' },
   { icon: <CreditCard size={20} />, title: 'Payments', subtitle: 'Stripe keys, studio deposits', to: '/app/payments' },
   { icon: <BadgeDollarSign size={20} />, title: 'Plans & subscriptions', subtitle: 'Plans, who has one', to: '/app/plans' },
   { icon: <FileClock size={20} />, title: 'Audit log', subtitle: 'Who did what', to: '/app/audit' },

@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowLeft, BadgeCheck, Ban, GraduationCap, Monitor, Pencil, Power, Smartphone } from 'lucide-react';
 import { api, errorText } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
+import { useMentorWords } from '@/lib/features';
 import { ago, longDate, ROLE_LABEL } from '@/lib/format';
 import type { Device, User } from '@/lib/types';
 import { Avatar, Banner, Card, Confirm, ErrorState, Load, PageHeader, Pill, Section, Spinner, useToast } from '@/components/ui';
@@ -171,6 +172,7 @@ function MentorCard({ u }: { u: User }) {
   const qc = useQueryClient();
   const toast = useToast();
   const salonId = u.salonId;
+  const w = useMentorWords(salonId);
   const q = useQuery({
     queryKey: ['manager', 'mentors', salonId],
     queryFn: () => api.get<MentorBoard>(`/leave/mentors${isAdmin(me) && salonId ? `?salonId=${salonId}` : ''}`),
@@ -180,25 +182,25 @@ function MentorCard({ u }: { u: User }) {
     mutationFn: (mentorId: number | null) => api.put<MentorBoard>(`/leave/mentors/${u.userId}`, { mentorUserId: mentorId }),
     onSuccess: (d, mentorId) => {
       qc.setQueryData(['manager', 'mentors', salonId], d);
-      toast(mentorId == null ? 'Mentor removed' : 'Mentor saved');
+      toast(mentorId == null ? `${w.Mentor} removed` : `${w.Mentor} saved`);
     },
     onError: (e) => toast(errorText(e), true),
   });
   return (
     <Card>
-      <div className="row"><GraduationCap size={20} aria-hidden="true" /><p className="bold">Mentor stylist</p></div>
-      <p className="small muted" style={{ margin: '4px 0 12px' }}>The mentor reviews this student's consultations and approves their leave.</p>
+      <div className="row"><GraduationCap size={20} aria-hidden="true" /><p className="bold">{w.MentorStylist}</p></div>
+      <p className="small muted" style={{ margin: '4px 0 12px' }}>The {w.mentor} reviews this student's consultations and approves their leave.</p>
       {salonId == null ? (
-        <p className="small muted">Choose the student's salon first (Edit), then pick a stylist there to mentor them.</p>
+        <p className="small muted">Choose the student's salon first (Edit), then pick a stylist there as their {w.mentor}.</p>
       ) : (
         <Load q={q}>
           {(d) => {
             const s = d.students.find((x) => x.userId === u.userId);
-            if (!s) return <p className="small muted">This student isn't on the salon's mentor board (the account may be off).</p>;
+            if (!s) return <p className="small muted">This student isn't on the salon's {w.mentor} list (the account may be off).</p>;
             return (
-              <select className="select" aria-label={`Mentor for ${u.fullName}`} value={s.mentorUserId ?? ''} disabled={assign.isPending}
+              <select className="select" aria-label={`${w.Mentor} for ${u.fullName}`} value={s.mentorUserId ?? ''} disabled={assign.isPending}
                 onChange={(e) => assign.mutate(e.target.value === '' ? null : Number(e.target.value))}>
-                <option value="">No mentor</option>
+                <option value="">No {w.mentor}</option>
                 {d.stylists.map((st) => <option key={st.userId} value={st.userId}>{st.fullName}{st.licensed ? '' : ' (license not verified)'}</option>)}
               </select>
             );

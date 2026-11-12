@@ -5,6 +5,7 @@ import {
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { api, errorText, serverUrl } from '@/lib/api';
+import { useMentorWords } from '@/lib/features';
 import { hasRole, useAuth } from '@/lib/auth';
 import { useTheme, type ThemeMode } from '@/lib/theme';
 import { ago, longDate, ROLE_LABEL } from '@/lib/format';
@@ -30,7 +31,7 @@ export default function ProfilePage() {
               <Link to="/app/leave" className="list-row" style={{ color: 'inherit', textDecoration: 'none' }}>
                 <Plane size={20} />
                 <span className="grow"><span className="bold" style={{ display: 'block' }}>My leave</span>
-                  <span className="small muted">Approved by your mentor stylist or the manager</span></span>
+                  <span className="small muted"><LeaveApprover salonId={user.salonId} /></span></span>
                 <ChevronRight size={18} />
               </Link>
             </Card>
@@ -375,4 +376,10 @@ function Devices() {
       </Card>
     </Section>
   );
+}
+
+/** "Approved by your mentor stylist or the manager" ("instructor" at an academy). */
+function LeaveApprover({ salonId }: { salonId?: number | null }) {
+  const w = useMentorWords(salonId);
+  return <>Approved by your {w.mentorStylist} or the manager</>;
 }
