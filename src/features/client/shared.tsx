@@ -201,6 +201,8 @@ export function whenLabel(b: { bookingDate: string; startTime: string }): string
 }
 
 export function statusLabel(b: Booking): string {
+  if (b.paymentStatus === 'EXPIRED' && b.status === 'CANCELLED') return 'Not paid in time';
+  if (b.paymentStatus === 'PENDING' && b.status !== 'CANCELLED') return 'Waiting for payment';
   if (b.noShow) return 'Missed';
   if (b.lateCancel) return 'Late cancel';
   switch (b.status) {

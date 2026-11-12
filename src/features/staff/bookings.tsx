@@ -161,6 +161,7 @@ export function BookingsBoard({ mineOnly = false }: { mineOnly?: boolean }) {
                               {history && rest ? ' · ' : ''}
                               {rest}
                             </p>
+                            <PaymentPill b={b} />
                           </div>
                           <StatusAction
                             b={b}
@@ -201,6 +202,20 @@ export function BookingsBoard({ mineOnly = false }: { mineOnly?: boolean }) {
       )}
     </>
   );
+}
+
+/** Studio payment taken at booking (only when the studio asks clients to pay). */
+function PaymentPill({ b }: { b: Booking }) {
+  if (b.paymentStatus === 'PAID' && b.amountDue) {
+    return <span style={{ display: 'inline-block', marginTop: 4 }}><Pill tone="ok">Paid {usd(b.amountDue)}{b.amountDue < b.price ? ' deposit' : ''}</Pill></span>;
+  }
+  if (b.paymentStatus === 'PENDING' && b.status !== 'CANCELLED') {
+    return <span style={{ display: 'inline-block', marginTop: 4 }}><Pill tone="warn">Waiting for payment</Pill></span>;
+  }
+  if (b.paymentStatus === 'EXPIRED' && b.status === 'CANCELLED') {
+    return <span style={{ display: 'inline-block', marginTop: 4 }}><Pill tone="neutral">Not paid in time</Pill></span>;
+  }
+  return null;
 }
 
 function StatusAction({ b, busy, onStatus, onNoShow }: { b: Booking; busy: boolean; onStatus: (s: string) => void; onNoShow: (v: boolean) => void }) {

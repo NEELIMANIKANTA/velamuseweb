@@ -300,16 +300,25 @@ export function Confirm({
 
 // ------------------------------------------------------------------ toasts
 
-type Toast = { id: number; text: string; error?: boolean };
-const ToastCtx = createContext<(text: string, error?: boolean) => void>(() => {});
+export type ToastAction = { label: string; onClick: () => void };
+type Toast = { id: number; text: string; error?: boolean; action?: ToastAction };
+const ToastCtx = createContext<(text: string, error?: boolean, action?: ToastAction) => void>(() => {});
 
 export function ToastProvider({ children }: { children: ReactNode }) {
   const [items, setItems] = useState<Toast[]>([]);
-  const push = useCallback((text: string, error?: boolean) => {
+  const push = useCallback((text: string, error?: boolean, action?: ToastAction) => {
     const id = Date.now() + Math.random();
-    setItems((x) => [...x.slice(-2), { id, text, error }]);
-    setTimeout(() => setItems((x) => x.filter((t) => t.id !== id)), error ? 6000 : 3500);
+    let added = false;
+    setItems((x) => {
+      // The same message twice at once (e.g. a screen and the plan notice) shows once, keeping any action.
+      const same = x.find((t) => t.text === text);
+      if (same) return action && !same.action ? x.map((t) => (t === same ? { ...t, action } : t)) : x;
+      added = true;
+      return [...x.slice(-2), { id, text, error, action }];
+    });
+    setTimeout(() => added && setItems((x) => x.filter((t) => t.id !== id)), action ? 9000 : error ? 6000 : 3500);
   }, []);
+  const dismiss = (id: number) => setItems((x) => x.filter((t) => t.id !== id));
   return (
     <ToastCtx.Provider value={push}>
       {children}
@@ -317,6 +326,18 @@ export function ToastProvider({ children }: { children: ReactNode }) {
         {items.map((t) => (
           <div key={t.id} className={`toast ${t.error ? 'error' : ''}`}>
             {t.text}
+            {t.action && (
+              <button
+                type="button"
+                className="toast-action"
+                onClick={() => {
+                  dismiss(t.id);
+                  t.action!.onClick();
+                }}
+              >
+                {t.action.label}
+              </button>
+            )}
           </div>
         ))}
       </div>
@@ -324,5 +345,5 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   );
 }
 
-/** toast('Saved') or toast(message, true) for an error. */
+/** toast('Saved') or toast(message, true) for an error; an optional action adds a button (e.g. "See plans"). */
 export const useToast = () => useContext(ToastCtx);

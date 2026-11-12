@@ -1,9 +1,9 @@
 import { Suspense, useEffect, useState } from 'react';
 import { NavLink, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Bell, ChevronDown, LogOut, Repeat } from 'lucide-react';
 import { useAuth } from '@/lib/auth';
-import { api } from '@/lib/api';
+import { api, setPaymentRequiredHandler } from '@/lib/api';
 import { ROLE_LABEL } from '@/lib/format';
 import type { Role } from '@/lib/types';
 import { Avatar, Modal, Spinner, useToast } from '@/components/ui';
@@ -31,10 +31,22 @@ export default function AppShell() {
   const navigate = useNavigate();
   const unread = useUnread().data ?? 0;
   const [switching, setSwitching] = useState(false);
+  const qc = useQueryClient();
+  const toast = useToast();
+  const student = user?.activeRole === 'ROLE_STUDENT';
 
   useEffect(() => {
     window.scrollTo(0, 0);
   }, [loc.pathname]);
+
+  // HTTP 402 anywhere: plans are required and this person's plan doesn't cover it. Show the server's words with a way to Your plan.
+  useEffect(() => {
+    setPaymentRequiredHandler((message) => {
+      qc.invalidateQueries({ queryKey: ['billing', 'me'] });
+      toast(message, true, { label: student ? 'See details' : 'See plans', onClick: () => navigate('/app/plan') });
+    });
+    return () => setPaymentRequiredHandler(null);
+  }, [qc, toast, navigate, student]);
 
   if (!user) return <Navigate to="/login" replace state={{ from: loc.pathname }} />;
   const nav = navFor(user.activeRole);

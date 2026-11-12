@@ -110,6 +110,13 @@ export interface Booking {
   reviewed?: boolean;
   clientNoShows?: number;
   clientLateCancels?: number;
+  /** Studio payment at booking: null (none asked), PENDING (time held while the client pays), PAID, EXPIRED (not paid in time). */
+  paymentStatus?: 'PENDING' | 'PAID' | 'EXPIRED' | null;
+  amountDue?: number | null;
+  paidAt?: string | null;
+  paymentExpiresAt?: string | null;
+  /** Only on a new booking that is waiting for payment. */
+  payment?: { required: boolean; url?: string; amount?: number; expiresAt?: string } | null;
   createdAt?: string;
 }
 

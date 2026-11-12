@@ -12,6 +12,7 @@ import {
   type CaseRecord, type ChairStation,
 } from './model';
 import { SupervisionQueue } from './Supervision';
+import { PlanBanner } from '@/features/billing/shared';
 import './consult.css';
 
 type DateFilter = 'today' | 'yesterday' | 'pick' | 'all';
@@ -103,6 +104,7 @@ export default function ConsultHub() {
         sub={<Pill tone="dark">1 stylist = 1 salon</Pill>}
         actions={<button className="btn btn-ghost btn-sm" onClick={refresh}><RefreshCw size={16} /> Refresh</button>}
       />
+      <PlanBanner />
       <div className="stack-lg">
         {!isStudent && <SupervisionQueue />}
 

@@ -2,6 +2,7 @@ import type { LucideIcon } from 'lucide-react';
 import {
   BarChart3, BookOpen, CalendarDays, ClipboardCheck, Cog, FileClock, GraduationCap, Home, LayoutDashboard, ListChecks,
   Plane, Scissors, ShieldCheck, Sparkles, Store, Sun, User as UserIcon, Users, Video, Wrench, Armchair, Eye, Building2, Bot, ListTree,
+  CreditCard, BadgeDollarSign,
 } from 'lucide-react';
 import type { Role } from '@/lib/types';
 
@@ -38,6 +39,7 @@ export const NAV: Record<Role, NavItem[]> = {
     { id: 'staff.calendar', path: 'calendar', label: 'My calendar', icon: CalendarDays },
     { id: 'staff.services', path: 'services', label: 'My services', icon: Scissors },
     { id: 'staff.leave', path: 'leave', label: 'Leave', icon: Plane },
+    { id: 'billing.plan', path: 'plan', label: 'Your plan', icon: CreditCard },
     profile,
   ],
   ROLE_MANAGER: [
@@ -52,6 +54,7 @@ export const NAV: Record<Role, NavItem[]> = {
     { id: 'staff.services', path: 'services', label: 'Services', icon: Scissors },
     { id: 'manager.settings', path: 'hours', label: 'Hours & chairs', icon: Cog },
     { id: 'manager.clientview', path: 'client-view', label: 'Client view', icon: Eye },
+    { id: 'billing.plan', path: 'plan', label: 'Your plan', icon: CreditCard },
     profile,
   ],
   ROLE_ADMIN: [
@@ -66,6 +69,8 @@ export const NAV: Record<Role, NavItem[]> = {
     { id: 'staff.academy', path: 'academy', label: 'Academy', icon: GraduationCap },
     { id: 'admin.ai', path: 'ai', label: 'AI settings', icon: Bot },
     { id: 'admin.consultopts', path: 'consult-options', label: 'Consultation questions', icon: ListTree },
+    { id: 'admin.payments', path: 'payments', label: 'Payments', icon: CreditCard },
+    { id: 'admin.plans', path: 'plans', label: 'Plans & subscriptions', icon: BadgeDollarSign },
     { id: 'admin.audit', path: 'audit', label: 'Audit log', icon: FileClock },
     { id: 'admin.tools', path: 'tools', label: 'More tools', icon: Wrench },
     { id: 'manager.clientview', path: 'client-view', label: 'Client view', icon: Eye },

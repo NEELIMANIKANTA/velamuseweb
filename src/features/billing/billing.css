@@ -1,0 +1,56 @@
+/* Plans, payments and "Your plan" (theme variables only). */
+
+.bl-banner { align-items: center; flex-wrap: wrap; margin-bottom: 14px; }
+.bl-banner .btn { flex: 0 0 auto; }
+
+.bl-head { display: flex; align-items: flex-start; gap: 12px; }
+.bl-ico { width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; background: var(--warm); color: var(--bronze); flex: 0 0 auto; }
+
+.bl-keyrow { display: flex; gap: 8px; align-items: stretch; flex-wrap: wrap; }
+.bl-keyrow .input { flex: 1 1 200px; min-width: 0; }
+.bl-saved { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 10px 12px; border: 1px dashed var(--line-strong); border-radius: 12px; background: var(--warm); }
+.bl-saved .adm-mono, .bl-mono { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: 13px; overflow-wrap: anywhere; }
+
+.bl-copy { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 12px; background: var(--warm); min-width: 0; }
+.bl-copy code { flex: 1; min-width: 0; font: 13px/1.4 ui-monospace, SFMono-Regular, Consolas, monospace; overflow-wrap: anywhere; color: var(--ink); }
+.bl-events { display: flex; flex-wrap: wrap; gap: 6px; }
+.bl-events code { font: 12px ui-monospace, SFMono-Regular, Consolas, monospace; padding: 3px 8px; border-radius: 8px; background: var(--warm); border: 1px solid var(--line); color: var(--ink); }
+
+.bl-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: 14px; align-items: start; }
+.bl-plan { display: flex; flex-direction: column; gap: 10px; height: 100%; }
+.bl-plan.current { border-color: var(--champagne); box-shadow: inset 0 0 0 1px var(--champagne), var(--shadow); }
+.bl-plan .price { font: 800 24px/1.1 var(--ui); }
+.bl-plan .price small { font: 600 14px var(--ui); color: var(--muted); }
+.bl-feats { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; font-size: 14px; }
+.bl-feats li { display: flex; gap: 8px; align-items: flex-start; }
+.bl-feats svg { color: var(--ok); flex: 0 0 auto; margin-top: 2px; }
+.bl-plan .acts { margin-top: auto; display: flex; flex-wrap: wrap; gap: 8px; }
+
+.bl-checks { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 220px), 1fr)); gap: 8px; }
+.bl-check { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--card); cursor: pointer; font-size: 14px; }
+.bl-check input { width: 18px; height: 18px; accent-color: var(--strong); flex: 0 0 auto; }
+.bl-check:focus-within { outline: 3px solid var(--champagne); outline-offset: 1px; }
+
+.bl-two { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+@media (max-width: 520px) { .bl-two { grid-template-columns: 1fr; } }
+
+.bl-status { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+.bl-status .big { font: 800 20px/1.2 var(--ui); }
+
+.bl-results { list-style: none; margin: 6px 0 0; padding: 0; border: 1px solid var(--line); border-radius: 12px; max-height: 220px; overflow: auto; }
+.bl-results button { display: flex; width: 100%; align-items: center; gap: 10px; padding: 10px 12px; border: 0; background: var(--card); color: var(--ink); text-align: left; cursor: pointer; font: inherit; }
+.bl-results li + li button { border-top: 1px solid var(--line); }
+.bl-results button:hover, .bl-results button[aria-pressed="true"] { background: var(--warm); }
+.bl-results button:focus-visible { outline: 3px solid var(--champagne); outline-offset: -3px; }
+
+.bl-return { max-width: 520px; margin: 0 auto; padding: 48px 16px; min-height: 100vh; display: grid; align-content: center; gap: 18px; }
+.bl-return .card { text-align: center; display: grid; gap: 12px; justify-items: center; padding: 28px 22px; }
+.bl-return .icon { width: 64px; height: 64px; border-radius: 50%; display: grid; place-items: center; }
+.bl-return .icon.ok { background: var(--ok-bg); color: var(--ok); }
+.bl-return .icon.wait { background: var(--warn-bg); color: var(--warn); }
+.bl-return .icon.bad { background: var(--danger-bg); color: var(--danger); }
+.bl-return dl { display: grid; grid-template-columns: auto 1fr; gap: 6px 14px; text-align: left; margin: 4px 0 0; font-size: 14px; }
+.bl-return dt { color: var(--muted); font-weight: 600; }
+.bl-return dd { margin: 0; font-weight: 700; }
+
+.bl-pay-note { font-size: 13px; color: var(--muted); margin-top: 6px; }

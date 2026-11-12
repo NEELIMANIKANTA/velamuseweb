@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
-  BadgeCheck, Camera, Download, FileText, LogOut, Monitor, Moon, Palette, Repeat, Shield, Smartphone, Sun, Trash2, MessageSquare, Plane, ChevronRight,
+  BadgeCheck, Camera, Download, FileText, LogOut, Monitor, Moon, Palette, Repeat, Shield, Smartphone, Sun, Trash2, MessageSquare, Plane, ChevronRight, CreditCard,
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { api, errorText, serverUrl } from '@/lib/api';
@@ -31,6 +31,16 @@ export default function ProfilePage() {
                 <Plane size={20} />
                 <span className="grow"><span className="bold" style={{ display: 'block' }}>My leave</span>
                   <span className="small muted">Approved by your mentor stylist or the manager</span></span>
+                <ChevronRight size={18} />
+              </Link>
+            </Card>
+          )}
+          {['ROLE_STYLIST', 'ROLE_MANAGER', 'ROLE_STUDENT'].includes(user.activeRole) && (
+            <Card>
+              <Link to="/app/plan" className="list-row" style={{ color: 'inherit', textDecoration: 'none' }}>
+                <CreditCard size={20} />
+                <span className="grow"><span className="bold" style={{ display: 'block' }}>Your plan</span>
+                  <span className="small muted">{user.activeRole === 'ROLE_STUDENT' ? "Your school's plan" : 'Status, plans and billing'}</span></span>
                 <ChevronRight size={18} />
               </Link>
             </Card>

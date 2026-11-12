@@ -10,6 +10,7 @@ const consult = () => import('@/features/consultation');
 const staff = () => import('@/features/staff');
 const manager = () => import('@/features/manager');
 const admin = () => import('@/features/admin');
+const billing = () => import('@/features/billing');
 
 const pick = <M,>(load: () => Promise<M>, key: keyof M): C =>
   lazy(() => load().then((m) => ({ default: m[key] as unknown as ComponentType })));
@@ -40,8 +41,11 @@ export const PAGES: Record<string, C> = {
   'admin.consultopts': pick(admin, 'ConsultOptions'),
   'admin.audit': pick(admin, 'AuditLog'),
   'admin.tools': pick(admin, 'Tools'),
+  'admin.payments': pick(billing, 'Payments'),
+  'admin.plans': pick(billing, 'Plans'),
+  'billing.plan': pick(billing, 'YourPlan'),
 };
 
 /** Extra routes (detail pages, flows) each feature adds under /app. */
 export const loadFeatureRoutes = () =>
-  Promise.all([client(), consult(), staff(), manager(), admin()]).then((mods) => mods.flatMap((m) => m.routes));
+  Promise.all([client(), consult(), staff(), manager(), admin(), billing()]).then((mods) => mods.flatMap((m) => m.routes));

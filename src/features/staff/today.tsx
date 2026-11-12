@@ -8,6 +8,7 @@ import { useAuth } from '@/lib/auth';
 import { minutesLabel, time12 } from '@/lib/format';
 import type { Booking } from '@/lib/types';
 import { Empty, Load, PageHeader, Pill, Section, useToast } from '@/components/ui';
+import { PlanBanner } from '@/features/billing/shared';
 import { isLicensedStylist, plural, type Leave, type Practice } from './shared';
 
 function todayLabel(): string {
@@ -83,6 +84,7 @@ export function StylistToday() {
   return (
     <>
       <PageHeader eyebrow={todayLabel()} title="Today" actions={<LicensePill status={user.licenseStatus} />} />
+      <PlanBanner />
       <div className="stack-lg">
         <Link to="/app/consult/new" className="hero staff-hero" style={{ color: 'inherit' }}>
           <span className="grow">

@@ -69,6 +69,12 @@ export function setUnauthorizedHandler(fn: () => void) {
   onUnauthorized = fn;
 }
 
+/** Called when the server answers 402: subscriptions are required and this person's plan doesn't cover it. */
+let onPaymentRequired: ((message: string) => void) | null = null;
+export function setPaymentRequiredHandler(fn: ((message: string) => void) | null) {
+  onPaymentRequired = fn;
+}
+
 type Opts = { auth?: boolean; signal?: AbortSignal };
 
 async function request<T>(method: string, path: string, body?: unknown, opts: Opts = {}): Promise<T> {
@@ -106,6 +112,7 @@ async function request<T>(method: string, path: string, body?: unknown, opts: Op
   if (!res.ok || json.success === false) {
     if (res.status === 401 && opts.auth !== false && onUnauthorized) onUnauthorized();
     const msg = json.message || json.error || (res.status === 403 ? "You don't have access to that." : `Something went wrong (${res.status}).`);
+    if (res.status === 402 && onPaymentRequired) onPaymentRequired(msg);
     throw new ApiError(msg, res.status);
   }
   return json.data as T;

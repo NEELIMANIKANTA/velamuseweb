@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { CheckCircle2, ChevronRight, Hourglass, Pencil } from 'lucide-react';
+import { CheckCircle2, ChevronRight, Hourglass, Lock, Pencil } from 'lucide-react';
 import { api, ApiError, errorText } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { addDays, minutesLabel, parseYmd, shortDate, time12, today, usd, weekdayShort, ymd, zoneLabel } from '@/lib/format';
@@ -73,6 +73,7 @@ export default function BookVisit() {
   const [notes, setNotes] = useState('');
   const [joinedKey, setJoinedKey] = useState<string | null>(null);
   const [done, setDone] = useState<Booking | null>(null);
+  const [redirecting, setRedirecting] = useState(false);
   const [ready, setReady] = useState(paramServiceId == null && !rescheduleId);
 
   // Start from the service (and the visit being moved) once they are loaded.
@@ -123,6 +124,17 @@ export default function BookVisit() {
   const zone = zoneLabel(a?.timeZone);
   const days = useMemo(() => Array.from({ length: 21 }, (_, i) => ymd(addDays(today(), i))), []);
 
+  // What the studio asks the client to pay when booking (deposit or full price), if anything.
+  const payPrice = service ? priceOf(service) : null;
+  const previewQ = useQuery({
+    queryKey: ['client', 'pay-preview', salonId, payPrice],
+    queryFn: () => api.get<{ amount: number; required: boolean; deposit: boolean }>(`/billing/booking-preview?salonId=${salonId}&price=${payPrice}`),
+    enabled: salonId != null && payPrice != null,
+    retry: false,
+  });
+  const pay = previewQ.data?.required ? previewQ.data : null;
+  const confirmLabel = pay ? (pay.deposit ? `Pay ${usd(pay.amount)} deposit to confirm` : `Pay ${usd(pay.amount)} to confirm`) : 'Confirm';
+
   const book = useMutation({
     mutationFn: async () => {
       const b = await api.post<Booking>('/catalog/bookings', {
@@ -135,6 +147,8 @@ export default function BookVisit() {
         clientPhone: null,
         notes: notes.trim() || null,
       });
+      // Waiting for payment: keep the visit being moved until the new one is paid for.
+      if (b.payment?.required) return b;
       if (rescheduleId) {
         try {
           await api.post(`/catalog/bookings/${encodeURIComponent(rescheduleId)}/status`, { status: 'CANCELLED', reschedule: true });
@@ -147,6 +161,11 @@ export default function BookVisit() {
     onSuccess: (b) => {
       qc.invalidateQueries({ queryKey: QK.bookings });
       qc.invalidateQueries({ queryKey: QK.waitlist });
+      if (b.payment?.required && b.payment.url) {
+        setRedirecting(true);
+        window.location.assign(b.payment.url);
+        return;
+      }
       setDone(b);
     },
     onError: (e) => {
@@ -176,6 +195,20 @@ export default function BookVisit() {
   const title = rescheduleId ? 'Reschedule' : 'Book a visit';
 
   if (!ready) return <Spinner />;
+  if (redirecting) {
+    return (
+      <div style={{ maxWidth: 520, margin: '48px auto' }}>
+        <Card>
+          <div className="stack" style={{ justifyItems: 'center', textAlign: 'center', gap: 12 }}>
+            <Lock size={28} color="var(--bronze)" aria-hidden="true" />
+            <p className="bold" style={{ fontSize: 18 }} role="status">Taking you to secure payment…</p>
+            <p className="small muted">Your time is held for 30 minutes while you pay.</p>
+            <span className="spinner" aria-hidden="true" />
+          </div>
+        </Card>
+      </div>
+    );
+  }
   if (paramServiceId != null && svcQ.error) return <ErrorState error={errorText(svcQ.error)} onRetry={() => svcQ.refetch()} />;
   if (paramServiceId != null && !s) {
     return (
@@ -342,13 +375,18 @@ export default function BookVisit() {
 
           <div className="cl-sticky">
             <Card>
-              <div className="row">
-                <div className="grow">
+              <div className="row wrap">
+                <div className="grow" style={{ minWidth: 180 }}>
                   <p className="bold">{time ? `${shortDate(date)} · ${time12(time)}` : 'Pick a time'}</p>
                   <p className="small muted ellipsis">{s.name} · {usd(priceOf(s))}</p>
+                  {pay && (
+                    <p className="tiny muted">
+                      {pay.deposit ? `${usd(pay.amount)} deposit now, the rest at the studio.` : 'Paid now through Stripe.'} Your time is held for 30 minutes while you pay.
+                    </p>
+                  )}
                 </div>
-                <button className="btn btn-primary" disabled={!time || book.isPending} onClick={() => book.mutate()}>
-                  {book.isPending ? 'Booking…' : 'Confirm'}
+                <button className="btn btn-primary" disabled={!time || book.isPending || previewQ.isLoading} onClick={() => book.mutate()}>
+                  {book.isPending ? (pay ? 'Starting payment…' : 'Booking…') : confirmLabel}
                 </button>
               </div>
             </Card>

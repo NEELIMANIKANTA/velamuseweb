@@ -5,6 +5,7 @@ import { Link } from 'react-router-dom';
 import { Film, MonitorPlay, PlayCircle, Video } from 'lucide-react';
 import { api, errorText } from '@/lib/api';
 import { shortDate, today, ymd, addDays } from '@/lib/format';
+import { PlanBanner } from '@/features/billing/shared';
 import { Card, Chips, Empty, Field, Load, Modal, PageHeader, Pill, Section, useToast } from '@/components/ui';
 import {
   durationLabel, monthDay, sizeLabel, uploadVideo, UploadProgress, useVideoPicker, VideoPlayer, VideoTile,
@@ -44,6 +45,7 @@ export function StudentLessons() {
   return (
     <>
       <PageHeader eyebrow="Vela Academy" title="My lessons" />
+      <PlanBanner />
       <Load q={q}>
         {(items) => {
           const done = items.filter((a) => a.completed).length;

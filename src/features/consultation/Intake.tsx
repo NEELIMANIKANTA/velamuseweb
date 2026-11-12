@@ -6,6 +6,7 @@ import { useAuth } from '@/lib/auth';
 import { usd } from '@/lib/format';
 import { Avatar, Banner, Card, Field, PageHeader, useToast } from '@/components/ui';
 import { consultApi, saveDraft } from './data';
+import { PlanBanner, blockedMessage, planBlocked, useBillingMe } from '@/features/billing/shared';
 import { effectivePrice, servicesFor, startState, type Gender, type ServiceLite } from './model';
 import './consult.css';
 
@@ -20,6 +21,7 @@ export default function ConsultIntake() {
   const { user } = useAuth();
   const nav = useNavigate();
   const toast = useToast();
+  const billing = useBillingMe();
   const salonName = user?.salonName ?? 'Vela Flagship Atelier';
   const services = useQuery({ queryKey: ['consult', 'services', user?.salonId ?? null], queryFn: () => consultApi.services(user?.salonId) });
 
@@ -73,6 +75,12 @@ export default function ConsultIntake() {
 
   function start() {
     if (!user) return;
+    if (planBlocked(billing.data)) {
+      // The server would refuse to save it (HTTP 402), so say so now rather than at the end.
+      const student = user.activeRole === 'ROLE_STUDENT';
+      toast(blockedMessage(student), true, { label: student ? 'See details' : 'See plans', onClick: () => nav('/app/plan') });
+      return;
+    }
     let client: FoundClient;
     if (found) {
       client = found;
@@ -110,6 +118,7 @@ export default function ConsultIntake() {
         actions={<button className="btn btn-ghost btn-sm" onClick={() => nav('/app/consult')}><ArrowLeft size={16} /> Back</button>}
       />
       <div style={{ maxWidth: 640 }}>
+        <PlanBanner />
         <Card>
           <div className="stack-lg">
             <div>

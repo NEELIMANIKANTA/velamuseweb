@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   AlertCircle, Bot, Brush, ListTree, CheckCircle2, Smile, FileClock, HardDrive, LayoutList, Leaf, MonitorSmartphone, Palette, Pencil, Plus,
-  RefreshCw, Scissors, Search, Smartphone, Sparkles, Store, Tags, Trash2, Users, Waves, Wind,
+  RefreshCw, Scissors, Search, Smartphone, Sparkles, Store, Tags, Trash2, Users, Waves, Wind, CreditCard, BadgeDollarSign,
 } from 'lucide-react';
 import { api, errorText } from '@/lib/api';
 import { hasRole, useAuth } from '@/lib/auth';
@@ -34,6 +34,8 @@ const TOOLS: Tool[] = [
   { name: 'Devices', group: 'Security', icon: <MonitorSmartphone size={20} />, description: 'Your signed-in devices (on your Profile).', tags: ['Sessions', 'Sign out'], to: '/app/profile' },
   { name: 'Consultation', group: 'Operations', icon: <Sparkles size={20} />, description: 'Consultation flow and chair board.', tags: ['AI clarity', 'Chairs'], to: '/app/consult' },
   { name: 'Consultation questions', group: 'Operations', icon: <ListTree size={20} />, description: 'Choices staff pick from in consultation steps 1 to 6.', tags: ['Steps 1-6', 'Choices'], to: '/app/consult-options' },
+  { name: 'Payments', group: 'Platform', icon: <CreditCard size={20} />, description: 'Stripe keys for plans, and booking payments for each studio.', tags: ['Stripe', 'Deposits'], to: '/app/payments' },
+  { name: 'Plans & subscriptions', group: 'Platform', icon: <BadgeDollarSign size={20} />, description: 'Plans people can buy, and who has which plan.', tags: ['Plans', 'Subscriptions'], to: '/app/plans' },
   { name: 'AI settings', group: 'Security', icon: <Bot size={20} />, description: 'Gemini and ChatGPT keys, models, and photo reading.', tags: ['Gemini', 'ChatGPT', 'Vision'], to: '/app/ai' },
   { name: 'App versions', group: 'Platform', icon: <Smartphone size={20} />, description: 'Latest version, forced updates, and maintenance mode.', tags: ['Force update', 'Maintenance'], section: 'tools-versions' },
   { name: 'Video storage', group: 'Platform', icon: <HardDrive size={20} />, description: 'Check that lesson and practice videos can be saved.', tags: ['Self-test', 'Uploads'], section: 'tools-storage' },

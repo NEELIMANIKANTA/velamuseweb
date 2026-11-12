@@ -1,7 +1,7 @@
-import { useMemo, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useEffect, useMemo, useState } from 'react';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { CalendarCheck, CalendarPlus, Hourglass, Navigation, Plus, Star } from 'lucide-react';
+import { CalendarCheck, CalendarPlus, CreditCard, Hourglass, Navigation, Plus, Star } from 'lucide-react';
 import { api, errorText } from '@/lib/api';
 import { parseYmd, shortDate, time12, usd } from '@/lib/format';
 import type { Booking, Salon, WaitlistSpot } from '@/lib/types';
@@ -21,6 +21,36 @@ export default function ClientBookings() {
   const [tab, setTab] = useState<Tab>('Upcoming');
   const [cancelling, setCancelling] = useState<Booking | null>(null);
   const [rating, setRating] = useState<Booking | null>(null);
+  const [params, setParams] = useSearchParams();
+
+  // Back from Stripe without paying: the time stays held for a while, so they can still finish.
+  useEffect(() => {
+    if (params.get('payment') === 'canceled') {
+      toast("Payment wasn't finished. Your time is held for a little while. Use Pay now to finish booking.");
+      qc.invalidateQueries({ queryKey: QK.bookings });
+      const next = new URLSearchParams(params);
+      next.delete('payment');
+      setParams(next, { replace: true });
+    }
+  }, [params, setParams, toast, qc]);
+
+  const payNow = useMutation({
+    mutationFn: (b: Booking) =>
+      api.post<{ required: boolean; url?: string; paid?: boolean }>(`/billing/bookings/${encodeURIComponent(b.bookingId)}/pay`),
+    onSuccess: (r) => {
+      if (r.required && r.url) {
+        toast('Taking you to secure payment…');
+        window.location.assign(r.url);
+        return;
+      }
+      toast(r.paid ? 'Payment received. Your visit is confirmed.' : 'Nothing left to pay.');
+      qc.invalidateQueries({ queryKey: QK.bookings });
+    },
+    onError: (e) => {
+      toast(errorText(e), true);
+      qc.invalidateQueries({ queryKey: QK.bookings });
+    },
+  });
 
   const salons = useMemo(() => new Map<number, Salon>((salonsQ.data ?? []).map((s) => [s.salonId, s])), [salonsQ.data]);
   const all = bookingsQ.data ?? [];
@@ -111,6 +141,8 @@ export default function ClientBookings() {
                   onReschedule={() => navigate(bookLink({ serviceId: b.serviceId, salonId: b.salonId, reschedule: b.bookingId }))}
                   onRate={() => setRating(b)}
                   onBookAgain={() => navigate(bookLink({ serviceId: b.serviceId, salonId: b.salonId }))}
+                  onPay={() => payNow.mutate(b)}
+                  paying={payNow.isPending && payNow.variables?.bookingId === b.bookingId}
                 />
               ))}
             </div>
@@ -174,10 +206,25 @@ function WaitCard({ spot: w, busy, onLeave, onBook }: { spot: WaitlistSpot; busy
   );
 }
 
+/** "2:45 PM" from a server time (UTC without an offset). */
+function holdUntil(iso?: string | null): string {
+  if (!iso) return '';
+  const d = new Date(/[zZ]|[+-]\d\d:\d\d$/.test(iso) ? iso : iso + 'Z');
+  return Number.isNaN(d.getTime()) ? '' : d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
+}
+
 function BookingCard({
-  booking: b, salon, onCancel, onReschedule, onRate, onBookAgain,
-}: { booking: Booking; salon?: Salon; onCancel: () => void; onReschedule: () => void; onRate: () => void; onBookAgain: () => void }) {
+  booking: b, salon, onCancel, onReschedule, onRate, onBookAgain, onPay, paying,
+}: {
+  booking: Booking; salon?: Salon; onCancel: () => void; onReschedule: () => void; onRate: () => void; onBookAgain: () => void;
+  onPay: () => void; paying: boolean;
+}) {
   const upcoming = isUpcoming(b);
+  const waiting = b.paymentStatus === 'PENDING' && b.status !== 'CANCELLED';
+  const paidNote = b.paymentStatus === 'PAID' && b.amountDue
+    ? b.amountDue < b.price ? `Paid ${usd(b.amountDue)} deposit` : `Paid ${usd(b.amountDue)}`
+    : null;
+  const tone = waiting ? 'warn' : b.paymentStatus === 'EXPIRED' && b.status === 'CANCELLED' ? 'danger' : toneFor(b.status);
   return (
     <Card>
       <div className="row-top">
@@ -186,12 +233,25 @@ function BookingCard({
           <p className="bold">{b.serviceName}</p>
           <p className="small muted">{[`${time12(b.startTime)} – ${time12(b.endTime)}`, b.stylistName].filter(Boolean).join(' · ')}</p>
           {b.salonName && <p className="tiny soft">{b.salonName}</p>}
+          {paidNote && <p className="tiny" style={{ color: 'var(--ok-text)', fontWeight: 700, marginTop: 2 }}>{paidNote}</p>}
         </div>
         <div style={{ textAlign: 'right', display: 'grid', gap: 4, justifyItems: 'end' }}>
           <span className="cl-price">{usd(b.price)}</span>
-          <Pill tone={toneFor(b.status)}>{statusLabel(b)}</Pill>
+          <Pill tone={tone}>{statusLabel(b)}</Pill>
         </div>
       </div>
+      {waiting && (
+        <div className="banner warn" style={{ marginTop: 10, alignItems: 'center', flexWrap: 'wrap' }}>
+          <CreditCard size={18} aria-hidden="true" />
+          <span className="grow small" style={{ minWidth: 180 }}>
+            Not confirmed yet. Pay {b.amountDue ? usd(b.amountDue) : 'now'} to keep this time
+            {holdUntil(b.paymentExpiresAt) ? ` (held until ${holdUntil(b.paymentExpiresAt)})` : ''}.
+          </span>
+          <button className="btn btn-primary btn-sm" disabled={paying} onClick={onPay}>
+            {paying ? 'Opening…' : 'Pay now'}
+          </button>
+        </div>
+      )}
       <div className="row wrap end" style={{ marginTop: 10, gap: 6 }}>
         {upcoming && salon && (
           <a className="btn btn-text btn-sm" href={directionsUrl(salon)} target="_blank" rel="noreferrer">
@@ -200,9 +260,11 @@ function BookingCard({
         )}
         {upcoming && b.status === 'CONFIRMED' && (
           <>
-            <button className="btn btn-text btn-sm" onClick={onReschedule}>
-              Reschedule
-            </button>
+            {!waiting && (
+              <button className="btn btn-text btn-sm" onClick={onReschedule}>
+                Reschedule
+              </button>
+            )}
             <button className="btn btn-danger-text btn-sm" onClick={onCancel}>
               Cancel
             </button>
