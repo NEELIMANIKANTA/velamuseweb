@@ -2,7 +2,7 @@ import type { LucideIcon } from 'lucide-react';
 import {
   BarChart3, BookOpen, CalendarDays, ClipboardCheck, Cog, FileClock, GraduationCap, Home, LayoutDashboard, ListChecks,
   Plane, Scissors, ShieldCheck, Sparkles, Store, Sun, User as UserIcon, Users, Video, Wrench, Armchair, Eye, Building2, Bot, ListTree,
-  CreditCard, BadgeDollarSign, Package, ToggleRight,
+  CreditCard, BadgeDollarSign, BadgePercent, Package, ToggleRight, TrendingUp,
 } from 'lucide-react';
 import type { Role } from '@/lib/types';
 
@@ -23,6 +23,7 @@ export const NAV: Record<Role, NavItem[]> = {
     { id: 'client.home', path: 'home', label: 'Home', icon: Home, primary: true },
     { id: 'client.bookings', path: 'bookings', label: 'Bookings', icon: CalendarDays, primary: true },
     { id: 'client.journey', path: 'journey', label: 'Journey', icon: Sparkles, primary: true },
+    { id: 'billing.membership', path: 'membership', label: 'Membership', icon: BadgePercent },
     profile,
   ],
   ROLE_STUDENT: [
@@ -55,6 +56,7 @@ export const NAV: Record<Role, NavItem[]> = {
     { id: 'consult.productlines', path: 'product-lines', label: 'Product lines', icon: Package },
     { id: 'manager.settings', path: 'hours', label: 'Hours & chairs', icon: Cog },
     { id: 'manager.clientview', path: 'client-view', label: 'Client view', icon: Eye },
+    { id: 'billing.studiomemberships', path: 'memberships', label: 'Memberships', icon: BadgePercent },
     { id: 'billing.plan', path: 'plan', label: 'Your plan', icon: CreditCard },
     profile,
   ],
@@ -72,6 +74,7 @@ export const NAV: Record<Role, NavItem[]> = {
     { id: 'admin.ai', path: 'ai', label: 'AI settings', icon: Bot },
     { id: 'admin.consultopts', path: 'consult-options', label: 'Consultation questions', icon: ListTree },
     { id: 'consult.productlines', path: 'product-lines', label: 'Product lines', icon: Package },
+    { id: 'admin.business', path: 'business', label: 'Business', icon: TrendingUp },
     { id: 'admin.payments', path: 'payments', label: 'Payments', icon: CreditCard },
     { id: 'admin.plans', path: 'plans', label: 'Plans & subscriptions', icon: BadgeDollarSign },
     { id: 'admin.audit', path: 'audit', label: 'Audit log', icon: FileClock },

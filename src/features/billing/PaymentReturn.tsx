@@ -65,7 +65,8 @@ export default function PaymentReturn() {
           return;
         }
       } else {
-        const r = await api.post<SubResult>('/public/payments/verify', { kind, sessionId }, { auth: false });
+        // ref = the plan id: tells the server which Stripe account (Vela Muse or a studio) took the payment.
+        const r = await api.post<SubResult>('/public/payments/verify', { kind, sessionId, ...(ref ? { ref } : {}) }, { auth: false });
         if (r.active) {
           setState({ kind: 'paid', sub: r });
           qc.invalidateQueries({ queryKey: ['billing'] });
@@ -90,9 +91,13 @@ export default function PaymentReturn() {
   }, [check]);
 
   const signedIn = !!user;
+  // Clients buy memberships; stylists, managers and schools buy plans.
+  const member = user?.activeRole === 'ROLE_CLIENT';
   const next = kind === 'booking'
     ? { to: '/app/bookings', label: 'Go to my bookings' }
-    : { to: '/app/plan', label: 'Go to Your plan' };
+    : member
+      ? { to: '/app/membership', label: 'Go to my membership' }
+      : { to: '/app/plan', label: 'Go to Your plan' };
 
   return (
     <main className="bl-return" id="main">
@@ -123,8 +128,12 @@ export default function PaymentReturn() {
         {state.kind === 'paid' && state.sub && (
           <>
             <span className="icon ok"><CheckCircle2 size={32} aria-hidden="true" /></span>
-            <h1 style={{ fontSize: 24 }}>Your plan is active</h1>
-            <p className="muted">{state.sub.planName ? `${state.sub.planName} is ready to use. Thank you!` : 'Thank you! Everything in your plan is ready to use.'}</p>
+            <h1 style={{ fontSize: 24 }}>{member ? "Welcome, you're a member" : 'Your plan is active'}</h1>
+            <p className="muted">
+              {member
+                ? `${state.sub.planName ? `${state.sub.planName} is active. ` : ''}Your member perks apply the next time you book. Thank you!`
+                : state.sub.planName ? `${state.sub.planName} is ready to use. Thank you!` : 'Thank you! Everything in your plan is ready to use.'}
+            </p>
           </>
         )}
         {state.kind === 'waiting' && (

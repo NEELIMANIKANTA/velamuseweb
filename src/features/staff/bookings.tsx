@@ -162,6 +162,11 @@ export function BookingsBoard({ mineOnly = false }: { mineOnly?: boolean }) {
                               {rest}
                             </p>
                             <PaymentPill b={b} />
+                            {b.memberDiscountPercent ? (
+                              <span style={{ display: 'inline-block', marginTop: 4, marginLeft: 4 }}>
+                                <Pill tone="info">Member price {usd(b.price)} · {b.memberDiscountPercent}% off</Pill>
+                              </span>
+                            ) : null}
                           </div>
                           <StatusAction
                             b={b}

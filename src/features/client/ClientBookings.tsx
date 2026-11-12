@@ -7,6 +7,7 @@ import { api, errorText } from '@/lib/api';
 import { parseYmd, shortDate, time12, usd } from '@/lib/format';
 import type { Booking, Salon, WaitlistSpot } from '@/lib/types';
 import { Banner, Card, Confirm, DateBlock, Empty, Load, Modal, PageHeader, Pill, toneFor, useToast } from '@/components/ui';
+import '@/features/billing/billing.css';
 import { QK, bookLink, bookingStart, directionsUrl, fetchMyBookings, isUpcoming, savedSalonId, statusLabel, useSalons, whenLabel } from './shared';
 
 type Tab = 'Upcoming' | 'Past' | 'Cancelled';
@@ -239,7 +240,15 @@ function BookingCard({
           {paidNote && <p className="tiny" style={{ color: 'var(--ok-text)', fontWeight: 700, marginTop: 2 }}>{paidNote}</p>}
         </div>
         <div style={{ textAlign: 'right', display: 'grid', gap: 4, justifyItems: 'end' }}>
-          <span className="cl-price">{usd(b.price)}</span>
+          {b.memberDiscountPercent ? (
+            <span style={{ display: 'grid', justifyItems: 'end' }}>
+              {b.listPrice != null && <span className="tiny bl-strike">{usd(b.listPrice)}</span>}
+              <span className="cl-price">{usd(b.price)}</span>
+              <span className="tiny bl-member-price">Member · {b.memberDiscountPercent}% off</span>
+            </span>
+          ) : (
+            <span className="cl-price">{usd(b.price)}</span>
+          )}
           <Pill tone={tone}>{statusLabel(b)}</Pill>
         </div>
       </div>

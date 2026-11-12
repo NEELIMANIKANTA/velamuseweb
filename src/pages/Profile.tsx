@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
-  BadgeCheck, Camera, Download, FileText, LogOut, Monitor, Moon, Palette, Repeat, Shield, Smartphone, Sun, Trash2, MessageSquare, Plane, ChevronRight, CreditCard,
+  BadgeCheck, Camera, Download, FileText, LogOut, Monitor, Moon, Palette, Repeat, Shield, Smartphone, Sun, Trash2, MessageSquare, Plane, ChevronRight, CreditCard, BadgePercent,
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { api, errorText, serverUrl } from '@/lib/api';
@@ -42,6 +42,16 @@ export default function ProfilePage() {
                 <CreditCard size={20} />
                 <span className="grow"><span className="bold" style={{ display: 'block' }}>Your plan</span>
                   <span className="small muted">{user.activeRole === 'ROLE_STUDENT' ? "Your school's plan" : 'Status, plans and billing'}</span></span>
+                <ChevronRight size={18} />
+              </Link>
+            </Card>
+          )}
+          {(user.activeRole === 'ROLE_CLIENT' || user.activeRole === 'ROLE_MANAGER') && (
+            <Card>
+              <Link to={user.activeRole === 'ROLE_CLIENT' ? '/app/membership' : '/app/memberships'} className="list-row" style={{ color: 'inherit', textDecoration: 'none' }}>
+                <BadgePercent size={20} />
+                <span className="grow"><span className="bold" style={{ display: 'block' }}>{user.activeRole === 'ROLE_CLIENT' ? 'Membership' : 'Client memberships'}</span>
+                  <span className="small muted">{user.activeRole === 'ROLE_CLIENT' ? 'Member perks and billing' : "Memberships your studio offers clients"}</span></span>
                 <ChevronRight size={18} />
               </Link>
             </Card>

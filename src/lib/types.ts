@@ -87,7 +87,11 @@ export interface Booking {
   bookingId: string;
   serviceId: number;
   serviceName: string;
+  /** What the client pays (after any member discount). */
   price: number;
+  /** The menu price, when a member discount applied. */
+  listPrice?: number | null;
+  memberDiscountPercent?: number | null;
   durationMinutes: number;
   clientName: string;
   clientPhone?: string | null;

@@ -46,6 +46,9 @@ export const PAGES: Record<string, C> = {
   'admin.payments': pick(billing, 'Payments'),
   'admin.plans': pick(billing, 'Plans'),
   'billing.plan': pick(billing, 'YourPlan'),
+  'billing.membership': pick(billing, 'Membership'),
+  'billing.studiomemberships': pick(billing, 'StudioMemberships'),
+  'admin.business': pick(billing, 'Business'),
 };
 
 /** Extra routes (detail pages, flows) each feature adds under /app. */

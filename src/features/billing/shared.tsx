@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { CreditCard } from 'lucide-react';
+import { Check, CreditCard } from 'lucide-react';
 import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import type { Tone } from '@/components/ui';
@@ -73,7 +73,35 @@ export function priceLabel(p: Plan): string {
   return `${money(p.price, p.currency)}${p.audience === 'SCHOOL' && p.seatPricing === 'PER_SEAT' ? ' per seat' : ''} / ${per}`;
 }
 
-export const AUDIENCE_LABEL: Record<string, string> = { INDIVIDUAL: 'Individual', SCHOOL: 'School' };
+export const AUDIENCE_LABEL: Record<string, string> = { INDIVIDUAL: 'Individual', SCHOOL: 'School', CLIENT: 'Client membership' };
+
+/** Who a client membership is sold by. */
+export function sellerLabel(p: { salonId?: number | null; salonName?: string | null }): string {
+  return p.salonId == null ? 'Vela Muse · all studios' : p.salonName ?? 'One studio';
+}
+
+/** Perk lines for a client membership (server-made when present, else built from the fields). */
+export function perksOf(p: Plan): string[] {
+  if (p.perks?.length) return p.perks;
+  const out: string[] = [];
+  if (p.discountPercent) out.push(`${p.discountPercent}% off services`);
+  if (p.waiveDeposit) out.push('No deposit when booking');
+  if (p.bookAheadDays) out.push(`Book ${p.bookAheadDays} extra days ahead`);
+  (p.perksText ?? '').split(/\r?\n/).map((x) => x.trim()).filter(Boolean).forEach((x) => out.push(x));
+  return out;
+}
+
+/** Ticked list (plan features or membership perks). */
+export function TickList({ items, label }: { items: string[]; label: string }) {
+  if (!items.length) return null;
+  return (
+    <ul className="bl-feats" aria-label={label}>
+      {items.map((f, i) => (
+        <li key={`${i}-${f}`}><Check size={16} aria-hidden="true" /> {f}</li>
+      ))}
+    </ul>
+  );
+}
 
 /** Short label + tone + one plain sentence for a subscription. */
 export function subStatus(s: Sub): { label: string; tone: Tone; line: string } {
@@ -86,6 +114,7 @@ export function subStatus(s: Sub): { label: string; tone: Tone; line: string } {
         ? { label: 'Ending', tone: 'warn', line: end ? `Cancelled. You keep it until ${end}.` : 'Cancelled. It ends at the end of this period.' }
         : { label: 'Active', tone: 'ok', line: end ? `Renews ${end}.` : 'Active.' };
     case 'MANUAL':
+      if (s.audience === 'CLIENT') return { label: 'Active', tone: 'ok', line: end ? `Given to you free. Ends ${end}.` : 'Given to you free. No end date.' };
       return { label: 'Active', tone: 'ok', line: end ? `Given by your admin. Ends ${end}.` : 'Given by your admin. No end date.' };
     case 'PAST_DUE':
       return { label: 'Payment problem', tone: 'danger', line: 'The last payment didn\'t go through. Update your card to keep your plan.' };

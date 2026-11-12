@@ -9,6 +9,7 @@
   --ok: #2F6B4F; --ok-bg: #E6F0EA; --ok-text: #23543D;
   --info: #2A6FB0; --info-bg: #E3EDF7; --info-text: #1E4F80;
   --chart: #2A78D6;
+  --chart-1: #2A78D6; --chart-2: #EB6834; --chart-3: #1BAF7A; --chart-4: #EDA100; --chart-5: #E87BA4;
   --on-danger: #FFFFFF;
   --shadow: 0 1px 2px rgba(23, 19, 15, .04), 0 12px 32px -18px rgba(36, 28, 22, .28);
   --shadow-lg: 0 30px 80px -30px rgba(36, 28, 22, .4);
@@ -28,6 +29,7 @@
   --ok: #5BAE84; --ok-bg: #1B3127; --ok-text: #A3D8BB;
   --info: #6AA6E2; --info-bg: #1A2A3B; --info-text: #A9CBEE;
   --chart: #5E9DE8;
+  --chart-1: #3987E5; --chart-2: #D95926; --chart-3: #199E70; --chart-4: #C98500; --chart-5: #D55181;
   --on-danger: #17130F;
   --shadow: 0 1px 2px rgba(0, 0, 0, .3), 0 12px 32px -18px rgba(0, 0, 0, .8);
   --shadow-lg: 0 30px 80px -30px rgba(0, 0, 0, .8);

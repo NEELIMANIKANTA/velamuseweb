@@ -1,13 +1,15 @@
-import { useEffect, useMemo, useState } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { CheckCircle2, ChevronRight, Hourglass, Lock, Pencil } from 'lucide-react';
+import { BadgePercent, CheckCircle2, ChevronRight, Hourglass, Lock, Pencil } from 'lucide-react';
 import { api, ApiError, errorText } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { BOOKING_OFF_NOTE, useFeatures } from '@/lib/features';
 import { addDays, minutesLabel, parseYmd, shortDate, time12, today, usd, weekdayShort, ymd, zoneLabel } from '@/lib/format';
 import type { Booking, Service } from '@/lib/types';
 import { Avatar, Card, Empty, ErrorState, Field, Modal, PageHeader, Spinner, useToast } from '@/components/ui';
+import { useBillingMe } from '@/features/billing/shared';
+import type { BookingPreview, MemberPerks } from '@/features/billing/types';
 import { BackLink, QK, distanceLabel, fetchMyBookings, fetchServices, priceOf, useSalons, useService, whenLabel } from './shared';
 
 interface Slot {
@@ -124,17 +126,48 @@ export default function BookVisit() {
   const time = pick?.key === availKey ? pick.time : null;
   const free = (a?.slots ?? []).filter((x) => x.available);
   const zone = zoneLabel(a?.timeZone);
-  const days = useMemo(() => Array.from({ length: 21 }, (_, i) => ymd(addDays(today(), i))), []);
+  // Everyone can book 90 days ahead; members may get extra days.
+  const client = user?.activeRole === 'ROLE_CLIENT';
+  const perksQ = useQuery({
+    queryKey: ['client', 'member-perks', salonId],
+    queryFn: () => api.get<MemberPerks>(`/billing/member-perks?salonId=${salonId}`),
+    enabled: client && salonId != null,
+    retry: false,
+    staleTime: 60_000,
+  });
+  const extraDays = Math.max(0, perksQ.data?.bookAheadDays ?? 0);
+  const maxAhead = 90 + extraDays;
+  const days = useMemo(() => Array.from({ length: maxAhead + 1 }, (_, i) => ymd(addDays(today(), i))), [maxAhead]);
+  const lastDay = days[days.length - 1];
+  const stripRef = useRef<HTMLDivElement>(null);
+  function jumpTo(d: string) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(d) || d < days[0] || d > lastDay) return;
+    setDate(d);
+    window.requestAnimationFrame(() =>
+      stripRef.current?.querySelector(`[data-day="${d}"]`)?.scrollIntoView({ block: 'nearest', inline: 'center', behavior: 'smooth' }),
+    );
+  }
 
   // What the studio asks the client to pay when booking (deposit or full price), if anything.
   const payPrice = service ? priceOf(service) : null;
   const previewQ = useQuery({
     queryKey: ['client', 'pay-preview', salonId, payPrice],
-    queryFn: () => api.get<{ amount: number; required: boolean; deposit: boolean }>(`/billing/booking-preview?salonId=${salonId}&price=${payPrice}`),
+    queryFn: () => api.get<BookingPreview>(`/billing/booking-preview?salonId=${salonId}&price=${payPrice}`),
     enabled: salonId != null && payPrice != null,
     retry: false,
   });
-  const pay = previewQ.data?.required ? previewQ.data : null;
+  const pv = previewQ.data;
+  const pay = pv?.required ? pv : null;
+  const memberPct = pv?.discountPercent ?? 0;
+  const memberPrice = memberPct > 0 && pv?.memberPrice != null ? pv.memberPrice : null;
+  const depositWaived = !!pv?.depositWaived;
+
+  // Not a member here, but memberships are on offer: a small "Members save" hint.
+  const billingMe = useBillingMe(client);
+  const isMember = memberPct > 0 || depositWaived || (pv?.memberships?.length ?? 0) > 0 || (perksQ.data?.memberships?.length ?? 0) > 0;
+  const offers = [...(billingMe.data?.clientPlans ?? []), ...(billingMe.data?.studioPlans ?? [])].filter((p) => p.salonId == null || p.salonId === salonId);
+  const bestOffer = offers.reduce((m, p) => Math.max(m, p.discountPercent ?? 0), 0);
+  const showOffer = client && !isMember && offers.length > 0;
   const confirmLabel = pay ? (pay.deposit ? `Pay ${usd(pay.amount)} deposit to confirm` : `Pay ${usd(pay.amount)} to confirm`) : 'Confirm';
 
   const book = useMutation({
@@ -267,7 +300,15 @@ export default function BookVisit() {
               <p className="bold" style={{ fontSize: 16 }}>{s.name}</p>
               <p className="small muted">{minutesLabel(s.durationMinutes)}{s.salonName ? ` · ${s.salonName}` : ''}</p>
             </div>
-            <span className="cl-price" style={{ fontSize: 20 }}>{usd(priceOf(s))}</span>
+            {memberPrice != null ? (
+              <span style={{ display: 'grid', justifyItems: 'end', textAlign: 'right' }}>
+                <span className="small bl-strike">{usd(priceOf(s))}</span>
+                <span className="cl-price" style={{ fontSize: 20 }}>{usd(memberPrice)}</span>
+                <span className="tiny bl-member-price">Member price · {memberPct}% off</span>
+              </span>
+            ) : (
+              <span className="cl-price" style={{ fontSize: 20 }}>{usd(priceOf(s))}</span>
+            )}
             {paramServiceId == null && (
               <button className="icon-btn" aria-label="Change service" onClick={() => setService(null)}>
                 <Pencil size={16} />
@@ -275,6 +316,14 @@ export default function BookVisit() {
             )}
           </div>
         </Card>
+      )}
+
+      {s && showOffer && (
+        <p style={{ marginTop: 8 }}>
+          <Link to="/app/membership" className="bl-save">
+            <BadgePercent size={15} aria-hidden="true" /> {bestOffer > 0 ? `Members save ${bestOffer}%` : 'See memberships'}
+          </Link>
+        </p>
       )}
 
       {s && (
@@ -318,16 +367,35 @@ export default function BookVisit() {
           )}
 
           <p className="cl-label">Date</p>
-          <div className="scroll-x" role="group" aria-label="Date">
+          <div className="scroll-x" role="group" aria-label="Date" ref={stripRef}>
             {days.map((d) => {
               const dt = parseYmd(d);
               return (
-                <button key={d} type="button" className="day" aria-pressed={d === date} aria-label={shortDate(dt)} onClick={() => setDate(d)}>
+                <button key={d} type="button" className="day" data-day={d} aria-pressed={d === date} aria-label={shortDate(dt)} onClick={() => setDate(d)}>
                   <span className="dow">{weekdayShort(dt)}</span>
                   <span className="dn">{dt.getDate()}</span>
                 </button>
               );
             })}
+          </div>
+
+          <div className="row wrap" style={{ gap: 10, marginTop: 10 }}>
+            <label className="small row" style={{ gap: 8 }} htmlFor="book-date">
+              <span className="muted">Or pick a date</span>
+              <input
+                id="book-date"
+                className="input"
+                type="date"
+                style={{ width: 'auto', minHeight: 38 }}
+                min={days[0]}
+                max={lastDay}
+                value={date}
+                onChange={(e) => jumpTo(e.target.value)}
+              />
+            </label>
+            <span className="tiny muted">
+              Book up to {maxAhead} days ahead{extraDays > 0 ? ` (${extraDays} extra days are a member perk)` : ''}.
+            </span>
           </div>
 
           <p className="cl-label">Time ({zone})</p>
@@ -388,7 +456,17 @@ export default function BookVisit() {
               <div className="row wrap">
                 <div className="grow" style={{ minWidth: 180 }}>
                   <p className="bold">{time ? `${shortDate(date)} · ${time12(time)}` : 'Pick a time'}</p>
-                  <p className="small muted ellipsis">{s.name} · {usd(priceOf(s))}</p>
+                  <p className="small muted ellipsis">
+                    {s.name} ·{' '}
+                    {memberPrice != null ? (
+                      <><span className="bl-strike">{usd(priceOf(s))}</span> <span className="bl-member-price">{usd(memberPrice)}</span></>
+                    ) : usd(priceOf(s))}
+                  </p>
+                  {(memberPrice != null || depositWaived) && (
+                    <p className="tiny bl-member-price">
+                      {[memberPrice != null ? `Member price, ${memberPct}% off` : null, depositWaived ? 'No deposit — member perk' : null].filter(Boolean).join(' · ')}
+                    </p>
+                  )}
                   {pay && (
                     <p className="tiny muted">
                       {pay.deposit ? `${usd(pay.amount)} deposit now, the rest at the studio.` : 'Paid now through Stripe.'} Your time is held for 30 minutes while you pay.
@@ -429,6 +507,9 @@ export default function BookVisit() {
               <dd>{whenLabel(done)} <span className="muted">({zoneTime(done.timeZone ?? a?.timeZone)})</span></dd>
               {done.stylistName && (<><dt>Stylist</dt><dd>{done.stylistName}</dd></>)}
               {done.salonName && (<><dt>Studio</dt><dd>{done.salonName}</dd></>)}
+              {done.memberDiscountPercent ? (
+                <><dt>Price</dt><dd>{usd(done.price)} member price <span className="muted">({done.memberDiscountPercent}% off {usd(done.listPrice ?? undefined)})</span></dd></>
+              ) : null}
             </dl>
             <p className="small muted" style={{ margin: 0 }}>
               We've also sent this to your notifications. You can change or cancel it any time from Bookings.
