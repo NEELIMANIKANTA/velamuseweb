@@ -1,10 +1,10 @@
 // Conflicts confirmed with the client ("What we agreed"), the men's cut card, the roller set card and the
 // wet-set note: edited on step 07 and shown on step 08, the signed record and the supervisor review.
-import { CheckCircle2, Droplets, Handshake, MessageSquareWarning, Scissors } from 'lucide-react';
+import { CheckCircle2, Droplets, FlaskConical, Handshake, MessageSquareWarning, Palette, Scissors } from 'lucide-react';
 import { Card, Pill, type Tone } from '@/components/ui';
 import {
-  OUTCOMES, menCutRows, outcomeLabel, resolutionComplete, resolutionFor, needsConfirm, severityTone,
-  type Conflict, type ConflictResolution, type MenCutDetails, type ResolutionOutcome, type RollerSet,
+  OUTCOMES, menCutRows, outcomeLabel, resolutionComplete, resolutionFor, needsConfirm, severityTone, testPieceText,
+  type ColorPlan, type Conflict, type ConflictResolution, type MenCutDetails, type ResolutionOutcome, type RollerSet,
 } from './model';
 import type { Tr } from './i18n';
 
@@ -130,3 +130,47 @@ export function WetSetNote({ tr = ident }: { tr?: Tr }) {
   );
 }
 
+/**
+ * The color plan: each zone's level and the target, the application order and the test piece in plain words.
+ * `staff` adds the formula, developer, timing and why a test piece is needed (record and review).
+ */
+export function ColorPlanCard({ plan, tr = ident, staff }: { plan: ColorPlan; tr?: Tr; staff?: boolean }) {
+  const target = plan.targetLevel;
+  const tp = plan.testPiece;
+  const tpText = testPieceText(tp);
+  const flagged = !!tp && (tp.required || !!tp.result);
+  return (
+    <Card>
+      <p className="cs-label row" style={{ gap: 6 }}><Palette size={15} aria-hidden="true" /> {tr('Color plan')}</p>
+      <dl className="cs-kv">
+        <dt>{tr('Target level')}</dt>
+        <dd className="bold">{target != null ? `${tr('Level')} ${target}` : tr('Not set')}</dd>
+        {plan.zones.map((z) => {
+          const from = z.level != null ? `${tr('Level')} ${z.level}` : tr('Not set');
+          const details = staff ? [z.formula, z.developer, z.minutes != null ? `${z.minutes} min` : '', z.condition, z.pastColor].filter(Boolean).join(' • ') : '';
+          return (
+            <div key={z.zone} style={{ display: 'contents' }}>
+              <dt>{tr(z.name)}</dt>
+              <dd>
+                <span>{from}{target != null ? ` → ${target}` : ''}</span>
+                {details && <span className="small muted" style={{ display: 'block' }}>{details}</span>}
+              </dd>
+            </div>
+          );
+        })}
+        {plan.applicationOrder && <><dt>{tr('Application order')}</dt><dd>{tr(plan.applicationOrder)}</dd></>}
+        <dt>{tr('Test piece')}</dt>
+        <dd>
+          <span className={flagged ? 'bold' : undefined}>{tr(tpText.text)}</span>
+          {tpText.extra && <span className="small muted" style={{ display: 'block' }}>{tr('Reason: ')}{tpText.extra}</span>}
+          {staff && tp && tp.reasons.length > 0 && (
+            <span className="small muted" style={{ display: 'block' }}><FlaskConical size={12} aria-hidden="true" /> {tr('Why: ')}{tp.reasons.join('; ')}</span>
+          )}
+          {staff && tp && (tp.minutes != null || tp.notes) && (
+            <span className="small muted" style={{ display: 'block' }}>{[tp.minutes != null ? `${tp.minutes} min` : '', tp.notes].filter(Boolean).join(' • ')}</span>
+          )}
+        </dd>
+      </dl>
+    </Card>
+  );
+}

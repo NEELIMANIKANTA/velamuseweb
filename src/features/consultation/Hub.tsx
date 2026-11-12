@@ -187,7 +187,7 @@ export default function ConsultHub() {
             <p className="small muted" style={{ marginBottom: 10 }}>
               Go through the whole consultation with a made-up client. It works like a real one{isStudent ? ' (your supervisor reviews it)' : ''}, but it is marked Practice and left out of salon numbers.
             </p>
-            <div className="grid-3">
+            <div className="grid-2">
               {PRACTICE_CASES.map((c) => (
                 <Card key={c.id}>
                   <div className="row" style={{ alignItems: 'flex-start' }}>

@@ -1,6 +1,6 @@
 // Port of ConsultationAiService.buildDynamicPrompt: the app builds the prompt, the server adds the key.
 import {
-  hasMenCut, hasPhoto, hasTexture, isMen, photosSharedWithAi, rollerSetOf, uploadedImageCount, type ConsultState,
+  colorLift, colorPlanOf, hasMenCut, hasPhoto, hasTexture, isMen, photosSharedWithAi, rollerSetOf, uploadedImageCount, type ConsultState,
 } from './model';
 import { categoryLabel, type ProductLine } from './productLines';
 
@@ -39,6 +39,27 @@ ROLLER SET / WET SET PLANNED:
 `
     : '';
   const lines = productLines.filter((l) => l.brand.trim() || l.line.trim());
+  const color = colorPlanOf(s);
+  const lift = colorLift(s);
+  const tp = color?.testPiece;
+  const testPieceLine = !tp
+    ? ''
+    : tp.result
+      ? `Done. Result: ${tp.result}${tp.minutes != null ? ` after ${tp.minutes} minutes` : ''}${tp.notes ? `. Notes: ${tp.notes}` : ''}`
+      : tp.skippedReason
+        ? `Skipped. Reason: ${tp.skippedReason}`
+        : tp.required ? 'Required but not done yet' : 'Not required';
+  const colorBlock = color
+    ? `
+COLOR PLAN BY ZONE (Zone 1 = roots, the first inch from the scalp, where scalp heat makes color develop faster; Zone 2 = mid-lengths; Zone 3 = ends, the oldest and most porous):
+- Target level: ${color.targetLevel != null ? `Level ${color.targetLevel}` : 'Not specified'}${lift != null ? ` (lift of ${lift} level${lift === 1 ? '' : 's'} from the lowest zone)` : ''}
+${color.zones.map((z) => `- ${z.name}: current level ${z.level ?? 'not specified'}; condition ${z.condition || 'not specified'}; past color ${z.pastColor || 'not specified'}; stylist formula ${z.formula || 'none yet'}; developer ${z.developer || 'not specified'}; processing ${z.minutes != null ? `${z.minutes} minutes` : 'not specified'}`).join('\n')}
+- Application order: ${color.applicationOrder || 'Not specified'}
+- Test piece (strand test): ${testPieceLine}${tp?.reasons.length ? `. Why it is needed: ${tp.reasons.join('; ')}` : ''}
+- In "agreedFormula", give the formula for EACH zone separately ("Zone 1: ...; Zone 2: ...; Zone 3: ...") with developer and processing time, then the application order.${lines.length ? " Use ONLY the salon's product lines listed below." : ''}
+- If a test piece is required and has no good result yet, say it must be done before color and flag it as a conflict.
+`
+    : '';
   const productBlock = lines.length
     ? `
 SALON PRODUCT LINES (USE ONLY THESE):
@@ -141,7 +162,7 @@ PHYSICAL STRAND & SCALP ASSESSMENT:
 - Scalp Condition: ${s.scalpHealth || 'Not specified'}
 - Natural Base Level: Level ${s.currentLevel}
 - Stylist Formula & Execution Notes: ${s.stylistFormulaNotes}
-${textureBlock}${rollerBlock}${productBlock}${languageBlock}
+${textureBlock}${rollerBlock}${colorBlock}${productBlock}${languageBlock}
 ${customBlock}
 CLARITY & USER-UNDERSTANDING GUIDELINES:
 - Communicate all findings clearly and empathetically so everyday salon clients easily understand their hair health, risks, and solutions.

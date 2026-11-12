@@ -1,18 +1,19 @@
 // Steps 01–06: start, vision, inspiration photos, lifestyle, hair history, hands-on assessment.
 import { useQuery } from '@tanstack/react-query';
-import { useRef, useState } from 'react';
-import { BadgeCheck, Camera, CheckCircle2, Circle, Image as ImageIcon, Pencil, RefreshCw, ThumbsDown, ThumbsUp, Trash2, X } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { AlertTriangle, BadgeCheck, Camera, CheckCircle2, Circle, Copy, FlaskConical, Image as ImageIcon, Pencil, RefreshCw, ThumbsDown, ThumbsUp, Trash2, X } from 'lucide-react';
 import { errorText } from '@/lib/api';
 import { usd } from '@/lib/format';
 import { Avatar, Field, Modal, Pill, Switch, useToast } from '@/components/ui';
 import { consultApi, type Updater } from './data';
 import {
-  audienceMatches, displayClientName, displayClientSubtitle, effectivePrice, FOAM_DECLINED_STATEMENT, heatOnDamagedHair, isMen, rollerSetAuto,
-  rollerSetPlanned, ROLLER_EXPECTATIONS, servicesFor, setGender, uploadedImageCount,
-  type ConsultState, type Gender, type MenCutDetails, type Photo, type ServiceLite, type TextureProfile,
+  audienceMatches, colorAuto, colorLift, colorPlanned, displayClientName, displayClientSubtitle, effectivePrice, emptyTestPiece, FOAM_DECLINED_STATEMENT,
+  heatOnDamagedHair, isMen, normalizeZones, rollerSetAuto, rollerSetPlanned, ROLLER_EXPECTATIONS, servicesFor, setGender, testPieceOf, uploadedImageCount,
+  type ColorZone, type ConsultState, type Gender, type MenCutDetails, type Photo, type ServiceLite, type TestPieceInput, type TextureProfile,
 } from './model';
 import { imageToJpegBase64, jpegSrc, Label, ManyOf, NextBar, OneOf, Range, StepHead, toggle } from './parts';
-import { MAN_BUN, useConsultOptions, withChosen, type OptionItem } from './options';
+import { MAN_BUN, useConsultOptions, withChosen, zoneNamesFrom, type OptionItem } from './options';
+import { productName, useProductLines } from './productLines';
 
 export interface StepProps {
   s: ConsultState;
@@ -25,6 +26,7 @@ const pickService = (s: ConsultState, svc: ServiceLite): ConsultState => ({
   ...s,
   selectedServiceId: svc.id,
   serviceCategory: svc.name,
+  serviceGroup: svc.category ?? '',
   servicePrice: effectivePrice(svc),
   estimatedDurationMinutes: svc.durationMinutes,
 });
@@ -480,6 +482,8 @@ export function Step06({ s, set, next, back }: StepProps) {
       </div>
       <TextureForm s={s} set={set} />
       <RollerSetForm s={s} set={set} />
+      <ColorPlanForm s={s} set={set} />
+      {colorPlanned(s) && <TestPieceForm s={s} set={set} />}
       <Field label="Stylist chemical formula & technique notes" htmlFor="fn">
         <textarea id="fn" className="textarea" rows={3} value={s.stylistFormulaNotes} onChange={(e) => set((p) => ({ ...p, stylistFormulaNotes: e.target.value }))}
           placeholder="e.g., Wella Blondor 20 Vol (1:2) + Wellaplex. Toning: Color Touch 8/73." />
@@ -600,6 +604,198 @@ function RollerSetForm({ s, set }: { s: ConsultState; set: Updater }) {
           )}
         </div>
       )}
+    </div>
+  );
+}
+
+// ------------------------------------------------------------------ color plan: zones 1-3 and the test piece (06)
+
+const LEVELS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
+const COLOR_LINE_CATEGORIES = ['COLOR', 'LIGHTENER', 'DEVELOPER'];
+
+/** Whole minutes 0-600 from a number box (empty = not set). */
+const minutesFrom = (v: string): number | null => {
+  const n = Number(v.trim());
+  return v.trim() === '' || !Number.isFinite(n) ? null : Math.min(600, Math.max(0, Math.round(n)));
+};
+
+function ColorPlanForm({ s, set }: { s: ConsultState; set: Updater }) {
+  const o = useConsultOptions();
+  const on = colorPlanned(s);
+  const auto = colorAuto(s);
+  const namesKey = zoneNamesFrom(o.labels('color.zoneNames')).join('|');
+  const formulaLines = useProductLines(s.salonId).filter((l) => COLOR_LINE_CATEGORIES.includes(l.category)).map(productName).filter(Boolean);
+  const zones = normalizeZones(s.colorZones);
+  const lift = colorLift(s);
+
+  // Zone names follow the admin's list (the first three).
+  useEffect(() => {
+    if (!on) return;
+    const names = namesKey.split('|');
+    set((p) => {
+      const cur = normalizeZones(p.colorZones);
+      if (p.colorZones?.length === 3 && cur.every((z, i) => z.name === names[i])) return p;
+      return { ...p, colorZones: cur.map((z, i) => ({ ...z, name: names[i] ?? z.name })) };
+    });
+  }, [on, namesKey, set]);
+
+  const putZone = (zone: number, patch: Partial<ColorZone>) =>
+    set((p) => ({ ...p, colorZones: normalizeZones(p.colorZones).map((z) => (z.zone === zone ? { ...z, ...patch } : z)) }));
+  const copyFirst = (zone: number) => set((p) => {
+    const list = normalizeZones(p.colorZones);
+    const { level, condition, pastColor, formula, developer, minutes } = list[0];
+    return { ...p, colorZones: list.map((z) => (z.zone === zone ? { ...z, level, condition, pastColor, formula, developer, minutes } : z)) };
+  });
+  const conditions = o.labels('color.condition');
+  const pastColors = o.labels('color.pastColor');
+  const developers = o.labels('color.developer');
+
+  return (
+    <div className={`card ${on ? 'warm' : ''}`}>
+      <div className="row between">
+        <div style={{ minWidth: 0 }}>
+          <p className="bold">Color plan</p>
+          <p className="small muted">{on
+            ? auto && s.colorPlanSwitch == null ? 'On because this is a color service.' : 'Planned for today.'
+            : 'Switch on to plan color zone by zone.'}</p>
+        </div>
+        <Switch label="Color plan" checked={on} onChange={(v) => set((p) => ({ ...p, colorPlanSwitch: v }))} />
+      </div>
+      {on && (
+        <div className="stack" style={{ marginTop: 12 }}>
+          <p className="small muted">Plan the hair in three zones. Roots develop faster from scalp heat. Ends are the oldest and most porous.</p>
+          <div>
+            <div className="row between wrap">
+              <label className="cs-label" htmlFor="cp-target" style={{ margin: 0 }}>Target level</label>
+              <div className="row" style={{ gap: 6 }}>
+                {lift != null && lift > 0 && <Pill tone={lift > 3 ? 'warn' : 'neutral'}>Lift {lift} level{lift === 1 ? '' : 's'}</Pill>}
+                <Pill tone="dark">{s.colorTargetLevel != null ? `Level ${s.colorTargetLevel}` : 'Not set'}</Pill>
+              </div>
+            </div>
+            <Range id="cp-target" label="Target level" value={s.colorTargetLevel ?? s.currentLevel} min={1} max={10} step={1}
+              onChange={(v) => set((p) => ({ ...p, colorTargetLevel: v }))} left="Lvl 1 (Black)" right="Lvl 10 (Lightest blonde)" />
+            {s.colorTargetLevel == null && (
+              <button type="button" className="btn btn-text btn-sm" onClick={() => set((p) => ({ ...p, colorTargetLevel: p.currentLevel }))}>
+                Set to level {s.currentLevel}
+              </button>
+            )}
+          </div>
+
+          {zones.map((z) => (
+            <section key={z.zone} className="cs-zone" aria-labelledby={`cz-${z.zone}-h`}>
+              <div className="row between wrap" style={{ alignItems: 'flex-start' }}>
+                <h3 className="bold" id={`cz-${z.zone}-h`} style={{ fontSize: 15, minWidth: 0 }}>{z.name}</h3>
+                {z.zone > 1 && (
+                  <button type="button" className="btn btn-text btn-sm" onClick={() => copyFirst(z.zone)} aria-label={`${z.name}: same as Zone 1`}>
+                    <Copy size={14} aria-hidden="true" /> Same as Zone 1
+                  </button>
+                )}
+              </div>
+              <div className="cs-grid3">
+                <Field label="Current level" htmlFor={`cz-${z.zone}-lvl`}>
+                  <select id={`cz-${z.zone}-lvl`} className="select" value={z.level ?? ''}
+                    onChange={(e) => putZone(z.zone, { level: e.target.value ? Number(e.target.value) : null })}>
+                    <option value="">Not set</option>
+                    {LEVELS.map((l) => <option key={l} value={l}>Level {l}</option>)}
+                  </select>
+                </Field>
+                <Field label="Developer" htmlFor={`cz-${z.zone}-dev`}>
+                  <select id={`cz-${z.zone}-dev`} className="select" value={z.developer} onChange={(e) => putZone(z.zone, { developer: e.target.value })}>
+                    <option value="">Not set</option>
+                    {withChosen(developers, z.developer).map((d) => <option key={d} value={d}>{d}</option>)}
+                  </select>
+                </Field>
+                <Field label="Processing (min)" htmlFor={`cz-${z.zone}-min`}>
+                  <input id={`cz-${z.zone}-min`} className="input" type="number" inputMode="numeric" min={0} max={600} step={1} placeholder="e.g., 30"
+                    value={z.minutes ?? ''} onChange={(e) => putZone(z.zone, { minutes: minutesFrom(e.target.value) })} />
+                </Field>
+              </div>
+              <div><p className="small bold" style={{ marginBottom: 6 }}>Condition</p>
+                <OneOf label={`${z.name}: condition`} options={withChosen(conditions, z.condition)} value={z.condition} onChange={(v) => putZone(z.zone, { condition: v })} /></div>
+              <div><p className="small bold" style={{ marginBottom: 6 }}>Past color</p>
+                <OneOf label={`${z.name}: past color`} options={withChosen(pastColors, z.pastColor)} value={z.pastColor} onChange={(v) => putZone(z.zone, { pastColor: v })} /></div>
+              <Field label="Formula" htmlFor={`cz-${z.zone}-f`} hint={formulaLines.length ? "Suggestions are the salon's color, lightener and developer lines." : undefined}>
+                <input id={`cz-${z.zone}-f`} className="input" value={z.formula} list={formulaLines.length ? 'cz-lines' : undefined}
+                  onChange={(e) => putZone(z.zone, { formula: e.target.value })} placeholder="e.g., 7N + 7G (1:1)" autoComplete="off" />
+              </Field>
+            </section>
+          ))}
+          {formulaLines.length > 0 && <datalist id="cz-lines">{formulaLines.map((x) => <option key={x} value={x} />)}</datalist>}
+
+          <div><p className="small bold" style={{ marginBottom: 6 }}>Application order</p>
+            <OneOf label="Application order" options={withChosen(o.labels('color.applicationOrder'), s.applicationOrder)} value={s.applicationOrder}
+              onChange={(v) => set((p) => ({ ...p, applicationOrder: v }))} /></div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function TestPieceForm({ s, set }: { s: ConsultState; set: Updater }) {
+  const o = useConsultOptions();
+  const tp = testPieceOf(s);
+  const input: TestPieceInput = { ...emptyTestPiece(), ...(s.testPiece ?? {}) };
+  const [skipping, setSkipping] = useState(!!input.skippedReason.trim());
+  const put = (patch: Partial<TestPieceInput>) => set((p) => ({ ...p, testPiece: { ...emptyTestPiece(), ...(p.testPiece ?? {}), ...patch } }));
+  const skipOn = tp.required && skipping;
+  const missing = tp.required && !tp.result && !tp.skippedReason;
+  return (
+    <div className={`card ${tp.required ? 'cs-tp-need' : ''}`} id="test-piece">
+      {tp.required ? (
+        <>
+          <p className="bold row" style={{ gap: 8 }}><AlertTriangle size={18} aria-hidden="true" /> Test piece needed</p>
+          <ul className="cs-bullets small" style={{ marginTop: 6 }} aria-label="Why a test piece is needed">
+            {tp.reasons.map((r) => <li key={r}>{r}</li>)}
+          </ul>
+        </>
+      ) : (
+        <>
+          <p className="bold row" style={{ gap: 8 }}><FlaskConical size={18} aria-hidden="true" /> Test piece</p>
+          <p className="small muted">Not required for this plan. Record it if you do one.</p>
+        </>
+      )}
+      <div className="stack" style={{ marginTop: 12 }}>
+        {!skipOn && (
+          <>
+            <div className="row between">
+              <p className="bold small">Test piece done</p>
+              <Switch label="Test piece done" checked={input.done}
+                onChange={(v) => put(v ? { done: true } : { done: false, result: '', minutes: null })} />
+            </div>
+            {input.done && (
+              <>
+                <div><p className="small bold" style={{ marginBottom: 6 }}>Result</p>
+                  <OneOf label="Test piece result" options={withChosen(o.labels('color.testPieceResult'), input.result)} value={input.result}
+                    onChange={(v) => put({ result: v })} /></div>
+                <div className="cs-grid3">
+                  <Field label="Minutes" htmlFor="tp-min">
+                    <input id="tp-min" className="input" type="number" inputMode="numeric" min={0} max={600} step={1} placeholder="e.g., 20"
+                      value={input.minutes ?? ''} onChange={(e) => put({ minutes: minutesFrom(e.target.value) })} />
+                  </Field>
+                </div>
+                <Field label="Notes" htmlFor="tp-notes">
+                  <textarea id="tp-notes" className="textarea" rows={2} value={input.notes} onChange={(e) => put({ notes: e.target.value })}
+                    placeholder="e.g., Zone 3 lifted to level 6 in 25 minutes" />
+                </Field>
+              </>
+            )}
+          </>
+        )}
+        {tp.required && (skipOn ? (
+          <>
+            <Field label="Reason to skip the test piece (required)" htmlFor="tp-skip" error={!input.skippedReason.trim() ? 'Write why the test piece is skipped.' : null}>
+              <textarea id="tp-skip" className="textarea" rows={2} value={input.skippedReason} aria-invalid={!input.skippedReason.trim() ? true : undefined}
+                onChange={(e) => put({ skippedReason: e.target.value })} placeholder="e.g., Same formula tested 2 weeks ago with a good result" />
+            </Field>
+            <button type="button" className="btn btn-text btn-sm" style={{ justifySelf: 'start' }}
+              onClick={() => { setSkipping(false); put({ skippedReason: '' }); }}>Do the test piece instead</button>
+          </>
+        ) : (
+          <button type="button" className="btn btn-ghost btn-sm" style={{ justifySelf: 'start' }}
+            onClick={() => { setSkipping(true); put({ done: false, result: '', minutes: null }); }}>Skip test piece</button>
+        ))}
+        {missing && <p className="small" role="status" style={{ color: 'var(--danger-text)' }}>Needed before signing: a result or a reason to skip.</p>}
+      </div>
     </div>
   );
 }

@@ -29,6 +29,24 @@ export const DAMAGE_MODERATE = 'Moderate (breakage or weak elasticity)';
 export const DAMAGE_SEVERE = 'Severe (gummy or snapping strands)';
 export const AIR_DRY_ONLY = 'Air Dry Only (Heat-free)';
 
+// Color plan (step 06): the test-piece rules read these exact words (locked on the server).
+export const PAST_BOX_DYE = 'Box dye';
+export const PAST_HENNA = 'Henna or metallic dye';
+export const PAST_LIGHTENED = 'Previously lightened';
+export const COND_POROUS = 'Porous';
+export const COND_DAMAGED = 'Damaged';
+export const TP_AS_EXPECTED = 'Lifted as expected';
+export const TP_UNEVEN = 'Uneven lift';
+export const TP_DAMAGE = 'Damage or breakage';
+export const TP_REACTION = 'Skin or scalp reaction';
+/** The standard method: three zones, roots first (scalp heat makes color develop faster there). */
+export const DEFAULT_ZONE_NAMES = ['Zone 1 · Roots (first inch from the scalp)', 'Zone 2 · Mid-lengths', 'Zone 3 · Ends'];
+/** The first three zone names from the admin's list, or the standard names when the list is shorter. */
+export const zoneNamesFrom = (list: string[]) => {
+  const l = list.map((x) => x.trim()).filter(Boolean);
+  return l.length >= 3 ? l.slice(0, 3) : DEFAULT_ZONE_NAMES;
+};
+
 export const DEFAULT_OPTIONS = {
   'intake.languages': L('English', 'Hindi', 'Spanish', 'French'),
   'vision.loves.women': L('Natural wave pattern', 'Healthy roots', 'Current length', 'Natural thickness', 'Hairline shape'),
@@ -71,6 +89,12 @@ export const DEFAULT_OPTIONS = {
   'texture.curlPattern': L('Straight (Type 1)', 'Wavy (2A to 2C)', 'Curly (3A to 3C)', 'Coily (4A to 4C)'),
   'texture.damage': L('Healthy', 'Mild (some dryness or split ends)', DAMAGE_MODERATE, DAMAGE_SEVERE),
   'texture.heatHistory': L('Rarely uses heat', 'Heat styles weekly', 'Heat styles daily', 'Recent heat damage'),
+  'color.zoneNames': L(...DEFAULT_ZONE_NAMES),
+  'color.pastColor': L('Virgin (never colored)', 'Previously colored', PAST_LIGHTENED, PAST_BOX_DYE, PAST_HENNA),
+  'color.condition': L('Healthy', 'Dry', COND_POROUS, COND_DAMAGED),
+  'color.developer': L('10 vol', '20 vol', '30 vol', '40 vol'),
+  'color.applicationOrder': L('Roots, then mid-lengths, then ends', 'Mid-lengths and ends first, roots last', 'Mid-lengths, then ends, then roots'),
+  'color.testPieceResult': L(TP_AS_EXPECTED, TP_UNEVEN, TP_DAMAGE, TP_REACTION),
   'assessment.porosity': L('Low (Resistant)', 'Medium (Balanced)', 'High (Porous / Over-processed)'),
   'assessment.density': L('Fine (Fragile)', 'Medium (Average)', 'Coarse (Heavy / Thick)'),
   'assessment.scalp': L('Healthy / Normal', 'Sensitive / Reactive', 'Flaking / Dry', 'Oily'),

@@ -3,7 +3,10 @@
 
 export type Gender = 'Women' | 'Men' | 'Unisex';
 
-import { AIR_DRY_ONLY, DAMAGE_MODERATE, DAMAGE_SEVERE, FINISH_HEAT } from './options';
+import {
+  AIR_DRY_ONLY, COND_DAMAGED, COND_POROUS, DAMAGE_MODERATE, DAMAGE_SEVERE, DEFAULT_ZONE_NAMES, FINISH_HEAT, PAST_BOX_DYE, PAST_HENNA, TP_AS_EXPECTED,
+  TP_DAMAGE, TP_REACTION, TP_UNEVEN,
+} from './options';
 
 export interface Conflict {
   title: string;
@@ -55,6 +58,38 @@ export interface MenCutDetails {
   topLengthInches: number | null;
   notes: string;
 }
+
+/** One of the three color zones (1 roots, 2 mid-lengths, 3 ends), each with its own formula and timing. */
+export interface ColorZone {
+  zone: 1 | 2 | 3;
+  name: string;
+  level: number | null;
+  condition: string;
+  pastColor: string;
+  formula: string;
+  developer: string;
+  minutes: number | null;
+}
+
+/** What the stylist records about the test piece (strand test). */
+export interface TestPieceInput {
+  done: boolean;
+  result: string;
+  minutes: number | null;
+  notes: string;
+  skippedReason: string;
+}
+
+/** The test piece as saved: whether the rules require it, and why. */
+export interface TestPiece extends TestPieceInput {
+  required: boolean;
+  reasons: string[];
+}
+
+export const emptyZones = (): ColorZone[] => ([1, 2, 3] as const).map((zone) => ({
+  zone, name: DEFAULT_ZONE_NAMES[zone - 1], level: null, condition: '', pastColor: '', formula: '', developer: '', minutes: null,
+}));
+export const emptyTestPiece = (): TestPieceInput => ({ done: false, result: '', minutes: null, notes: '', skippedReason: '' });
 
 export const ROLLER_EXPECTATIONS =
   'A roller set gives soft, rounded volume. Humidity and sleep relax it over a few days. Results vary with hair texture.';
@@ -133,6 +168,12 @@ export interface CaseRecord {
   textureProfile?: TextureProfile | null;
   rollerSet?: RollerSet | null;
   menCutDetails?: MenCutDetails | null;
+  /** Color plan (step 06): on for color services unless the stylist switched it off. */
+  colorPlanned?: boolean;
+  colorTargetLevel?: number | null;
+  colorZones?: ColorZone[];
+  applicationOrder?: string;
+  testPiece?: TestPiece | null;
   /** A practice consultation with a sample client (left out of salon analytics). */
   practice?: boolean;
   // read-only facts from the server
@@ -183,6 +224,8 @@ export interface ConsultState {
   clientGender: Gender;
   selectedServiceId: number | null;
   serviceCategory: string;
+  /** The service's catalog category (e.g. "Color & Highlights"); empty when not known. */
+  serviceGroup: string;
   servicePrice: number;
   estimatedDurationMinutes: number;
   language: string;
@@ -246,6 +289,12 @@ export interface ConsultState {
   rollerFoam: 'YES' | 'NO' | null;
   rollerExpectations: string;
   rollerClientAgreed: boolean;
+  /** null = decided by the service; true/false = the stylist switched the color plan. */
+  colorPlanSwitch: boolean | null;
+  colorTargetLevel: number | null;
+  colorZones: ColorZone[];
+  applicationOrder: string;
+  testPiece: TestPieceInput;
 
   // 07
   isAiEvaluating: boolean;
@@ -321,6 +370,7 @@ export function emptyState(): ConsultState {
     clientGender: 'Women',
     selectedServiceId: null,
     serviceCategory: 'Cut & Color Transformation',
+    serviceGroup: '',
     servicePrice: 120,
     estimatedDurationMinutes: 90,
     language: 'English',
@@ -371,6 +421,11 @@ export function emptyState(): ConsultState {
     rollerFoam: null,
     rollerExpectations: ROLLER_EXPECTATIONS,
     rollerClientAgreed: false,
+    colorPlanSwitch: null,
+    colorTargetLevel: null,
+    colorZones: emptyZones(),
+    applicationOrder: '',
+    testPiece: emptyTestPiece(),
     isAiEvaluating: false,
     hasAiEvaluated: false,
     isAiKeyMissing: false,
@@ -424,6 +479,7 @@ export interface ServiceLite {
   durationMinutes: number;
   targetAudience?: string;
   description?: string;
+  category?: string;
 }
 
 export const effectivePrice = (s: ServiceLite) => s.discountPrice ?? s.price;
@@ -452,6 +508,7 @@ export function startState(opts: {
     assignedStylist: stylist.fullName,
     selectedServiceId: service?.id ?? null,
     serviceCategory: service?.name ?? (g === 'Men' ? 'Precision Haircut & Beard Sculpt' : 'Cut & Color Transformation'),
+    serviceGroup: service?.category ?? '',
     servicePrice: service ? effectivePrice(service) : g === 'Men' ? 55 : 120,
     estimatedDurationMinutes: service?.durationMinutes ?? (g === 'Men' ? 45 : 90),
     stylingMinutes: g === 'Men' ? 5 : 15,
@@ -686,6 +743,7 @@ export function ruleConflicts(s: ConsultState): Conflict[] {
       action: 'Recommend a wet set (roller set) instead of heat styling today.',
     });
   }
+  list.push(...colorConflicts(s));
   return list;
 }
 
@@ -744,6 +802,232 @@ export function rollerSetOf(s: ConsultState): RollerSet | null {
     expectations: s.rollerExpectations.trim(),
     declinedStatement: s.rollerFoam === 'NO' ? FOAM_DECLINED_STATEMENT : '',
     ...(s.rollerFoam === 'NO' && s.rollerClientAgreed ? { clientAgreed: true } : {}),
+  };
+}
+
+// ------------------------------------------------------------------ color plan (zones 1-3) and test piece
+
+const COLOR_WORDS = /colou?r|balayage|highlight|gloss|toner|lighten|bleach/i;
+
+/** The service is color work (by its catalog category or its name). */
+export const colorAuto = (s: ConsultState) => /colou?r/i.test(s.serviceGroup ?? '') || COLOR_WORDS.test(s.serviceCategory ?? '');
+export const colorPlanned = (s: ConsultState) => s.colorPlanSwitch ?? colorAuto(s);
+
+/** Always three zones, in order (older drafts or records may have fewer). */
+export function normalizeZones(list: ColorZone[] | null | undefined): ColorZone[] {
+  const base = emptyZones();
+  return base.map((z) => {
+    const found = (list ?? []).find((x) => x && x.zone === z.zone);
+    return found ? { ...z, ...found, zone: z.zone, name: found.name || z.name } : z;
+  });
+}
+
+/** The lowest current level across the zones (the natural base level when no zone has one). */
+export function lowestZoneLevel(s: ConsultState): number | null {
+  const levels = normalizeZones(s.colorZones).map((z) => z.level).filter((l): l is number => typeof l === 'number');
+  return levels.length ? Math.min(...levels) : s.colorTargetLevel != null ? s.currentLevel : null;
+}
+
+/** Levels to lift: target level minus the lowest zone level (null when either is unknown). */
+export function colorLift(s: ConsultState): number | null {
+  const low = lowestZoneLevel(s);
+  return s.colorTargetLevel != null && low != null ? s.colorTargetLevel - low : null;
+}
+
+export const isTexturedHair = (s: ConsultState) => /curly|coily/i.test(s.textureProfile?.curlPattern ?? '');
+/** Curly or coily hair with any lift planned. */
+export const texturedLift = (s: ConsultState) => colorPlanned(s) && isTexturedHair(s) && (colorLift(s) ?? 0) > 0;
+
+const sameWord = (a: string, b: string) => lc(a.trim()) === lc(b);
+
+/** Why a test piece is needed, as plain sentences (empty = not required). */
+export function testPieceReasons(s: ConsultState): string[] {
+  if (!colorPlanned(s)) return [];
+  const out: string[] = [];
+  const zones = normalizeZones(s.colorZones);
+  const where = (zs: number[]) => (zs.length === 1 ? `Zone ${zs[0]}` : `Zones ${zs.slice(0, -1).join(', ')} and ${zs[zs.length - 1]}`);
+  const add = (label: string, hit: (z: ColorZone) => boolean) => {
+    const zs = zones.filter(hit).map((z) => z.zone);
+    if (zs.length) out.push(`${label} in ${where(zs)}`);
+  };
+  add('Box dye', (z) => sameWord(z.pastColor, PAST_BOX_DYE));
+  add('Henna or metallic dye', (z) => sameWord(z.pastColor, PAST_HENNA));
+  add('Porous hair', (z) => sameWord(z.condition, COND_POROUS));
+  add('Damaged hair', (z) => sameWord(z.condition, COND_DAMAGED));
+  const lift = colorLift(s);
+  if (lift != null && lift > 3) out.push(`Lifting ${lift} levels`);
+  const history = s.chemicalHistory.map(lc);
+  if (history.some((h) => h.includes('box'))) out.push('Box dye in the hair history');
+  if (history.some((h) => h.includes('henna'))) out.push('Henna in the hair history');
+  if (history.some((h) => h.includes('relaxer'))) out.push('Relaxer in the hair history');
+  if (history.some((h) => h.includes('perm'))) out.push('Perm in the hair history');
+  if (texturedLift(s)) out.push('Textured hair with lift');
+  const dmg = s.textureProfile?.damageLevel ?? '';
+  if (dmg === DAMAGE_SEVERE || /^severe/i.test(dmg)) out.push('Severe hair damage');
+  else if (dmg === DAMAGE_MODERATE || /^moderate/i.test(dmg)) out.push('Moderate hair damage');
+  return out;
+}
+
+export function testPieceOf(s: ConsultState): TestPiece {
+  const reasons = testPieceReasons(s);
+  const tp = { ...emptyTestPiece(), ...(s.testPiece ?? {}) };
+  return {
+    required: reasons.length > 0,
+    reasons,
+    done: tp.done,
+    result: tp.done ? tp.result.trim() : '',
+    minutes: tp.done ? tp.minutes : null,
+    notes: tp.notes.trim(),
+    // A reason to skip only means something while the rules require a test piece.
+    skippedReason: reasons.length && !(tp.done && tp.result.trim()) ? tp.skippedReason.trim() : '',
+  };
+}
+
+/** A test piece is required, but there is neither a result nor a reason to skip it (signing waits). */
+export function testPieceMissing(s: ConsultState): boolean {
+  if (!colorPlanned(s)) return false;
+  const tp = testPieceOf(s);
+  return tp.required && !tp.result && !tp.skippedReason;
+}
+
+export const TEST_PIECE_MISSING =
+  'A test piece is needed. Record its result, or a reason to skip it, on step 06 (Pro Assessment) before signing.';
+
+/** Safety rules from the color plan: textured hair with lift, and a test piece that went wrong. */
+export function colorConflicts(s: ConsultState): Conflict[] {
+  if (!colorPlanned(s)) return [];
+  const list: Conflict[] = [];
+  if (texturedLift(s)) {
+    list.push({
+      title: 'Color on textured hair',
+      severity: 'Warning',
+      desc: 'Curly and coily hair is more fragile. Lifting color can dry it out or cause breakage.',
+      action: 'Use bond protection and the lowest developer that works; do a test piece first.',
+    });
+  }
+  const tp = testPieceOf(s);
+  if (sameWord(tp.result, TP_DAMAGE)) {
+    list.push({
+      title: 'Test piece: damage or breakage',
+      severity: 'Critical',
+      desc: 'The test strand was damaged or broke.',
+      action: "Don't proceed with this formula. Choose a gentler plan or postpone.",
+    });
+  } else if (sameWord(tp.result, TP_REACTION)) {
+    list.push({
+      title: 'Test piece: skin or scalp reaction',
+      severity: 'Critical',
+      desc: 'The skin or scalp reacted to the product.',
+      action: "Stop. Don't apply this product. Refer the client to a doctor if needed.",
+    });
+  } else if (sameWord(tp.result, TP_UNEVEN)) {
+    list.push({
+      title: 'Test piece: uneven lift',
+      severity: 'Warning',
+      desc: 'The test strand lifted unevenly.',
+      action: 'Adjust the formula or timing per zone and test again.',
+    });
+  }
+  return list;
+}
+
+/** The color plan as shown on the summary, the record and the review. */
+export interface ColorPlan {
+  targetLevel: number | null;
+  zones: ColorZone[];
+  applicationOrder: string;
+  testPiece: TestPiece | null;
+}
+
+const cleanZones = (zones: ColorZone[]) => normalizeZones(zones).map((z) => ({ ...z, name: z.name.trim(), formula: z.formula.trim() }));
+
+export function colorPlanOf(s: ConsultState): ColorPlan | null {
+  if (!colorPlanned(s)) return null;
+  return { targetLevel: s.colorTargetLevel, zones: cleanZones(s.colorZones), applicationOrder: s.applicationOrder, testPiece: testPieceOf(s) };
+}
+
+/** Plain words for the client about the test piece (English; the cards translate them). */
+export const TEST_PIECE_TEXT: Record<string, string> = {
+  [TP_AS_EXPECTED]: 'The test strand lifted as expected.',
+  [TP_UNEVEN]: 'The test strand lifted unevenly. We adjust the formula and test again.',
+  [TP_DAMAGE]: "The test strand was damaged. We won't use this formula.",
+  [TP_REACTION]: "Your skin or scalp reacted. We won't use this product.",
+};
+
+export function testPieceText(tp: TestPiece | null | undefined): { text: string; extra?: string } {
+  if (!tp) return { text: 'Not needed.' };
+  if (tp.skippedReason) return { text: 'Skipped.', extra: tp.skippedReason };
+  if (tp.result) {
+    const key = Object.keys(TEST_PIECE_TEXT).find((k) => sameWord(tp.result, k));
+    return key ? { text: TEST_PIECE_TEXT[key] } : { text: tp.result };
+  }
+  if (tp.done) return { text: 'Test piece done.' };
+  return { text: tp.required ? 'A test piece is needed before color.' : 'Not needed.' };
+}
+
+const numOrNull = (v: unknown) => {
+  const n = typeof v === 'number' ? v : typeof v === 'string' && v.trim() ? Number(v) : NaN;
+  return Number.isFinite(n) ? n : null;
+};
+
+export function readColorZones(v: unknown): ColorZone[] | null {
+  if (!Array.isArray(v)) return null;
+  const list = (v as Record<string, unknown>[])
+    .filter((x) => x && typeof x === 'object')
+    .map((x) => {
+      const zone = numOrNull(x.zone);
+      return {
+        zone: (zone === 1 || zone === 2 || zone === 3 ? zone : 0) as 1 | 2 | 3,
+        name: typeof x.name === 'string' ? x.name : '',
+        level: numOrNull(x.level),
+        condition: typeof x.condition === 'string' ? x.condition : '',
+        pastColor: typeof x.pastColor === 'string' ? x.pastColor : '',
+        formula: typeof x.formula === 'string' ? x.formula : '',
+        developer: typeof x.developer === 'string' ? x.developer : '',
+        minutes: numOrNull(x.minutes),
+      };
+    })
+    .filter((z) => z.zone > 0);
+  return normalizeZones(list);
+}
+
+export function readTestPiece(v: unknown): TestPiece | null {
+  if (!v || typeof v !== 'object') return null;
+  const m = v as Record<string, unknown>;
+  const s = (x: unknown) => (typeof x === 'string' ? x : '');
+  return {
+    required: m.required === true,
+    reasons: Array.isArray(m.reasons) ? m.reasons.map(String) : [],
+    done: m.done === true,
+    result: s(m.result),
+    minutes: numOrNull(m.minutes),
+    notes: s(m.notes),
+    skippedReason: s(m.skippedReason),
+  };
+}
+
+/** The color plan stored on a record (null when there is none). */
+export function readColorPlan(r: CaseRecord): ColorPlan | null {
+  if (r.colorPlanned !== true) return null;
+  return {
+    targetLevel: numOrNull(r.colorTargetLevel),
+    zones: readColorZones(r.colorZones) ?? emptyZones(),
+    applicationOrder: typeof r.applicationOrder === 'string' ? r.applicationOrder : '',
+    testPiece: readTestPiece(r.testPiece),
+  };
+}
+
+function readColorState(r: CaseRecord): Partial<ConsultState> {
+  const out: Partial<ConsultState> = {};
+  if (typeof r.colorPlanned === 'boolean') out.colorPlanSwitch = r.colorPlanned;
+  if (r.colorPlanned !== true) return out;
+  const tp = readTestPiece(r.testPiece);
+  return {
+    ...out,
+    colorTargetLevel: numOrNull(r.colorTargetLevel),
+    colorZones: readColorZones(r.colorZones) ?? emptyZones(),
+    applicationOrder: typeof r.applicationOrder === 'string' ? r.applicationOrder : '',
+    ...(tp ? { testPiece: { done: tp.done, result: tp.result, minutes: tp.minutes, notes: tp.notes, skippedReason: tp.skippedReason } } : {}),
   };
 }
 
@@ -1063,6 +1347,9 @@ export function toCaseRecord(s: ConsultState): CaseRecord {
     ...(hasTexture(s.textureProfile) ? { textureProfile: { ...s.textureProfile } } : {}),
     ...(rollerSetPlanned(s) ? { rollerSet: rollerSetOf(s) } : {}),
     ...(isMen(s) && hasMenCut(s.menCutDetails) ? { menCutDetails: { ...s.menCutDetails, notes: s.menCutDetails.notes.trim() } } : {}),
+    ...(colorPlanned(s)
+      ? { colorPlanned: true, colorTargetLevel: s.colorTargetLevel, colorZones: cleanZones(s.colorZones), applicationOrder: s.applicationOrder, testPiece: testPieceOf(s) }
+      : colorAuto(s) ? { colorPlanned: false } : {}),
     ...(s.practice ? { practice: true } : {}),
   };
 }
@@ -1154,6 +1441,7 @@ export function fromRecord(r: CaseRecord, opts: { student: boolean }): ConsultSt
     textureProfile: readTexture(r.textureProfile) ?? base.textureProfile,
     menCutDetails: readMenCut(r.menCutDetails) ?? base.menCutDetails,
     ...readRoller(r.rollerSet),
+    ...readColorState(r),
     practice: r.practice === true,
     signedRecord: r.locked ? storedPayload(r) : null,
   };
@@ -1315,6 +1603,10 @@ export function applyApprovedResults(s: ConsultState, c: Record<string, unknown>
   if (tex) n.textureProfile = tex;
   const cut = readMenCut(c.menCutDetails);
   if (cut) n.menCutDetails = cut;
+  const zones = readColorZones(c.colorZones);
+  if (zones) n.colorZones = zones;
+  if (typeof c.colorTargetLevel === 'number') n.colorTargetLevel = c.colorTargetLevel;
+  if (typeof c.applicationOrder === 'string') n.applicationOrder = c.applicationOrder;
   n.supervisorEdited = Array.isArray(c.supervisorEdited) ? c.supervisorEdited.map(String) : [];
   return n;
 }
@@ -1366,6 +1658,9 @@ export function fieldLabel(key: string): string {
     conflictResolutions: 'what was agreed',
     textureProfile: 'texture',
     menCutDetails: 'cut details',
+    colorZones: 'color zones',
+    colorTargetLevel: 'target level',
+    applicationOrder: 'application order',
   };
   return m[key] ?? key;
 }

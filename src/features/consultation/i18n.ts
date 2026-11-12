@@ -1,6 +1,7 @@
 // Client-facing labels on steps 08 and 09 in the consultation language. Only Hindi is translated;
 // every other language shows English. Staff screens stay English.
-import { BUCKET_TITLES, FOAM_DECLINED_STATEMENT, OUTCOMES, ROLLER_EXPECTATIONS, type ConsultState } from './model';
+import { BUCKET_TITLES, FOAM_DECLINED_STATEMENT, OUTCOMES, ROLLER_EXPECTATIONS, TEST_PIECE_MISSING, TEST_PIECE_TEXT, type ConsultState } from './model';
+import { DEFAULT_ZONE_NAMES, TP_AS_EXPECTED, TP_DAMAGE, TP_REACTION, TP_UNEVEN } from './options';
 
 export const isHindi = (language?: string | null) => /^(hindi|हिन्दी|हिंदी)/i.test((language ?? '').trim());
 
@@ -65,7 +66,31 @@ const HI: Record<string, string> = {
     'रोलर सेट से बालों में मुलायम, गोल वॉल्यूम आता है। नमी और सोने से यह कुछ दिनों में ढीला हो जाता है। नतीजा बालों की बनावट पर निर्भर करता है।',
   [FOAM_DECLINED_STATEMENT]:
     'मैं समझती/समझता हूँ कि सेटिंग फ़ोम के बिना मेरा सेट उतनी देर नहीं टिकेगा या उतना साफ़ नहीं दिखेगा। मैं इसके बिना आगे बढ़ना चुनती/चुनता हूँ।',
+  // color plan (step 08)
+  'Color plan': 'कलर प्लान',
+  'Target level': 'लक्ष्य लेवल',
+  Level: 'लेवल',
+  'Not set': 'तय नहीं',
+  'Application order': 'लगाने का क्रम',
+  'Test piece': 'टेस्ट पीस (स्ट्रैंड टेस्ट)',
+  [DEFAULT_ZONE_NAMES[0]]: 'ज़ोन 1 · जड़ें (स्कैल्प से पहला इंच)',
+  [DEFAULT_ZONE_NAMES[1]]: 'ज़ोन 2 · बीच की लंबाई',
+  [DEFAULT_ZONE_NAMES[2]]: 'ज़ोन 3 · सिरे',
+  'Roots, then mid-lengths, then ends': 'पहले जड़ें, फिर बीच की लंबाई, फिर सिरे',
+  'Mid-lengths and ends first, roots last': 'पहले बीच की लंबाई और सिरे, जड़ें आख़िर में',
+  'Mid-lengths, then ends, then roots': 'पहले बीच की लंबाई, फिर सिरे, फिर जड़ें',
+  [TEST_PIECE_TEXT[TP_AS_EXPECTED]]: 'टेस्ट स्ट्रैंड में रंग उम्मीद के मुताबिक़ हल्का हुआ।',
+  [TEST_PIECE_TEXT[TP_UNEVEN]]: 'टेस्ट स्ट्रैंड में रंग बराबर हल्का नहीं हुआ। हम फ़ॉर्मूला बदलकर फिर से टेस्ट करेंगे।',
+  [TEST_PIECE_TEXT[TP_DAMAGE]]: 'टेस्ट स्ट्रैंड को नुकसान हुआ। हम यह फ़ॉर्मूला इस्तेमाल नहीं करेंगे।',
+  [TEST_PIECE_TEXT[TP_REACTION]]: 'आपकी त्वचा या स्कैल्प पर रिएक्शन हुआ। हम यह प्रोडक्ट इस्तेमाल नहीं करेंगे।',
+  'Skipped.': 'नहीं किया गया।',
+  'Reason: ': 'कारण: ',
+  'Test piece done.': 'टेस्ट पीस हो गया।',
+  'A test piece is needed before color.': 'कलर से पहले टेस्ट पीस ज़रूरी है।',
+  'Not needed.': 'ज़रूरी नहीं।',
+  'Why: ': 'क्यों: ',
   // step 09
+  [TEST_PIECE_MISSING]: 'टेस्ट पीस ज़रूरी है। हस्ताक्षर से पहले स्टेप 06 (प्रो जाँच) पर उसका नतीजा, या उसे न करने का कारण, दर्ज करें।',
   'Screen 09 • Dual sign-off & legal lock': 'स्क्रीन 09 • दोनों के हस्ताक्षर',
   'Confidence Check': 'भरोसे की जाँच',
   'Both client and stylist confirm mutual alignment before scissors or chemicals touch hair.':

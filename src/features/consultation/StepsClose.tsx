@@ -8,12 +8,12 @@ import { ApiError, errorText } from '@/lib/api';
 import { Banner, Card, Field, Pill, Spinner, Stat, useToast } from '@/components/ui';
 import { chairGrid, consultApi, CONSENT_VERSION, removeDraft } from './data';
 import {
-  afterSigningRecord, BUCKET_TITLES, chairSeconds, detectedConflicts, fallbackBuckets, displayClientName, effectiveClientSummary, effectiveDietSuggestions, effectiveIssuesPresent,
+  afterSigningRecord, BUCKET_TITLES, chairSeconds, colorPlanOf, detectedConflicts, fallbackBuckets, displayClientName, effectiveClientSummary, effectiveDietSuggestions, effectiveIssuesPresent,
   effectiveTreatmentSuggestions, FOAM_DECLINED_STATEMENT, foamDeclined, hasMenCut, hasUploadedImages, heatOnDamagedHair, isMen, keptResolutions, localIso, parseLocal, parseServer,
-  photosSharedWithAi, rollerSetOf, stationSeconds, timerText, timerVerbose, toCaseRecord, type CaseRecord, type ChairStation, type ConsultState,
+  photosSharedWithAi, rollerSetOf, stationSeconds, TEST_PIECE_MISSING, testPieceMissing, timerText, timerVerbose, toCaseRecord, type CaseRecord, type ChairStation, type ConsultState,
 } from './model';
 import { Label, NextBar, SignaturePad, Stars, StepHead, type SignaturePadHandle } from './parts';
-import { AgreedCard, MenCutCard, RollerSetCard, WetSetNote } from './Agreed';
+import { AgreedCard, ColorPlanCard, MenCutCard, RollerSetCard, WetSetNote } from './Agreed';
 import { isHindi, starsText, trOf } from './i18n';
 import type { StepProps } from './StepsIntake';
 
@@ -24,6 +24,7 @@ export function Step08({ s, next, back }: StepProps) {
   const sum = s.bucketSummary;
   const agreed = keptResolutions(s);
   const roller = rollerSetOf(s);
+  const color = colorPlanOf(s);
   const men = isMen(s);
   const fb = fallbackBuckets(s);
   const buckets = [
@@ -91,6 +92,7 @@ export function Step08({ s, next, back }: StepProps) {
       </div>
       <AgreedCard items={agreed} tr={t} />
       {men && hasMenCut(s.menCutDetails) && <MenCutCard m={s.menCutDetails} tr={t} />}
+      {color && <ColorPlanCard plan={color} tr={t} />}
       {roller && <RollerSetCard r={roller} tr={t} />}
       <Card>
         <Label>{t('Diagnosed issues identified')}</Label>
@@ -131,9 +133,11 @@ export function Step09({ s, set, next, back }: StepProps) {
   const high = s.clientConfidence >= 4 && s.stylistConfidence >= 4;
   const t = trOf(s);
   const noFoam = foamDeclined(s);
+  const needsTestPiece = !locked && testPieceMissing(s);
 
   async function signAndLock() {
     const name = clientName.trim();
+    if (testPieceMissing(s)) return toast(t(TEST_PIECE_MISSING), true);
     if (!s.termsAccepted) return toast('Please acknowledge the consultation terms & chemical plan first.', true);
     if (!s.esignConsentAccepted) return toast('The client must agree to sign electronically.', true);
     if (noFoam && !s.rollerClientAgreed) return toast('The client must tick that they continue without setting foam.', true);
@@ -194,6 +198,7 @@ export function Step09({ s, set, next, back }: StepProps) {
           <p className="small bold">{starsText(s, s.stylistConfidence)}</p>
         </Card>
       </div>
+      {needsTestPiece && <Banner tone="danger"><span>{t(TEST_PIECE_MISSING)}</span></Banner>}
       {!high && <Banner tone="warn">{t('Rating is below 4/5. Please pause to clarify haircut length or chemistry expectations before signing.')}</Banner>}
 
       <Card>

@@ -9,8 +9,9 @@ import { dateTime, usd } from '@/lib/format';
 import { Banner, Card, Empty, ErrorState, Field, PageHeader, Pill, Section, Spinner, useToast } from '@/components/ui';
 import { consultApi } from './data';
 import {
-  BUCKET_KEYS, BUCKET_TITLES, emptyMenCut, emptyTexture, hasMenCut, hasTexture, outcomeLabel, readMenCut, readResolutions, readTexture, resolutionComplete,
-  sourceLabel, type Buckets, type CaseRecord, type Conflict, type ConflictResolution, type MenCutDetails, type Supervision, type TextureProfile,
+  BUCKET_KEYS, BUCKET_TITLES, emptyMenCut, emptyTexture, hasMenCut, hasTexture, outcomeLabel, readColorPlan, readMenCut, readResolutions, readTexture,
+  resolutionComplete, sourceLabel, testPieceText, type Buckets, type CaseRecord, type ColorZone, type Conflict, type ConflictResolution, type MenCutDetails,
+  type Supervision, type TextureProfile,
 } from './model';
 import { ConflictsField, ListField } from './ManualAnalysis';
 import { ConflictConfirm } from './Agreed';
@@ -77,7 +78,14 @@ function ReviewForm({ item }: { item: Supervision }) {
   const origCut = readMenCut(c.menCutDetails);
   const showCut = c.clientGender === 'Men' || !!origCut;
   const [cut, setCut] = useState<MenCutDetails>(() => origCut ?? emptyMenCut());
-  const productSuggestions = useProductLines(c.salonId ?? null).map(productName).filter(Boolean);
+  const salonLines = useProductLines(c.salonId ?? null);
+  const productSuggestions = salonLines.map(productName).filter(Boolean);
+  const formulaSuggestions = salonLines.filter((l) => ['COLOR', 'LIGHTENER', 'DEVELOPER'].includes(l.category)).map(productName).filter(Boolean);
+  const origColor = readColorPlan(c);
+  const [target, setTarget] = useState<number | null>(origColor?.targetLevel ?? null);
+  const [order, setOrder] = useState(origColor?.applicationOrder ?? '');
+  const [zones, setZones] = useState<ColorZone[]>(() => (origColor?.zones ?? []).map((z) => ({ ...z })));
+  const putZone = (zone: number, patch: Partial<ColorZone>) => setZones((l) => l.map((z) => (z.zone === zone ? { ...z, ...patch } : z)));
   const titles = new Set(conflicts.map((x) => x.title.trim().toLowerCase()).filter(Boolean));
   const orphans = resolutions.filter((r) => !titles.has(r.title.trim().toLowerCase()));
 
@@ -104,6 +112,12 @@ function ReviewForm({ item }: { item: Supervision }) {
     const cleanRes = resolutions.filter(resolutionComplete).map((r) => ({ ...r, agreed: r.agreed.trim() }));
     if (JSON.stringify(cleanRes) !== JSON.stringify(origResolutions)) out.conflictResolutions = cleanRes;
     if (JSON.stringify(texture) !== JSON.stringify(origTexture ?? emptyTexture()) && (hasTexture(texture) || origTexture)) out.textureProfile = texture;
+    if (origColor) {
+      const cleanZones = zones.map((z) => ({ ...z, name: z.name.trim(), formula: z.formula.trim() }));
+      if (JSON.stringify(cleanZones) !== JSON.stringify(origColor.zones)) out.colorZones = cleanZones;
+      if (target !== origColor.targetLevel) out.colorTargetLevel = target;
+      if (order !== origColor.applicationOrder) out.applicationOrder = order;
+    }
     if (showCut && JSON.stringify(cut) !== JSON.stringify(origCut ?? emptyMenCut()) && (hasMenCut(cut) || origCut)) out.menCutDetails = { ...cut, notes: cut.notes.trim() };
     return {
       id: c.id,
@@ -119,7 +133,8 @@ function ReviewForm({ item }: { item: Supervision }) {
   /** The approval payload: an AI result the supervisor changed becomes 'AI_EDITED'. */
   function approval(): Record<string, unknown> {
     const e = edited();
-    const changed = Object.keys(e).some((k) => !['id', 'notes', 'conflictResolutions', 'textureProfile', 'menCutDetails'].includes(k));
+    const answers = ['id', 'notes', 'conflictResolutions', 'textureProfile', 'menCutDetails', 'colorZones', 'colorTargetLevel', 'applicationOrder'];
+    const changed = Object.keys(e).some((k) => !answers.includes(k));
     return changed && c.analysisSource === 'AI' ? { ...e, analysisSource: 'AI_EDITED' } : e;
   }
 
@@ -185,6 +200,58 @@ function ReviewForm({ item }: { item: Supervision }) {
             </div>
           </Card>
         </Section>
+
+        {origColor && (
+          <Section title="Color plan (you can edit)">
+            <Card>
+              <div className="stack">
+                <div className="grid-2">
+                  <Field label="Target level" htmlFor="rv-target">
+                    <select id="rv-target" className="select" value={target ?? ''} onChange={(e) => setTarget(e.target.value ? Number(e.target.value) : null)}>
+                      <option value="">Not set</option>
+                      {LEVELS.map((l) => <option key={l} value={l}>Level {l}</option>)}
+                    </select>
+                  </Field>
+                  <OptionSelect id="rv-order" label="Application order" listKey="color.applicationOrder" value={order} onChange={setOrder} />
+                </div>
+                {zones.map((z) => (
+                  <div key={z.zone} className="cs-zone">
+                    <p className="bold">{z.name}</p>
+                    <div className="grid-3">
+                      <Field label="Current level" htmlFor={`rv-z${z.zone}-lvl`}>
+                        <select id={`rv-z${z.zone}-lvl`} className="select" value={z.level ?? ''} onChange={(e) => putZone(z.zone, { level: e.target.value ? Number(e.target.value) : null })}>
+                          <option value="">Not set</option>
+                          {LEVELS.map((l) => <option key={l} value={l}>Level {l}</option>)}
+                        </select>
+                      </Field>
+                      <OptionSelect id={`rv-z${z.zone}-cond`} label="Condition" listKey="color.condition" value={z.condition} onChange={(v) => putZone(z.zone, { condition: v })} />
+                      <OptionSelect id={`rv-z${z.zone}-past`} label="Past color" listKey="color.pastColor" value={z.pastColor} onChange={(v) => putZone(z.zone, { pastColor: v })} />
+                      <OptionSelect id={`rv-z${z.zone}-dev`} label="Developer" listKey="color.developer" value={z.developer} onChange={(v) => putZone(z.zone, { developer: v })} />
+                      <Field label="Processing (min)" htmlFor={`rv-z${z.zone}-min`}>
+                        <input id={`rv-z${z.zone}-min`} className="input" type="number" min={0} max={600} step={1} value={z.minutes ?? ''}
+                          onChange={(e) => {
+                            const v = e.target.value.trim();
+                            const n = Number(v);
+                            putZone(z.zone, { minutes: v === '' || !Number.isFinite(n) ? null : Math.min(600, Math.max(0, Math.round(n))) });
+                          }} />
+                      </Field>
+                    </div>
+                    <Field label="Formula" htmlFor={`rv-z${z.zone}-f`}>
+                      <input id={`rv-z${z.zone}-f`} className="input" value={z.formula} list={formulaSuggestions.length ? 'rv-color-lines' : undefined} autoComplete="off"
+                        onChange={(e) => putZone(z.zone, { formula: e.target.value })} />
+                    </Field>
+                  </div>
+                ))}
+                {formulaSuggestions.length > 0 && <datalist id="rv-color-lines">{formulaSuggestions.map((x) => <option key={x} value={x} />)}</datalist>}
+                <p className="small muted">
+                  <b>Test piece:</b> {testPieceText(origColor.testPiece).text}
+                  {origColor.testPiece?.skippedReason ? ` Reason: ${origColor.testPiece.skippedReason}` : ''}
+                  {origColor.testPiece?.reasons.length ? ` Why needed: ${origColor.testPiece.reasons.join('; ')}.` : ''} The student records the test piece.
+                </p>
+              </div>
+            </Card>
+          </Section>
+        )}
 
         {showCut && (
           <Section title="Haircut details (you can edit)">
@@ -284,6 +351,8 @@ function ReviewForm({ item }: { item: Supervision }) {
     </>
   );
 }
+
+const LEVELS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
 
 function OptionSelect({ id, label, listKey, value, onChange }: { id: string; label: string; listKey: OptionKey; value: string; onChange: (v: string) => void }) {
   const options = withChosen(useConsultOptions().labels(listKey), value);

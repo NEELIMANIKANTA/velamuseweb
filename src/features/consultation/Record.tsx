@@ -9,11 +9,11 @@ import { dateTime, usd } from '@/lib/format';
 import { Banner, Card, Empty, ErrorState, Field, Modal, PageHeader, Pill, Section, Spinner, useToast } from '@/components/ui';
 import { consultApi, loadDraft } from './data';
 import {
-  BUCKET_KEYS, displayClientName, effectiveConclusion, formattedDate, formattedTime, hasMenCut, hasTexture, readMenCut, readResolutions, readRollerSet,
-  readTexture, type CaseRecord,
+  BUCKET_KEYS, displayClientName, effectiveConclusion, formattedDate, formattedTime, hasMenCut, hasTexture, readColorPlan, readMenCut, readResolutions,
+  readRollerSet, readTexture, type CaseRecord,
 } from './model';
 import { pngSrc, RiskItem } from './parts';
-import { AgreedCard, MenCutCard, RollerSetCard } from './Agreed';
+import { AgreedCard, ColorPlanCard, MenCutCard, RollerSetCard } from './Agreed';
 import { supervisionLabel, supervisionTone } from './Hub';
 import './consult.css';
 
@@ -52,6 +52,7 @@ export default function ConsultRecord() {
   const cut = readMenCut(c.menCutDetails);
   const roller = readRollerSet(c.rollerSet);
   const texture = readTexture(c.textureProfile);
+  const color = readColorPlan(c);
 
   return (
     <>
@@ -123,6 +124,7 @@ export default function ConsultRecord() {
           )}
 
           <AgreedCard items={agreed} />
+          {color && <ColorPlanCard plan={color} staff />}
           {cut && hasMenCut(cut) && <MenCutCard m={cut} />}
           {roller && roller.planned && <RollerSetCard r={roller} />}
           {((texture && hasTexture(texture)) || c.inspirationFinish || (c.language && c.language !== 'English')) && (

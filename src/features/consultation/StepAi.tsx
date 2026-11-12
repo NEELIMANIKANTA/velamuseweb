@@ -11,7 +11,7 @@ import { usd } from '@/lib/format';
 import { Banner, Card, Field, Modal, Pill, Spinner, Switch, useToast } from '@/components/ui';
 import { consultApi, type AiStatus } from './data';
 import {
-  applyAiResults, applyApprovedResults, applyManual, applySupervision, clarityScore, effectiveClientSummary, effectiveDietSuggestions,
+  applyAiResults, applyApprovedResults, applyManual, applySupervision, clarityScore, colorPlanned, normalizeZones, testPieceOf, effectiveClientSummary, effectiveDietSuggestions,
   effectiveIssuesPresent, effectiveTreatmentSuggestions, effectiveWhatToDoToday, fieldLabel, hasPhoto, hasResults, hasUploadedImages, heatOnDamagedHair, isMen, manualFrom,
   markEdited, photosSharedWithAi, ruleConflicts, toCaseRecord, unconfirmedConflicts, unconfirmedMessage, uploadedImageCount,
   type Conflict, type ConflictResolution, type ConsultState, type ManualAnalysis, type Photo,
@@ -307,6 +307,14 @@ export function Step07({ s, set, next, back }: StepProps) {
               s.density && `Density: ${s.density}`, s.scalpHealth && `Scalp: ${s.scalpHealth}`, `Base: Level ${s.currentLevel}`,
               `Chemicals: ${s.chemicalHistory.length ? s.chemicalHistory.join('; ') : 'Virgin Hair'}`, s.stylistFormulaNotes && `Formula: ${s.stylistFormulaNotes}`,
             ]} />
+            {colorPlanned(s) && (
+              <ReviewGroup title="Color plan" items={[
+                `Target: ${s.colorTargetLevel != null ? `Level ${s.colorTargetLevel}` : 'Not set'}`,
+                ...normalizeZones(s.colorZones).map((z) => `Zone ${z.zone}: ${z.level != null ? `Level ${z.level}` : 'Level not set'}${z.pastColor ? ` • ${z.pastColor}` : ''}${z.condition ? ` • ${z.condition}` : ''}`),
+                s.applicationOrder && `Order: ${s.applicationOrder}`,
+                `Test piece: ${(() => { const tp = testPieceOf(s); return tp.result || (tp.skippedReason ? 'Skipped' : tp.required ? 'Needed' : 'Not needed'); })()}`,
+              ]} />
+            )}
           </div>
         )}
       </Card>

@@ -46,6 +46,11 @@ interface Consultation {
   conflictResolutions?: { title?: string; severity?: string; outcome?: string; agreed?: string }[] | null;
   menCutDetails?: Record<string, unknown> | null;
   rollerSet?: { planned?: boolean; foam?: string | null; expectations?: string; declinedStatement?: string; clientAgreed?: boolean } | null;
+  colorPlanned?: boolean;
+  colorTargetLevel?: number | null;
+  colorZones?: { zone?: number; name?: string; level?: number | null }[] | null;
+  applicationOrder?: string | null;
+  testPiece?: { required?: boolean; done?: boolean; result?: string; skippedReason?: string } | null;
 }
 interface SignatureRecord {
   signedAt?: string | null;
@@ -71,6 +76,30 @@ const DEMO_NAMES = new Set(['Elena Rostova', 'Marcus Sterling', 'Sophia Laurent'
 const OUTCOME: Record<string, string> = {
   RECOMMENDED: 'Agreed to the recommended plan', ALTERNATIVE: 'Chose an alternative', ACCEPTED_RISK: 'Accepts the risk',
 };
+const TEST_PIECE: Record<string, string> = {
+  'lifted as expected': 'The test strand lifted as expected.',
+  'uneven lift': 'The test strand lifted unevenly. We adjust the formula and test again.',
+  'damage or breakage': "The test strand was damaged. We won't use this formula.",
+  'skin or scalp reaction': "Your skin or scalp reacted. We won't use this product.",
+};
+
+/** The color plan in plain words: each zone's level to the target, the order, and the test piece. */
+function colorPlanLines(c: Consultation): string[] {
+  if (c.colorPlanned !== true) return [];
+  const target = typeof c.colorTargetLevel === 'number' ? c.colorTargetLevel : null;
+  const tp = c.testPiece;
+  const result = (tp?.result ?? '').trim();
+  const testPiece = tp?.skippedReason?.trim() ? `Skipped (${tp.skippedReason.trim()})`
+    : result ? TEST_PIECE[result.toLowerCase()] ?? result
+      : tp?.done ? 'Done' : tp?.required ? 'Needed before color' : 'Not needed';
+  return [
+    `Target level: ${target ?? 'Not set'}`,
+    ...(c.colorZones ?? []).filter((z) => z && z.name).map((z) =>
+      `${z.name}: ${typeof z.level === 'number' ? `level ${z.level}` : 'level not set'}${target != null ? ` → ${target}` : ''}`),
+    c.applicationOrder ? `Application order: ${c.applicationOrder}` : '',
+    `Test piece: ${testPiece}`,
+  ].filter(Boolean);
+}
 const CUT_ROWS: [string, string][] = [
   ['guardSides', 'Sides (guard)'], ['guardBack', 'Back (guard)'], ['guardTop', 'Top (guard)'], ['fadeHeight', 'Fade height'],
   ['fadeStart', 'Fade starts'], ['neckline', 'Neckline'], ['topLengthInches', 'Length on top'], ['notes', 'Notes'],
@@ -222,6 +251,8 @@ export function JourneyRecord() {
     }).filter(Boolean);
     if (rows.length) blocks.push(['Your cut', rows.join('\n')]);
   }
+  const color = colorPlanLines(c);
+  if (color.length) blocks.push(['Your color plan', color.join('\n')]);
   const roller = c.rollerSet;
   if (roller && roller.planned !== false) {
     const lines = [

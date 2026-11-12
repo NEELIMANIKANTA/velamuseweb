@@ -1,10 +1,10 @@
-// Practice mode: three built-in sample clients with prefilled intake answers. A practice consultation is a
+// Practice mode: four built-in sample clients with prefilled intake answers. A practice consultation is a
 // normal consultation marked practice: true (left out of salon analytics, never in a real client's journey).
-import { AIR_DRY_ONLY, DAMAGE_SEVERE, FINISH_HEAT, FINISH_WET } from './options';
-import { emptyMenCut, servicesFor, startState, type ConsultState, type Gender, type ServiceLite } from './model';
+import { AIR_DRY_ONLY, COND_DAMAGED, COND_POROUS, DAMAGE_SEVERE, FINISH_HEAT, FINISH_WET, PAST_BOX_DYE } from './options';
+import { emptyMenCut, emptyZones, servicesFor, startState, type ColorZone, type ConsultState, type Gender, type ServiceLite } from './model';
 
 export interface PracticeCase {
-  id: 'priya' | 'marcus' | 'aisha';
+  id: 'priya' | 'marcus' | 'aisha' | 'elena';
   name: string;
   title: string;
   summary: string;
@@ -109,9 +109,60 @@ export const PRACTICE_CASES: PracticeCase[] = [
       currentLevel: 2,
       textureProfile: { curlPattern: 'Coily (4A to 4C)', damageLevel: DAMAGE_SEVERE, heatHistory: 'Heat styles daily' },
       rollerSetSwitch: true,
+      // A soft lift on textured, previously colored hair: the rules ask for a test piece.
+      colorPlanSwitch: true,
+      colorTargetLevel: 7,
+      colorZones: zones([
+        { level: 4, condition: 'Dry', pastColor: 'Virgin (never colored)' },
+        { level: 4, condition: COND_POROUS, pastColor: 'Previously colored' },
+        { level: 4, condition: COND_DAMAGED, pastColor: 'Previously colored' },
+      ]),
+      applicationOrder: 'Mid-lengths and ends first, roots last',
+    }),
+  },
+  {
+    id: 'elena',
+    name: 'Elena',
+    title: 'Elena — box dye to blonde',
+    summary: 'Dark box dye on the mid-lengths and ends. Wants to go from level 4 to a level 9 blonde.',
+    gender: 'Women',
+    serviceWords: ['balayage', 'highlight', 'lighten', 'blonde', 'color', 'gloss'],
+    fill: (s) => ({
+      ...s,
+      transformationLevel: 4.5,
+      currentLoves: ['Current length', 'Natural thickness'],
+      selectedVibes: ['Polished', 'Bold & Edgy'],
+      dealbreakers: ['No warm brassy tones'],
+      customNotes: 'I used box dye for two years. I want to be a cool blonde for my wedding.',
+      likedFeatures: ['Glossy Finish', 'Blended Roots'],
+      dislikedFeatures: ['Ashy Grey'],
+      inspirationFinish: FINISH_HEAT,
+      stylingMinutes: 20,
+      heatToolUsage: 'Blow Dryer 2-3x / week',
+      womenWashFrequency: 'Every 2-3 Days',
+      chemicalHistory: ['Box Dark Dye (6-12 months ago)'],
+      elasticityScore: 3,
+      porosity: 'Medium',
+      density: 'Medium',
+      scalpHealth: 'Healthy / Normal',
+      currentLevel: 4,
+      textureProfile: { curlPattern: 'Wavy (2A to 2C)', damageLevel: 'Mild (some dryness or split ends)', heatHistory: 'Heat styles weekly' },
+      colorPlanSwitch: true,
+      colorTargetLevel: 9,
+      colorZones: zones([
+        { level: 4, condition: 'Healthy', pastColor: 'Virgin (never colored)' },
+        { level: 4, condition: 'Dry', pastColor: PAST_BOX_DYE },
+        { level: 4, condition: COND_POROUS, pastColor: PAST_BOX_DYE },
+      ]),
+      applicationOrder: 'Mid-lengths and ends first, roots last',
     }),
   },
 ];
+
+/** The three zones with sample answers (names come from the salon's list on step 06). */
+function zones(list: Partial<ColorZone>[]): ColorZone[] {
+  return emptyZones().map((z, i) => ({ ...z, ...list[i], zone: z.zone }));
+}
 
 function pickService(list: ServiceLite[], c: PracticeCase): ServiceLite | null {
   const shown = servicesFor(list, c.gender);
