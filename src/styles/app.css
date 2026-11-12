@@ -113,6 +113,19 @@ p { margin: 0; }
 }
 
 /* ---------- page header */
+/* Public Home (visitors): slim top bar with sign-in buttons. */
+.guest { min-height: 100vh; background: var(--ivory); }
+.guest-top { position: sticky; top: 0; z-index: 30; display: flex; align-items: center; gap: 10px; height: 64px; padding: 0 28px;
+  background: var(--ivory); border-bottom: 1px solid var(--line); }
+.guest-top a { text-decoration: none; }
+.guest-top .guest-word { font: 600 15px var(--display); letter-spacing: .18em; }
+.guest .content { padding-top: 18px; }
+@media (max-width: 640px) {
+  .guest-top { height: 58px; padding: 0 16px; }
+  .guest-top .guest-word { display: none; }
+  .guest .content { padding-bottom: 32px; }
+}
+
 /* Country code + number on one line (code picker first). */
 .phone-with-code { display: grid; grid-template-columns: minmax(118px, 132px) minmax(0, 1fr); gap: 8px; }
 .page-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; flex-wrap: wrap; margin-bottom: 22px; }

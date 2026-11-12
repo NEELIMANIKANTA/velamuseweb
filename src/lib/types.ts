@@ -119,6 +119,10 @@ export interface Booking {
   amountDue?: number | null;
   paidAt?: string | null;
   paymentExpiresAt?: string | null;
+  /** A one-visit package (packageId) or a visit paid with a set of visits (packagePurchaseId, price 0). */
+  packageId?: number | null;
+  packagePurchaseId?: number | null;
+  packageName?: string | null;
   /** Only on a new booking that is waiting for payment. */
   payment?: { required: boolean; url?: string; amount?: number; expiresAt?: string } | null;
   createdAt?: string;

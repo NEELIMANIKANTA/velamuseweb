@@ -142,9 +142,9 @@ export default function ClientBookings() {
                   booking={b}
                   salon={b.salonId != null ? salons.get(b.salonId) : undefined}
                   onCancel={() => setCancelling(b)}
-                  onReschedule={features.booking ? () => navigate(bookLink({ serviceId: b.serviceId, salonId: b.salonId, reschedule: b.bookingId })) : undefined}
+                  onReschedule={features.booking ? () => navigate(bookLink({ serviceId: b.serviceId, packageId: oneVisitPackage(b), salonId: b.salonId, reschedule: b.bookingId })) : undefined}
                   onRate={features.reviews ? () => setRating(b) : undefined}
-                  onBookAgain={features.booking ? () => navigate(bookLink({ serviceId: b.serviceId, salonId: b.salonId })) : undefined}
+                  onBookAgain={features.booking ? () => navigate(bookLink({ serviceId: b.serviceId, packageId: oneVisitPackage(b), salonId: b.salonId })) : undefined}
                   onPay={() => payNow.mutate(b)}
                   paying={payNow.isPending && payNow.variables?.bookingId === b.bookingId}
                 />
@@ -217,6 +217,9 @@ function holdUntil(iso?: string | null): string {
   return Number.isNaN(d.getTime()) ? '' : d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
 }
 
+/** The package id when this visit was a one-visit package (not a visit paid with a set of visits). */
+const oneVisitPackage = (b: Booking) => (b.packageId != null && b.packagePurchaseId == null ? b.packageId : null);
+
 function BookingCard({
   booking: b, salon, onCancel, onReschedule, onRate, onBookAgain, onPay, paying,
 }: {
@@ -235,12 +238,22 @@ function BookingCard({
         <DateBlock date={parseYmd(b.bookingDate)} dark={upcoming} />
         <div className="grow">
           <p className="bold">{b.serviceName}</p>
+          {b.packageId != null && !b.packagePurchaseId && (
+            <p className="tiny bold" style={{ color: 'var(--bronze)' }}>
+              {b.packageName && b.packageName !== b.serviceName ? `Package · ${b.packageName}` : 'One-visit package'}
+            </p>
+          )}
           <p className="small muted">{[`${time12(b.startTime)} – ${time12(b.endTime)}`, b.stylistName].filter(Boolean).join(' · ')}</p>
           {b.salonName && <p className="tiny soft">{b.salonName}</p>}
           {paidNote && <p className="tiny" style={{ color: 'var(--ok-text)', fontWeight: 700, marginTop: 2 }}>{paidNote}</p>}
         </div>
         <div style={{ textAlign: 'right', display: 'grid', gap: 4, justifyItems: 'end' }}>
-          {b.memberDiscountPercent ? (
+          {b.packagePurchaseId ? (
+            <span style={{ display: 'grid', justifyItems: 'end', maxWidth: 150 }}>
+              <span className="cl-price" style={{ color: 'var(--ok-text)' }}>Prepaid</span>
+              {b.packageName && <span className="tiny muted" style={{ overflowWrap: 'anywhere' }}>{b.packageName}</span>}
+            </span>
+          ) : b.memberDiscountPercent ? (
             <span style={{ display: 'grid', justifyItems: 'end' }}>
               {b.listPrice != null && <span className="tiny bl-strike">{usd(b.listPrice)}</span>}
               <span className="cl-price">{usd(b.price)}</span>

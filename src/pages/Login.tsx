@@ -1,12 +1,11 @@
 import { useState, type FormEvent } from 'react';
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { GoogleLogin } from '@react-oauth/google';
-import { Eye, EyeOff, Store } from 'lucide-react';
+import { Eye, EyeOff } from 'lucide-react';
 import { useAuth } from '@/lib/auth';
 import { errorText } from '@/lib/api';
 import { LEGAL } from '@/lib/legal';
 import { COUNTRY_CODES, phoneExample } from '@/features/admin/shared';
-import { useFeatures } from '@/lib/features';
 import { homePath } from '@/shell/nav';
 import { BrandMark } from '@/components/BrandMark';
 import { Banner, Field, Modal } from '@/components/ui';
@@ -72,10 +71,10 @@ export default function Login({ signUp: startSignUp = false }: { signUp?: boolea
 
       <main className="auth-form">
         <div className="auth-card">
-          <div className="row" style={{ marginBottom: 22 }}>
+          <Link to="/" className="row" style={{ marginBottom: 22, color: 'inherit', textDecoration: 'none' }} aria-label="Back to Vela Muse home">
             <BrandMark size={40} />
             <span style={{ font: '600 17px var(--display)', letterSpacing: '.18em' }}>VELA MUSE</span>
-          </div>
+          </Link>
           <h1 style={{ fontSize: 34 }}>{signUp ? 'Create your account' : 'Sign in'}</h1>
           <p className="muted" style={{ margin: '6px 0 22px' }}>
             {signUp ? 'Free for clients. Book visits and keep your hair history.' : 'Welcome back. Your role decides what you see.'}
@@ -179,7 +178,6 @@ export default function Login({ signUp: startSignUp = false }: { signUp?: boolea
               {signUp ? 'Sign in' : 'Create an account'}
             </button>
           </p>
-          <BrowseLink />
           <p className="row center small" style={{ marginTop: 18, gap: 4 }}>
             <a className="btn btn-text btn-sm" href={LEGAL.privacy} target="_blank" rel="noreferrer">Privacy</a>
             <a className="btn btn-text btn-sm" href={LEGAL.terms} target="_blank" rel="noreferrer">Terms</a>
@@ -196,16 +194,5 @@ export default function Login({ signUp: startSignUp = false }: { signUp?: boolea
         </p>
       </Modal>
     </div>
-  );
-}
-
-/** "Browse without signing in", hidden when the admin turned studio discovery off. */
-function BrowseLink() {
-  const features = useFeatures();
-  if (!features.studioDiscovery) return null;
-  return (
-    <Link to="/browse" className="btn btn-ghost btn-block" style={{ marginTop: 8 }}>
-      <Store size={18} /> Browse salons and services without signing in
-    </Link>
   );
 }

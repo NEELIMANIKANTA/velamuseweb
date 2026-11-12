@@ -2,7 +2,7 @@ import type { LucideIcon } from 'lucide-react';
 import {
   BarChart3, BookOpen, CalendarDays, ClipboardCheck, Cog, FileClock, GraduationCap, Home, LayoutDashboard, ListChecks,
   Plane, Scissors, ShieldCheck, Sparkles, Store, Sun, User as UserIcon, Users, Video, Wrench, Armchair, Eye, Building2, Bot, ListTree,
-  CreditCard, BadgeDollarSign, BadgePercent, Package, ToggleRight, TrendingUp,
+  CreditCard, BadgeDollarSign, BadgePercent, Package, ToggleRight, TrendingUp, GalleryHorizontalEnd,
 } from 'lucide-react';
 import type { Role } from '@/lib/types';
 
@@ -57,6 +57,7 @@ export const NAV: Record<Role, NavItem[]> = {
     { id: 'manager.settings', path: 'hours', label: 'Hours & chairs', icon: Cog },
     { id: 'manager.clientview', path: 'client-view', label: 'Client view', icon: Eye },
     { id: 'billing.studiomemberships', path: 'memberships', label: 'Memberships', icon: BadgePercent },
+    { id: 'content.home', path: 'home-content', label: 'Home & packages', icon: GalleryHorizontalEnd },
     { id: 'billing.plan', path: 'plan', label: 'Your plan', icon: CreditCard },
     profile,
   ],
@@ -77,6 +78,7 @@ export const NAV: Record<Role, NavItem[]> = {
     { id: 'admin.business', path: 'business', label: 'Business', icon: TrendingUp },
     { id: 'admin.payments', path: 'payments', label: 'Payments', icon: CreditCard },
     { id: 'admin.plans', path: 'plans', label: 'Plans & subscriptions', icon: BadgeDollarSign },
+    { id: 'content.home', path: 'home-content', label: 'Home & packages', icon: GalleryHorizontalEnd },
     { id: 'admin.audit', path: 'audit', label: 'Audit log', icon: FileClock },
     { id: 'admin.tools', path: 'tools', label: 'More tools', icon: Wrench },
     { id: 'manager.clientview', path: 'client-view', label: 'Client view', icon: Eye },

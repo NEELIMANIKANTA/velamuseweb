@@ -162,6 +162,11 @@ export function BookingsBoard({ mineOnly = false }: { mineOnly?: boolean }) {
                               {rest}
                             </p>
                             <PaymentPill b={b} />
+                            {b.packageName && (
+                              <span style={{ display: 'inline-block', marginTop: 4, marginLeft: 4 }}>
+                                <Pill tone={b.packagePurchaseId ? 'ok' : 'neutral'}>{b.packagePurchaseId ? `Prepaid · ${b.packageName}` : `${b.packageName === b.serviceName ? 'One-visit package' : `Package · ${b.packageName}`} · ${usd(b.price)}`}</Pill>
+                              </span>
+                            )}
                             {b.memberDiscountPercent ? (
                               <span style={{ display: 'inline-block', marginTop: 4, marginLeft: 4 }}>
                                 <Pill tone="info">Member price {usd(b.price)} · {b.memberDiscountPercent}% off</Pill>

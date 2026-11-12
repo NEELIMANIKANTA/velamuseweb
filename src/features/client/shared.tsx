@@ -29,7 +29,7 @@ let checkedPermission = false;
 const subs = new Set<() => void>();
 const emit = () => subs.forEach((f) => f());
 
-function useCoords(): Coords | null {
+export function useCoords(): Coords | null {
   return useSyncExternalStore(
     (cb) => {
       subs.add(cb);
@@ -248,9 +248,10 @@ export function statusLabel(b: Booking): string {
 }
 
 /** /app/book link with only the parameters that are set. */
-export function bookLink(p: { serviceId?: number | null; salonId?: number | null; date?: string | null; reschedule?: string | null }): string {
+export function bookLink(p: { serviceId?: number | null; packageId?: number | null; salonId?: number | null; date?: string | null; reschedule?: string | null }): string {
   const q = new URLSearchParams();
-  if (p.serviceId != null) q.set('serviceId', String(p.serviceId));
+  if (p.packageId != null) q.set('packageId', String(p.packageId));
+  else if (p.serviceId != null) q.set('serviceId', String(p.serviceId));
   if (p.salonId != null) q.set('salonId', String(p.salonId));
   if (p.date) q.set('date', p.date);
   if (p.reschedule) q.set('reschedule', p.reschedule);

@@ -15,10 +15,10 @@ export default function App() {
   return (
     <Suspense fallback={<Spinner />}>
       <Routes>
-        <Route path="/" element={<Navigate to={user ? homePath(user.activeRole) : '/login'} replace />} />
+        <Route path="/" element={user ? <Navigate to={homePath(user.activeRole)} replace /> : <Guest />} />
         <Route path="/login" element={<Login />} />
         <Route path="/signup" element={<Login signUp />} />
-        <Route path="/browse" element={<Guest />} />
+        <Route path="/browse" element={<Navigate to="/" replace />} />
         <Route path="/payment/return" element={<PaymentReturn />} />
         <Route path="/app/*" element={<AppShell />} />
         <Route path="*" element={<Navigate to="/" replace />} />

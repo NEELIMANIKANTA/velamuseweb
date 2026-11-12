@@ -1,14 +1,16 @@
-import { useMemo, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useEffect, useMemo, useState } from 'react';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { ChevronDown, ChevronRight, MapPin, Navigation, Phone, Search, SearchX, Sparkles, Star } from 'lucide-react';
+import { ChevronDown, ChevronRight, MapPin, Navigation, Phone, Search, SearchX, Sparkles, Star, Ticket } from 'lucide-react';
 import { useAuth } from '@/lib/auth';
 import { useFeatures } from '@/lib/features';
 import { minutesLabel, parseYmd, time12, usd } from '@/lib/format';
 import type { Booking, Service } from '@/lib/types';
-import { Card, DateBlock, Empty, ErrorState, Pill, Section, Spinner } from '@/components/ui';
+import { Card, DateBlock, Empty, ErrorState, Pill, Section, Spinner, useToast } from '@/components/ui';
+import { HomeCarousel, PackageRow, useMyPackages, usePublicHome } from '@/features/packages/shared';
+import type { Slide } from '@/features/packages/types';
 import {
-  QK, SalonPicker, bookingStart, directionsUrl, distanceLabel, fetchCategories, fetchMyBookings, fetchServices, isUpcoming, photoSrc, pickSalon,
+  QK, SalonPicker, bookLink, bookingStart, directionsUrl, distanceLabel, fetchCategories, fetchMyBookings, fetchServices, isUpcoming, photoSrc, pickSalon,
   priceOf, savedSalonId, telUrl, todayLabel, useAutoLocate, useSalons,
 } from './shared';
 
@@ -30,10 +32,27 @@ export default function ClientHome() {
   const [picking, setPicking] = useState(false);
   const [category, setCategory] = useState('All');
   const [search, setSearch] = useState('');
+  const [params, setParams] = useSearchParams();
+  const toast = useToast();
+
+  // Back from Stripe without buying a package.
+  useEffect(() => {
+    if (params.get('package') === 'canceled') {
+      toast("No problem, you haven't bought the package. You can buy it any time.");
+      const next = new URLSearchParams(params);
+      next.delete('package');
+      setParams(next, { replace: true });
+    }
+  }, [params, setParams, toast]);
 
   const salons = salonsQ.data ?? [];
   const salon = pickSalon(salons, chosenId, user?.salonId);
   const salonId = salon?.salonId ?? user?.salonId ?? null;
+  const homeQ = usePublicHome(salonId, !salonsQ.isLoading);
+  const slides = homeQ.data?.banners ?? [];
+  const packages = homeQ.data?.packages ?? [];
+  const mineQ = useMyPackages(user?.activeRole === 'ROLE_CLIENT');
+  const visitsLeft = (mineQ.data ?? []).filter((m) => m.status === 'ACTIVE').reduce((n, m) => n + m.visitsLeft, 0);
 
   const servicesQ = useQuery({ queryKey: QK.services(salonId), queryFn: () => fetchServices(salonId), enabled: !salonsQ.isLoading });
   const catsQ = useQuery({ queryKey: QK.categories, queryFn: fetchCategories });
@@ -60,6 +79,12 @@ export default function ClientHome() {
   }, [bookingsQ.data]);
 
   const openService = (s: Service) => navigate(`/app/services/${s.id}${salon ? `?salonId=${salon.salonId}` : ''}`);
+  const openSlide = (s: Slide) => {
+    if (s.linkType === 'SERVICE' && s.linkValue) navigate(`/app/services/${s.linkValue}${salon ? `?salonId=${salon.salonId}` : ''}`);
+    else if (s.linkType === 'PACKAGE' && s.linkValue) navigate(`/app/packages/${s.linkValue}`);
+    else if (s.linkType === 'MEMBERSHIP') navigate('/app/membership');
+    else if (s.linkType === 'BOOK') navigate(bookLink({ salonId: salon?.salonId }));
+  };
   const first = (user?.fullName ?? '').trim().split(/\s+/)[0];
   const loading = salonsQ.isLoading || servicesQ.isLoading;
 
@@ -98,6 +123,8 @@ export default function ClientHome() {
           onChange={(e) => setSearch(e.target.value)}
         />
       </div>
+
+      {!q && <HomeCarousel key={salonId ?? 0} slides={slides} onAction={openSlide} />}
 
       {loading ? (
         <Spinner />
@@ -138,6 +165,19 @@ export default function ClientHome() {
 
           {next && <NextVisit booking={next} onOpen={() => navigate('/app/bookings')} />}
 
+          {visitsLeft > 0 && (
+            <Card onClick={() => navigate('/app/membership#packages')} style={{ marginTop: 12 }}>
+              <div className="row">
+                <Ticket size={22} color="var(--bronze)" aria-hidden="true" />
+                <div className="grow">
+                  <p className="bold">My packages</p>
+                  <p className="small muted">{visitsLeft} prepaid visit{visitsLeft === 1 ? '' : 's'} left</p>
+                </div>
+                <ChevronRight size={20} aria-hidden="true" />
+              </div>
+            </Card>
+          )}
+
           {carousel.length > 0 && (
             <Section title={salon ? `Popular at ${salon.name.replace('Vela Muse ', '')}` : 'Popular now'}>
               <div className="cl-carousel">
@@ -172,6 +212,12 @@ export default function ClientHome() {
                   );
                 })}
               </div>
+            </Section>
+          )}
+
+          {packages.length > 0 && (
+            <Section title="Packages" count={packages.length}>
+              <PackageRow packages={packages} onOpen={(p) => navigate(`/app/packages/${p.id}`)} />
             </Section>
           )}
 

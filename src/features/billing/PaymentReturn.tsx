@@ -19,6 +19,13 @@ interface BookingResult {
   date?: string;
   startTime?: string;
 }
+interface PackageResult {
+  purchaseId: number;
+  packageName?: string;
+  status?: string;
+  active: boolean;
+  amount?: number | null;
+}
 interface SubResult {
   status: string;
   active: boolean;
@@ -27,7 +34,7 @@ interface SubResult {
 
 type State =
   | { kind: 'checking' }
-  | { kind: 'paid'; booking?: BookingResult; sub?: SubResult }
+  | { kind: 'paid'; booking?: BookingResult; sub?: SubResult; pkg?: PackageResult }
   | { kind: 'waiting' }
   | { kind: 'failed'; message: string };
 
@@ -38,7 +45,7 @@ export default function PaymentReturn() {
   const [params] = useSearchParams();
   const { user } = useAuth();
   const qc = useQueryClient();
-  const kind = params.get('kind') === 'booking' ? 'booking' : 'subscription';
+  const kind = params.get('kind') === 'booking' ? 'booking' : params.get('kind') === 'package' ? 'package' : 'subscription';
   const sessionId = params.get('session_id') ?? '';
   const ref = params.get('ref') ?? undefined;
   const [state, setState] = useState<State>({ kind: 'checking' });
@@ -48,7 +55,7 @@ export default function PaymentReturn() {
   const check = useCallback(async () => {
     window.clearTimeout(timer.current);
     setState({ kind: 'checking' });
-    if (!sessionId || (kind === 'booking' && !ref)) {
+    if (!sessionId || ((kind === 'booking' || kind === 'package') && !ref)) {
       setState({ kind: 'failed', message: "This link is missing the payment details. If you paid, it will show in the app shortly." });
       return;
     }
@@ -62,6 +69,17 @@ export default function PaymentReturn() {
         }
         if (r.paymentStatus === 'EXPIRED') {
           setState({ kind: 'failed', message: 'The time we held for you ran out before the payment finished, so the booking was released. Please book again.' });
+          return;
+        }
+      } else if (kind === 'package') {
+        const r = await api.post<PackageResult>('/public/payments/verify', { kind, sessionId, ref }, { auth: false });
+        if (r.active) {
+          setState({ kind: 'paid', pkg: r });
+          qc.invalidateQueries({ queryKey: ['client'] });
+          return;
+        }
+        if ((r.status ?? '').toLowerCase() === 'expired') {
+          setState({ kind: 'failed', message: 'This checkout expired before it was finished. No payment was taken.' });
           return;
         }
       } else {
@@ -95,6 +113,8 @@ export default function PaymentReturn() {
   const member = user?.activeRole === 'ROLE_CLIENT';
   const next = kind === 'booking'
     ? { to: '/app/bookings', label: 'Go to my bookings' }
+    : kind === 'package'
+      ? { to: '/app/membership#packages', label: 'Go to my packages' }
     : member
       ? { to: '/app/membership', label: 'Go to my membership' }
       : { to: '/app/plan', label: 'Go to Your plan' };
@@ -122,6 +142,17 @@ export default function PaymentReturn() {
               {state.booking.date && (<><dt>Date &amp; time</dt><dd>{shortDate(state.booking.date)}{state.booking.startTime ? ` · ${time12(state.booking.startTime)}` : ''}</dd></>)}
               {state.booking.salonName && (<><dt>Studio</dt><dd>{state.booking.salonName}</dd></>)}
               {state.booking.amount != null && (<><dt>Paid</dt><dd>{money(state.booking.amount)}</dd></>)}
+            </dl>
+          </>
+        )}
+        {state.kind === 'paid' && state.pkg && (
+          <>
+            <span className="icon ok"><CheckCircle2 size={32} aria-hidden="true" /></span>
+            <h1 style={{ fontSize: 24 }}>Your package is ready</h1>
+            <p className="muted">Book each visit from My packages or when you book a service. There's nothing more to pay for those visits.</p>
+            <dl>
+              {state.pkg.packageName && (<><dt>Package</dt><dd>{state.pkg.packageName}</dd></>)}
+              {state.pkg.amount != null && (<><dt>Paid</dt><dd>{money(state.pkg.amount)}</dd></>)}
             </dl>
           </>
         )}

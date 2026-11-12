@@ -1,9 +1,10 @@
 import { useEffect } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { BadgePercent, ExternalLink, Store } from 'lucide-react';
 import { api, errorText } from '@/lib/api';
 import { Banner, Card, Empty, ErrorState, PageHeader, Pill, Section, Spinner, useToast } from '@/components/ui';
+import { MyPackageCard, NoPackagesYet, useMyPackages } from '@/features/packages/shared';
 import { TickList, perksOf, priceLabel, sellerLabel, subStatus, useBillingMe } from './shared';
 import type { MemberPerks, Plan, Sub } from './types';
 import './billing.css';
@@ -16,6 +17,17 @@ export default function Membership() {
   const toast = useToast();
   const [params, setParams] = useSearchParams();
   const me = useBillingMe();
+  const navigate = useNavigate();
+  const location = useLocation();
+  const pkgs = useMyPackages();
+  const myPackages = [...(pkgs.data ?? [])].sort((a, b) => Number(b.status === 'ACTIVE') - Number(a.status === 'ACTIVE'));
+
+  // /app/membership#packages (from Home, a package page or after buying) scrolls to the packages.
+  useEffect(() => {
+    if (location.hash === '#packages' && pkgs.data && !me.isLoading) {
+      window.requestAnimationFrame(() => document.getElementById('packages')?.scrollIntoView({ block: 'start' }));
+    }
+  }, [location.hash, pkgs.data, me.isLoading]);
 
   useEffect(() => {
     if (params.get('checkout') === 'canceled') {
@@ -50,7 +62,7 @@ export default function Membership() {
       <PageHeader
         eyebrow="Your perks"
         title="Membership"
-        sub="Memberships are optional. Members get perks like money off services or no deposit when booking."
+        sub="Memberships are optional. Members get perks like money off services or no deposit when booking. Your prepaid packages are here too."
       />
       {me.isLoading ? <Spinner /> : me.error ? (
         <ErrorState error={errorText(me.error)} onRetry={() => me.refetch()} />
@@ -114,6 +126,26 @@ export default function Membership() {
           ) : null}
         </div>
       )}
+
+      <div id="packages" style={{ marginTop: 28, scrollMarginTop: 16 }}>
+        <Section title="My packages" count={pkgs.data ? myPackages.length : undefined}>
+          {pkgs.isLoading ? <Spinner /> : pkgs.error ? (
+            <ErrorState error={errorText(pkgs.error)} onRetry={() => pkgs.refetch()} />
+          ) : myPackages.length === 0 ? (
+            <NoPackagesYet />
+          ) : (
+            <div className="pk-mine-grid">
+              {myPackages.map((m) => (
+                <MyPackageCard
+                  key={m.id}
+                  m={m}
+                  onBook={(serviceId) => navigate(`/app/book?serviceId=${serviceId}${m.salonId != null ? `&salonId=${m.salonId}` : ''}`)}
+                />
+              ))}
+            </div>
+          )}
+        </Section>
+      </div>
     </div>
   );
 }
