@@ -9,7 +9,7 @@ import type { Booking, Service } from '@/lib/types';
 import { Card, DateBlock, Empty, ErrorState, Pill, Section, Spinner } from '@/components/ui';
 import {
   QK, SalonPicker, bookingStart, directionsUrl, distanceLabel, fetchCategories, fetchMyBookings, fetchServices, isUpcoming, photoSrc, pickSalon,
-  priceOf, savedSalonId, telUrl, todayLabel, useSalons,
+  priceOf, savedSalonId, telUrl, todayLabel, useAutoLocate, useSalons,
 } from './shared';
 
 function greeting(): string {
@@ -22,6 +22,7 @@ export default function ClientHome() {
   const { user } = useAuth();
   const navigate = useNavigate();
   const salonsQ = useSalons();
+  useAutoLocate();
   const features = useFeatures();
   const discovery = features.studioDiscovery;
   const reviews = features.reviews;
@@ -185,14 +186,27 @@ export default function ClientHome() {
           {services.length === 0 && (
             <Empty icon={<Sparkles size={40} />} title="No services at this studio yet" message="Try another studio." />
           )}
-          {shownCats.map((c) => {
-            const list = services.filter((s) => s.category === c);
-            return (
-              <Section key={c} title={c} count={list.length}>
-                <ServiceGrid services={list} onOpen={openService} showRating={reviews} />
+          {category === 'All' ? (
+            services.length > 0 && (
+              <Section title="All services" count={services.length}>
+                <ServiceGrid
+                  services={cats.flatMap((c) => services.filter((s) => s.category === c))}
+                  onOpen={openService}
+                  showRating={reviews}
+                  showCategory
+                />
               </Section>
-            );
-          })}
+            )
+          ) : (
+            shownCats.map((c) => {
+              const list = services.filter((s) => s.category === c);
+              return (
+                <Section key={c} title={c} count={list.length}>
+                  <ServiceGrid services={list} onOpen={openService} showRating={reviews} />
+                </Section>
+              );
+            })
+          )}
         </>
       )}
 
@@ -226,7 +240,17 @@ function NextVisit({ booking, onOpen }: { booking: Booking; onOpen: () => void }
   );
 }
 
-export function ServiceGrid({ services, onOpen, showRating = true }: { services: Service[]; onOpen: (s: Service) => void; showRating?: boolean }) {
+export function ServiceGrid({
+  services,
+  onOpen,
+  showRating = true,
+  showCategory = false,
+}: {
+  services: Service[];
+  onOpen: (s: Service) => void;
+  showRating?: boolean;
+  showCategory?: boolean;
+}) {
   return (
     <div className="cl-grid">
       {services.map((s) => {
@@ -238,6 +262,7 @@ export function ServiceGrid({ services, onOpen, showRating = true }: { services:
               {s.discountPrice != null && <Pill tone="ok">Offer</Pill>}
             </span>
             <span className="body">
+              {showCategory && <span className="cl-svc-cat">{s.category}</span>}
               <span className="name">{s.name}</span>
               <span className="small muted">{minutesLabel(s.durationMinutes)}</span>
               <span className="row" style={{ gap: 6 }}>

@@ -181,6 +181,8 @@ export default function BookVisit() {
         clientName: null,
         clientPhone: null,
         notes: notes.trim() || null,
+        // The server frees the old time and sends one "Booking rescheduled" message.
+        rescheduleOf: rescheduleId,
       });
       // Waiting for payment: keep the visit being moved until the new one is paid for.
       if (b.payment?.required) return b;

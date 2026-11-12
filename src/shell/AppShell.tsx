@@ -79,7 +79,7 @@ export default function AppShell() {
           <Avatar name={user.fullName} url={user.avatarUrl} size={36} />
           <span className="grow">
             <span className="name ellipsis" style={{ display: 'block' }}>{user.fullName}</span>
-            <span className="role">{ROLE_LABEL[user.activeRole]}</span>
+            {(user.activeRole !== 'ROLE_CLIENT' || user.roles.length > 1) && <span className="role">{ROLE_LABEL[user.activeRole]}</span>}
           </span>
           {user.roles.length > 1 && <ChevronDown size={16} color="#CDBFAE" />}
         </button>

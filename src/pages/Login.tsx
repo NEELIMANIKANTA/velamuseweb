@@ -5,6 +5,7 @@ import { Eye, EyeOff, Store } from 'lucide-react';
 import { useAuth } from '@/lib/auth';
 import { errorText } from '@/lib/api';
 import { LEGAL } from '@/lib/legal';
+import { COUNTRY_CODES, phoneExample } from '@/features/admin/shared';
 import { useFeatures } from '@/lib/features';
 import { homePath } from '@/shell/nav';
 import { BrandMark } from '@/components/BrandMark';
@@ -22,6 +23,7 @@ export default function Login({ signUp: startSignUp = false }: { signUp?: boolea
   const [password, setPassword] = useState('');
   const [fullName, setFullName] = useState('');
   const [phone, setPhone] = useState('');
+  const [phoneCode, setPhoneCode] = useState('+1');
   const [show, setShow] = useState(false);
   const [remember, setRemember] = useState(true);
   const [agree, setAgree] = useState(false);
@@ -43,7 +45,7 @@ export default function Login({ signUp: startSignUp = false }: { signUp?: boolea
     }
     setBusy(true);
     try {
-      const u = signUp ? await register({ fullName, email, password, phone }) : await login(email, password, remember);
+      const u = signUp ? await register({ fullName, email, password, phone, countryCode: phoneCode }) : await login(email, password, remember);
       done(u.activeRole);
     } catch (err) {
       setError(errorText(err));
@@ -90,8 +92,14 @@ export default function Login({ signUp: startSignUp = false }: { signUp?: boolea
               <input id="email" className="input" type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} required />
             </Field>
             {signUp && (
-              <Field label="Mobile number (optional)" htmlFor="phone" hint="US number, e.g. (415) 555-0134">
-                <input id="phone" className="input" type="tel" autoComplete="tel" value={phone} onChange={(e) => setPhone(e.target.value)} />
+              <Field label="Mobile number (optional)" htmlFor="phone">
+                <div className="phone-with-code">
+                  <select className="select" aria-label="Country code" value={phoneCode} onChange={(e) => setPhoneCode(e.target.value)}>
+                    {COUNTRY_CODES.map((c) => <option key={c.code} value={c.code}>{c.name}</option>)}
+                  </select>
+                  <input id="phone" className="input" type="tel" autoComplete="tel-national" placeholder={phoneExample(phoneCode)} value={phone}
+                    onChange={(e) => setPhone(e.target.value)} />
+                </div>
               </Field>
             )}
             <Field label="Password" htmlFor="password">

@@ -73,6 +73,34 @@ function locateIfAllowed() {
   }
 }
 
+let askedOnHome = false;
+
+/**
+ * On the client's Home: find the nearest studio automatically. Uses location right away when already allowed,
+ * asks once per visit when the browser hasn't asked yet, and never asks again after the person said no.
+ */
+export function useAutoLocate() {
+  useEffect(() => {
+    if (askedOnHome || coords) return;
+    askedOnHome = true;
+    checkedPermission = true;
+    try {
+      if (!navigator.permissions?.query) {
+        void locate();
+        return;
+      }
+      navigator.permissions
+        .query({ name: 'geolocation' as PermissionName })
+        .then((s) => {
+          if (s.state !== 'denied') void locate();
+        })
+        .catch(() => void locate());
+    } catch {
+      /* no geolocation */
+    }
+  }, []);
+}
+
 /** Active salons, nearest first when location is allowed (otherwise without distance). */
 export function useSalons() {
   const c = useCoords();

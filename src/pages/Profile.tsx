@@ -13,6 +13,7 @@ import { LEGAL } from '@/lib/legal';
 import type { Device, User } from '@/lib/types';
 import { Avatar, Banner, Card, Field, Modal, PageHeader, Pill, Section, Segmented, Switch, useToast } from '@/components/ui';
 import { RoleSwitcher } from '@/shell/AppShell';
+import { COUNTRY_CODES, phoneExample } from '@/features/admin/shared';
 
 export default function ProfilePage() {
   const { user, logout } = useAuth();
@@ -204,14 +205,16 @@ function Appearance() {
   );
 }
 
-interface Messaging { phone?: string | null; reminders: boolean; offers: boolean; consentAt?: string | null }
+interface Messaging { phone?: string | null; countryCode?: string | null; reminders: boolean; offers: boolean; consentAt?: string | null }
 
 function TextMessages() {
   const qc = useQueryClient();
   const toast = useToast();
   const q = useQuery({ queryKey: ['messaging'], queryFn: () => api.get<Messaging>('/me/messaging') });
   const [phone, setPhone] = useState('');
+  const [code, setCode] = useState('+1');
   useEffect(() => setPhone(q.data?.phone ?? ''), [q.data?.phone]);
+  useEffect(() => setCode(q.data?.countryCode || '+1'), [q.data?.countryCode]);
   const save = useMutation({
     mutationFn: (body: Partial<Messaging>) => api.put<Messaging>('/me/messaging', body),
     onSuccess: (d) => {
@@ -221,8 +224,9 @@ function TextMessages() {
     onError: (e) => toast(errorText(e), true),
   });
   const m = q.data;
-  const phoneChanged = phone.trim() !== (m?.phone ?? '');
-  const toggle = (key: 'reminders' | 'offers', v: boolean) => save.mutate({ ...(phoneChanged ? { phone: phone.trim() } : {}), [key]: v });
+  const phoneChanged = phone.trim() !== (m?.phone ?? '') || code !== (m?.countryCode || '+1');
+  const numberBody = { phone: phone.trim(), countryCode: code };
+  const toggle = (key: 'reminders' | 'offers', v: boolean) => save.mutate({ ...(phoneChanged ? numberBody : {}), [key]: v });
   return (
     <Card>
       <div className="row"><MessageSquare size={18} /><p className="bold">Text messages</p></div>
@@ -230,10 +234,17 @@ function TextMessages() {
       <div className="row" style={{ alignItems: 'flex-end' }}>
         <div className="grow">
           <Field label="Mobile number" htmlFor="sms-phone">
-            <input id="sms-phone" className="input" type="tel" placeholder="(415) 555-0134" value={phone} onChange={(e) => setPhone(e.target.value)} />
+            <div className="phone-with-code">
+              <select className="select" aria-label="Country code" value={code} onChange={(e) => setCode(e.target.value)}>
+                {!COUNTRY_CODES.some((c) => c.code === code) && <option value={code}>{code}</option>}
+                {COUNTRY_CODES.map((c) => <option key={c.code} value={c.code}>{c.name}</option>)}
+              </select>
+              <input id="sms-phone" className="input" type="tel" autoComplete="tel-national" placeholder={phoneExample(code)} value={phone}
+                onChange={(e) => setPhone(e.target.value)} />
+            </div>
           </Field>
         </div>
-        <button className="btn btn-ghost" disabled={!phoneChanged || save.isPending} onClick={() => save.mutate({ phone: phone.trim() })}>Save</button>
+        <button className="btn btn-ghost" disabled={!phoneChanged || save.isPending} onClick={() => save.mutate(numberBody)}>Save</button>
       </div>
       {[
         { key: 'reminders' as const, title: 'Appointment reminders',
