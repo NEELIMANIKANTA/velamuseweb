@@ -5,6 +5,7 @@ import { Plus, Save, Trash2 } from 'lucide-react';
 import { Card, Field } from '@/components/ui';
 import { BUCKET_KEYS, BUCKET_TITLES, SEVERITIES, type Conflict, type ConflictResolution, type ManualAnalysis } from './model';
 import { ConflictConfirm } from './Agreed';
+import { PlantNote } from './PlantNote';
 
 /** Editable list of short texts: one box per item, remove buttons, and an Add button. */
 export function ListField({ id, label, hint, items, onChange, addLabel, placeholder, multiline, suggestions }: {
@@ -148,7 +149,9 @@ export function ManualAnalysisForm({ value, onChange, onSave, onCancel, editingA
           <h3 className="cs-ma-h" id="ma-h3">Findings and home care</h3>
           <ListField id="ma-issues" label="Issues present" items={v.issuesPresent} onChange={(issuesPresent) => put({ issuesPresent })} addLabel="Add an issue" multiline />
           <ListField id="ma-treat" label="At-home treatments" items={v.treatmentSuggestions} onChange={(treatmentSuggestions) => put({ treatmentSuggestions })} addLabel="Add a treatment" multiline />
-          <ListField id="ma-diet" label="Food and nutrition advice" items={v.dietSuggestions} onChange={(dietSuggestions) => put({ dietSuggestions })} addLabel="Add advice" multiline />
+          <ListField id="ma-diet" label="Food and nutrition advice" items={v.dietSuggestions} onChange={(dietSuggestions) => put({ dietSuggestions })} addLabel="Add advice" multiline
+            placeholder="e.g. Lentils and tofu for plant protein" />
+          <PlantNote items={v.dietSuggestions} />
         </section>
 
         <section className="stack" aria-labelledby="ma-h4">

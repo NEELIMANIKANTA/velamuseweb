@@ -98,7 +98,7 @@ export function Step08({ s, next, back }: StepProps) {
         <Label>{t('Diagnosed issues identified')}</Label>
         <ul className="cs-bullets small">{effectiveIssuesPresent(s).map((x, i) => <li key={i}>{x}</li>)}</ul>
         <hr className="sep" />
-        <Label>{t('Trichology food & nutritional suggestions')}</Label>
+        <Label>{t('Plant-based food & nutrition suggestions')}</Label>
         <ul className="cs-bullets small">{effectiveDietSuggestions(s).map((x, i) => <li key={i}>{x}</li>)}</ul>
         <hr className="sep" />
         <Label>{t('Prescribed at-home treatments & care protocol')}</Label>

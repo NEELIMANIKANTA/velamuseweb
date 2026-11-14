@@ -7,6 +7,7 @@ import {
   AIR_DRY_ONLY, COND_DAMAGED, COND_FRAGILE, COND_OVER_PROCESSED, COND_POROUS, DAMAGE_MODERATE, DAMAGE_SEVERE, DEFAULT_ZONE_NAMES, FINISH_HEAT, PAST_BOX_DYE, PAST_HENNA, TP_AS_EXPECTED,
   TP_DAMAGE, TP_REACTION, TP_UNEVEN,
 } from './options';
+import { defaultPlantDiet, plantBasedOnly } from './plantBased';
 
 export interface Conflict {
   title: string;
@@ -1197,21 +1198,10 @@ export function baseClientSummary(s: ConsultState): string {
   return `Today we are executing your personalized ${s.serviceCategory} with bond protection to maintain healthy strand elasticity, paired with an easy home-care routine.`;
 }
 
+/** Food advice is always plant-based (the built-in list too); see plantBased.ts. */
 export function effectiveDietSuggestions(s: ConsultState): string[] {
   if (s.aiDietSuggestions.length || handWritten(s)) return s.aiDietSuggestions;
-  return isMen(s)
-    ? [
-        'Pumpkin seeds, oysters & lean meat (Zinc & Iron to support follicle anchoring & DHT balance)',
-        'Eggs, salmon & legumes (Biotin & Keratin-synthesizing amino acids)',
-        'Omega-3 fatty acids (flaxseeds, walnuts) to soothe scalp sweat inflammation',
-        'Hydration: Minimum 2.5L water daily to maintain follicle cellular health',
-      ]
-    : [
-        'Eggs, salmon, berries & Greek yogurt (Protein & Biotin for cortex tensile rebuild)',
-        'Spinach, lentils & pumpkin seeds (Iron & Zinc to oxygenate hair roots)',
-        'Avocados, walnuts & chia seeds (Omega-3 fatty acids for lipid envelope barrier)',
-        'Citrus fruits & bell peppers (Vitamin C for collagen synthesis and iron absorption)',
-      ];
+  return defaultPlantDiet(s.language, isMen(s));
 }
 
 export function effectiveTreatmentSuggestions(s: ConsultState): string[] {
@@ -1672,7 +1662,7 @@ export function applyAiResults(s: ConsultState, json: Record<string, unknown>): 
     bucketSummary: buckets,
     aiIssuesPresent: issues ?? s.aiIssuesPresent,
     aiWhatToDoToday: whatToDo,
-    aiDietSuggestions: diet ?? s.aiDietSuggestions,
+    aiDietSuggestions: diet ? plantBasedOnly(diet, s.language).items : s.aiDietSuggestions,
     aiTreatmentSuggestions: treatments ?? s.aiTreatmentSuggestions,
     aiClientSummary: clientSummary || s.aiClientSummary,
     analysisSource: 'AI',

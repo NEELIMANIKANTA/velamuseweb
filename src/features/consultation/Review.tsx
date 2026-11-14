@@ -19,6 +19,7 @@ import { useConsultOptions, withChosen, type OptionKey } from './options';
 import { productName, useProductLines } from './productLines';
 import { SendBackModal } from './Supervision';
 import './consult.css';
+import { PlantNote } from './PlantNote';
 
 export default function ConsultReview() {
   const { id = '' } = useParams();
@@ -323,6 +324,7 @@ function ReviewForm({ item }: { item: Supervision }) {
               <ListField id="rv-issues" label="Issues present" items={issues} onChange={setIssues} addLabel="Add an issue" multiline />
               <ListField id="rv-treat" label="At-home treatments" items={treatments} onChange={setTreatments} addLabel="Add a treatment" multiline />
               <ListField id="rv-diet" label="Food and nutrition advice" items={diet} onChange={setDiet} addLabel="Add advice" multiline />
+              <PlantNote items={diet} />
             </div>
           </Card>
         </Section>

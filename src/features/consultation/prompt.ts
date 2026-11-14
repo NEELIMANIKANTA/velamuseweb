@@ -3,6 +3,7 @@ import {
   colorLift, colorPlanOf, hairIntegrityConflicts, hasMenCut, hasPhoto, hasTexture, isMen, photosSharedWithAi, rollerSetOf, uploadedImageCount, type ConsultState,
 } from './model';
 import { categoryLabel, type ProductLine } from './productLines';
+import { animalFoodIn } from './plantBased';
 
 export function buildDynamicPrompt(s: ConsultState, customInstruction?: string, productLines: ProductLine[] = []): string {
   const men = isMen(s);
@@ -84,6 +85,16 @@ CLIENT LANGUAGE: ${language.toUpperCase()}
 - Keep every JSON key exactly in English as shown. Keep "severity" as "Critical", "Warning" or "Notice". Brand and product names stay as they are.
 `;
 
+  // The client's own words from step 2: the AI must see (and answer) them.
+  const notes = s.customNotes.trim();
+  const clientNotesBlock = notes
+    ? `
+CLIENT'S OWN WORDS (notes for the stylist; address them directly where relevant):
+"${notes.replace(/"/g, "'")}"
+`
+    : '';
+  const askedAnimalFoods = notes !== '' && animalFoodIn(notes) !== null;
+
   const genderSpecificIntake = men
     ? `
 MEN'S GROOMING & BARBER PROFILE:
@@ -164,7 +175,7 @@ CLIENT PROFILE:
 ${s.inspirationRefs?.length ? `- Inspiration references chosen with the client (names only; you only see photos that are attached): ${s.inspirationRefs.map((r) => (r.kind === 'LOOK' ? `"${r.title}" (style gallery look)` : "a photo from the client's own board")).join('; ')}
 ` : ''}
 ${photoContextBlock}
-${genderSpecificIntake}${menCutBlock}
+${genderSpecificIntake}${menCutBlock}${clientNotesBlock}
 PHYSICAL STRAND & SCALP ASSESSMENT:
 - Cuticle Porosity: ${s.porosity || 'Not specified'}
 - Hair Density: ${s.density || 'Not specified'}
@@ -178,11 +189,18 @@ CLARITY & USER-UNDERSTANDING GUIDELINES:
 - Avoid ungrounded jargon: explain technical terms simply (e.g. explain porosity as how well hair holds moisture; explain cuticle as the hair's protective outer shield).
 - Provide a clear, cohesive 2-3 sentence executive summary ("consultationSummary") at the end to give client and stylist complete alignment.
 
+PLANT-BASED NUTRITION RULE (Vela Muse values, always applies):
+- Every "foodAndDietSuggestions" item must be 100% plant-based and cruelty-free: fruits, vegetables, leafy greens, legumes, whole grains, nuts and seeds.
+- Never suggest meat, poultry, fish, seafood, fish oil, eggs, dairy (milk, yogurt, cheese, butter, ghee, paneer, whey), honey, gelatin, bone broth or animal collagen.
+- Use plant sources: protein from lentils, chickpeas, beans, tofu, tempeh, edamame and quinoa; zinc from pumpkin seeds, hemp seeds, cashews and chickpeas; iron from spinach, lentils and beans eaten with vitamin C (citrus, bell peppers); biotin from almonds, sunflower seeds, sweet potato and avocado; omega-3 from ground flaxseed, chia, walnuts or algae oil.
+- Vitamin B12 does not come reliably from plants: suggest fortified plant milks or cereals, or a vegan B12 supplement. Vitamin D: safe sunlight, fortified foods, or a vegan (lichen-based) D3 supplement.
+- Present supplements as optional, to check with a doctor first.
+${askedAnimalFoods ? '- This client mentioned animal foods in their own words. The FIRST "foodAndDietSuggestions" item must kindly say that Vela Muse nutrition is plant-based and that the items below give the same nutrients from plants. Do not name the animal foods.\n' : ''}
 TASK:
 ${taskPhotoInstruction}
 2. Formulate diagnostic findings: Identify all current hair/scalp issues present with clear, client-friendly explanations.
 3. Determine what to do today in chair (actionable salon formula, clipper/cut technique, chemical safeguard).
-4. Provide trichologist food & nutrition suggestions (Biotin, Zinc, Protein, Vitamin D3, Omega-3, Iron, hydration).
+4. Provide trichologist food & nutrition suggestions (Protein, Zinc, Iron, Biotin, Omega-3, Vitamin B12, Vitamin D, hydration), following the PLANT-BASED NUTRITION RULE above.
 5. Prescribe at-home clinical treatments (bonding masks, scalp balancing serums, washing routine).
 6. Provide an Executive Consultation Summary: Write 2-3 clear sentences in plain ${language} summarizing the hair diagnosis, today's service execution, and the expected outcome for client peace of mind.
 7. Evaluate feasibility score (0-100%) and detect any chemical/lifestyle conflicts.
@@ -196,9 +214,10 @@ ${taskPhotoInstruction}
   ],
   "whatToDoToday": "Precise step-by-step service execution plan for the stylist today in the salon...",
   "foodAndDietSuggestions": [
-    "Dietary protein (eggs, fish, legumes) for keratin bond synthesis",
-    "Biotin and Zinc (pumpkin seeds, spinach) to strengthen follicle anchoring",
-    "Omega-3 fatty acids and Vitamin D3 to soothe scalp inflammation"
+    "Lentils, chickpeas and tofu (plant protein) for keratin bond synthesis",
+    "Pumpkin seeds and spinach with citrus (zinc and iron) to strengthen follicle anchoring",
+    "Ground flaxseed, chia and walnuts (plant omega-3) to soothe scalp inflammation",
+    "Fortified plant milk or a vegan B12 supplement, since low B12 can cause shedding"
   ],
   "treatmentSuggestions": [
     "Weekly acidic bonding deep repair mask for 10 minutes",

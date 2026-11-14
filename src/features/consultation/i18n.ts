@@ -5,6 +5,7 @@ import {
   HAIR_INTEGRITY_NOT_EXPLAINED, HAIR_INTEGRITY_FRAGILE_TITLE, HAIR_INTEGRITY_OVER_TITLE, OUTCOMES, ROLLER_EXPECTATIONS, TEST_PIECE_MISSING, TEST_PIECE_TEXT, type ConsultState,
 } from './model';
 import { COND_FRAGILE, COND_OVER_PROCESSED, DEFAULT_ZONE_NAMES, TP_AS_EXPECTED, TP_DAMAGE, TP_REACTION, TP_UNEVEN } from './options';
+import { langCode, type LangCode } from './lang';
 
 const HI: Record<string, string> = {
   // step 08
@@ -35,7 +36,7 @@ const HI: Record<string, string> = {
   'Prioritizes strand integrity and chemical safety': 'बालों की मज़बूती और केमिकल सुरक्षा पहले',
   'Transparent agreement agreed before service begins': 'सेवा शुरू होने से पहले साफ़ सहमति',
   'Diagnosed issues identified': 'बालों में पाई गई समस्याएँ',
-  'Trichology food & nutritional suggestions': 'खान-पान के सुझाव',
+  'Plant-based food & nutrition suggestions': 'पौधों पर आधारित खान-पान के सुझाव',
   'Prescribed at-home treatments & care protocol': 'घर पर देखभाल और ट्रीटमेंट',
   'Prescribed salon products:': 'सुझाए गए सैलून प्रोडक्ट:',
   'Next: Dual Confidence Sign-Off': 'आगे: भरोसे की पुष्टि और हस्ताक्षर',
@@ -170,7 +171,7 @@ const FR: Record<string, string> = {
   'Prioritizes strand integrity and chemical safety': 'La santé du cheveu et la sécurité des produits d’abord',
   'Transparent agreement agreed before service begins': 'Un accord clair avant de commencer',
   'Diagnosed issues identified': 'Ce que nous avons observé',
-  'Trichology food & nutritional suggestions': 'Conseils alimentaires',
+  'Plant-based food & nutrition suggestions': 'Conseils alimentaires végétaux',
   'Prescribed at-home treatments & care protocol': 'Soins et traitements à la maison',
   'Prescribed salon products:': 'Produits conseillés :',
   'Next: Dual Confidence Sign-Off': 'Suivant : confirmation et signatures',
@@ -305,7 +306,7 @@ const ES: Record<string, string> = {
   'Prioritizes strand integrity and chemical safety': 'Primero la salud del cabello y la seguridad de los productos',
   'Transparent agreement agreed before service begins': 'Un acuerdo claro antes de empezar',
   'Diagnosed issues identified': 'Lo que hemos observado',
-  'Trichology food & nutritional suggestions': 'Consejos de alimentación',
+  'Plant-based food & nutrition suggestions': 'Consejos de alimentación vegetal',
   'Prescribed at-home treatments & care protocol': 'Tratamientos y cuidados en casa',
   'Prescribed salon products:': 'Productos recomendados:',
   'Next: Dual Confidence Sign-Off': 'Siguiente: confirmación y firmas',
@@ -413,17 +414,7 @@ const ES: Record<string, string> = {
 
 export type Tr = (en: string) => string;
 
-/** Languages with translated client-facing labels; anything else shows English. */
-export type LangCode = 'en' | 'hi' | 'fr' | 'es';
-
-/** The consultation language as a code: the intake list says English, Hindi, Spanish or French (native names work too). */
-export function langCode(language?: string | null): LangCode {
-  const l = (language ?? '').trim();
-  if (/^(hindi|हिन्दी|हिंदी)/i.test(l)) return 'hi';
-  if (/^(french|fran[çc]ais)/i.test(l)) return 'fr';
-  if (/^(spanish|espa[ñn]ol|castellano)/i.test(l)) return 'es';
-  return 'en';
-}
+export { langCode, type LangCode };
 
 export const isHindi = (language?: string | null) => langCode(language) === 'hi';
 /** The consultation's labels are translated (not English). */

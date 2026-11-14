@@ -1,5 +1,5 @@
 // Step 07: photo-AI consent, Clarity AI analysis, risks, safety rules, stylist edits and student approval.
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import {
   AlertTriangle, ChevronDown, ChevronUp, ClipboardCheck, Copy, Info, KeyRound, Package, PenLine, Pencil, RefreshCw, ShieldCheck, Sparkles, Stethoscope, Utensils,
@@ -21,6 +21,8 @@ import { ConflictConfirm, WetSetNote } from './Agreed';
 import { productName, useProductLines } from './productLines';
 import { jpegSrc, Label, NextBar, RiskItem, StepHead } from './parts';
 import { buildDynamicPrompt } from './prompt';
+import { plantPresets } from './plantBased';
+import { PlantNote } from './PlantNote';
 import type { StepProps } from './StepsIntake';
 
 /** One analysis at a time per consultation (also stops React's dev double-run from calling the AI twice). */
@@ -449,8 +451,8 @@ export function Step07({ s, set, next, back }: StepProps) {
                   <dt>Maintenance</dt><dd>{s.maintenanceCycle || '—'}</dd>
                 </dl>
               </Card>
-              <ListCard icon={<Utensils size={18} />} title="Food & nutrition suggestions" sub="Internal nutrition & vitamins to reinforce follicle health"
-                tag={s.isDietEditedByStylist || source === 'MANUAL' ? 'STYLIST EDITED' : 'NUTRITION'} items={effectiveDietSuggestions(s)} onEdit={editable ? () => setEdit('diet') : undefined} editLabel="Edit Food & Diet Suggestions" />
+              <ListCard icon={<Utensils size={18} />} title="Food & nutrition suggestions" sub="Plant-based nutrition & vitamins to reinforce follicle health"
+                tag={s.isDietEditedByStylist || source === 'MANUAL' ? 'STYLIST EDITED' : 'PLANT-BASED 🌱'} items={effectiveDietSuggestions(s)} onEdit={editable ? () => setEdit('diet') : undefined} editLabel="Edit Food & Diet Suggestions" />
               <ListCard icon={<Leaf size={18} />} title="Prescribed at-home treatments & care" sub="Prescribed clinical routine to sustain results between visits"
                 tag={s.isTreatmentEditedByStylist || source === 'MANUAL' ? 'STYLIST PRESCRIBED' : 'AT-HOME'} items={effectiveTreatmentSuggestions(s)} onEdit={editable ? () => setEdit('treat') : undefined} editLabel="Edit Prescribed Treatments" />
               {wetSet && <WetSetNote />}
@@ -568,11 +570,11 @@ export function Step07({ s, set, next, back }: StepProps) {
           onSave={(list) => { set((x) => markEdited({ ...x, aiIssuesPresent: list, isIssuesEditedByStylist: true })); toast('Diagnosed issues updated by stylist!'); }} />
       )}
       {edit === 'diet' && (
-        <ListEditor title="Edit Food & Nutrition Advice" sub="Tailor holistic follicle nutrition advice for the guest" currentLabel="Current nutrition suggestions (tap ✕ to remove)"
+        <ListEditor title="Edit Food & Nutrition Advice" sub="Tailor plant-based follicle nutrition advice for the guest" currentLabel="Current nutrition suggestions (tap ✕ to remove)"
           emptyText="No nutrition tips selected. Add custom items or choose presets below." placeholder="Add nutrition recommendation..." saveLabel="Save Stylist Nutrition Plan"
           initial={effectiveDietSuggestions(s)}
-          presets={men ? ['Pumpkin seeds & oysters (Zinc & Iron for follicle anchoring)', 'Eggs & Greek yogurt (Biotin & Keratin amino acid synthesis)', 'Omega-3 fatty acids (salmon, walnuts) to calm scalp sweat inflammation', 'Hydration: Minimum 2.5L clean water daily for root cellular elasticity']
-            : ['Eggs, salmon & berries (High protein & antioxidants for tensile rebuild)', 'Spinach & lentils (Iron & Zinc to boost follicle root oxygenation)', 'Avocados, walnuts & chia seeds (Omega-3 for lipid envelope protection)', 'Citrus fruits & bell peppers (Vitamin C for collagen synthesis)']}
+          presets={plantPresets(men)}
+          footer={(list) => <PlantNote items={list} />}
           onClose={() => setEdit(null)}
           onSave={(list) => { set((x) => markEdited({ ...x, aiDietSuggestions: list, isDietEditedByStylist: true })); toast('Food & nutrition plan updated by stylist!'); }} />
       )}
@@ -647,6 +649,8 @@ function ListCard(props: { icon: React.ReactNode; title: string; sub: string; ta
 function ListEditor(p: {
   title: string; sub: string; currentLabel: string; emptyText: string; placeholder: string; saveLabel: string;
   initial: string[]; presets: string[]; onClose: () => void; onSave: (list: string[]) => void;
+  /** Extra content under the list (e.g. the plant-based reminder). */
+  footer?: (list: string[]) => ReactNode;
 }) {
   const [list, setList] = useState<string[]>(p.initial);
   const [add, setAdd] = useState('');
@@ -680,6 +684,7 @@ function ListEditor(p: {
           onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); push(); } }} />
         <button className="btn btn-ghost btn-sm" onClick={push}>Add</button>
       </div>
+      {p.footer?.(add.trim() ? [...list, add] : list)}
       <p className="cs-label" style={{ marginTop: 14 }}>Quick presets (tap to add)</p>
       <div className="chips">
         {p.presets.map((x) => (
