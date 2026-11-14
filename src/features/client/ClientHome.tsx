@@ -1,11 +1,11 @@
 import { useEffect, useMemo, useState } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { ChevronDown, ChevronRight, MapPin, Navigation, Phone, Search, SearchX, Sparkles, Star, Ticket } from 'lucide-react';
+import { ChevronDown, ChevronRight, Images, MapPin, Navigation, Phone, Search, SearchX, Sparkles, Star, Ticket } from 'lucide-react';
 import { useAuth } from '@/lib/auth';
 import { useFeatures } from '@/lib/features';
 import { minutesLabel, parseYmd, time12, usd } from '@/lib/format';
-import type { Booking, Service } from '@/lib/types';
+import type { Booking, Salon, Service } from '@/lib/types';
 import { Card, DateBlock, Empty, ErrorState, Pill, Section, Spinner, useToast } from '@/components/ui';
 import { HomeCarousel, PackageRow, useMyPackages, usePublicHome } from '@/features/packages/shared';
 import type { Slide } from '@/features/packages/types';
@@ -90,39 +90,14 @@ export default function ClientHome() {
 
   return (
     <>
-      <header className="page-head" style={{ marginBottom: 0 }}>
-        <div style={{ minWidth: 0, width: '100%' }}>
-          <h1>{greeting()}{first ? `, ${first}` : ''}</h1>
-          {discovery ? (
-            <button className="cl-salon-line" onClick={() => salons.length && setPicking(true)} aria-label="Choose a studio">
-              <MapPin size={18} aria-hidden="true" />
-              <span>
-                {salon
-                  ? `${salon.distanceMiles != null ? 'Near you: ' : ''}${salon.name}${distanceLabel(salon) ? ` · ${distanceLabel(salon)}` : ''}`
-                  : 'Choose a studio'}
-              </span>
-              <ChevronDown size={18} aria-hidden="true" />
-            </button>
-          ) : salon ? (
-            <p className="cl-salon-line" style={{ cursor: 'default' }}>
-              <MapPin size={18} aria-hidden="true" />
-              <span>{salon.name}</span>
-            </p>
-          ) : null}
-        </div>
-      </header>
-
-      <div className="cl-search">
-        <Search size={18} />
-        <input
-          className="input"
-          type="search"
-          aria-label="Search services"
-          placeholder="Search haircut, color, blowout…"
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-        />
-      </div>
+      <HomeBar
+        title={`${greeting()}${first ? `, ${first}` : ''}`}
+        salon={salon}
+        canPick={discovery && salons.length > 0}
+        onPick={() => setPicking(true)}
+        search={search}
+        onSearch={setSearch}
+      />
 
       {!q && <HomeCarousel key={salonId ?? 0} slides={slides} onAction={openSlide} />}
 
@@ -136,32 +111,7 @@ export default function ClientHome() {
         </Section>
       ) : (
         <>
-          {salon && (
-            <div className="hero cl-hero">
-              <div className="row between wrap" style={{ gap: 8 }}>
-                <span className="label">{discovery && salon.distanceMiles != null ? `Your nearest studio · ${distanceLabel(salon)}` : 'Your studio'}</span>
-                <Pill tone={salon.openNow ? 'ok' : 'neutral'}>{salon.openNow ? 'Open now' : 'Closed now'}</Pill>
-              </div>
-              <h2 style={{ fontSize: 24, marginTop: 8 }}>{salon.name}</h2>
-              {salon.address && <p className="muted small" style={{ marginTop: 4 }}>{salon.address}</p>}
-              <p className="muted small" style={{ marginTop: 2 }}>{todayLabel(salon)}</p>
-              <div className="row wrap" style={{ marginTop: 14, gap: 8 }}>
-                <a className="btn btn-gold btn-sm" href={directionsUrl(salon)} target="_blank" rel="noreferrer">
-                  <Navigation size={16} /> Directions
-                </a>
-                {telUrl(salon.phone) && (
-                  <a className="btn btn-ghost btn-sm" href={telUrl(salon.phone)!}>
-                    <Phone size={16} /> Call
-                  </a>
-                )}
-                {discovery && salons.length > 1 && (
-                  <button className="btn btn-text btn-sm" onClick={() => setPicking(true)}>
-                    Change studio
-                  </button>
-                )}
-              </div>
-            </div>
-          )}
+          {salon && <StudioLine salon={salon} />}
 
           {next && <NextVisit booking={next} onOpen={() => navigate('/app/bookings')} />}
 
@@ -177,6 +127,17 @@ export default function ClientHome() {
               </div>
             </Card>
           )}
+
+          <Card onClick={() => navigate('/app/inspiration')} style={{ marginTop: 12 }}>
+            <div className="row">
+              <Images size={22} color="var(--bronze)" aria-hidden="true" />
+              <div className="grow">
+                <p className="bold">My inspiration</p>
+                <p className="small muted">Save looks and photos. Your stylist sees them at your consultation.</p>
+              </div>
+              <ChevronRight size={20} aria-hidden="true" />
+            </div>
+          </Card>
 
           {carousel.length > 0 && (
             <Section title={salon ? `Popular at ${salon.name.replace('Vela Muse ', '')}` : 'Popular now'}>
@@ -267,6 +228,66 @@ export default function ClientHome() {
         }}
       />
     </>
+  );
+}
+
+/** Greeting, studio (tap to change) and search on one row; wraps to two lines on phones. */
+export function HomeBar({
+  title, salon, canPick, onPick, search, onSearch,
+}: {
+  title: string;
+  salon: Salon | null;
+  canPick: boolean;
+  onPick: () => void;
+  search: string;
+  onSearch: (v: string) => void;
+}) {
+  const where = salon ? `${salon.name}${distanceLabel(salon) ? ` · ${distanceLabel(salon)}` : ''}` : 'Choose a studio';
+  return (
+    <header className="cl-topbar">
+      <h1 className="cl-hello">{title}</h1>
+      {canPick ? (
+        <button type="button" className="cl-loc" onClick={onPick} aria-label={`Studio: ${where}. Change studio`}>
+          <MapPin size={17} aria-hidden="true" />
+          <span>{where}</span>
+          <ChevronDown size={16} aria-hidden="true" />
+        </button>
+      ) : salon ? (
+        <span className="cl-loc" style={{ cursor: 'default' }}>
+          <MapPin size={17} aria-hidden="true" />
+          <span>{salon.name}</span>
+        </span>
+      ) : null}
+      <div className="cl-search">
+        <Search size={18} />
+        <input className="input" type="search" aria-label="Search services" placeholder="Search haircut, color, blowout…"
+          value={search} onChange={(e) => onSearch(e.target.value)} />
+      </div>
+    </header>
+  );
+}
+
+/** The chosen studio in one slim line: open now, today's hours, address, and quick actions. */
+export function StudioLine({ salon, bookTo }: { salon: Salon; bookTo?: string }) {
+  return (
+    <div className={`cl-studio${bookTo ? ' has-book' : ''}`}>
+      <div className="cl-studio-info">
+        <Pill tone={salon.openNow ? 'ok' : 'neutral'}>{salon.openNow ? 'Open now' : 'Closed now'}</Pill>
+        <span className="small cl-studio-hours">{todayLabel(salon).replace(/^Open now · /, '')}</span>
+        {salon.address && <span className="small muted cl-studio-addr">{salon.address}</span>}
+      </div>
+      <div className="cl-studio-actions">
+        {bookTo && <Link to={bookTo} className="btn btn-gold btn-sm">Book a visit</Link>}
+        <a className="btn btn-ghost btn-sm" href={directionsUrl(salon)} target="_blank" rel="noreferrer" aria-label={`Directions to ${salon.name}`}>
+          <Navigation size={15} aria-hidden="true" /> <span className="lbl">Directions</span>
+        </a>
+        {telUrl(salon.phone) && (
+          <a className="btn btn-ghost btn-sm" href={telUrl(salon.phone)!} aria-label={`Call ${salon.name}`}>
+            <Phone size={15} aria-hidden="true" /> <span className="lbl">Call</span>
+          </a>
+        )}
+      </div>
+    </div>
   );
 }
 

@@ -1,6 +1,6 @@
 // Port of ConsultationAiService.buildDynamicPrompt: the app builds the prompt, the server adds the key.
 import {
-  colorLift, colorPlanOf, hasMenCut, hasPhoto, hasTexture, isMen, photosSharedWithAi, rollerSetOf, uploadedImageCount, type ConsultState,
+  colorLift, colorPlanOf, hairIntegrityConflicts, hasMenCut, hasPhoto, hasTexture, isMen, photosSharedWithAi, rollerSetOf, uploadedImageCount, type ConsultState,
 } from './model';
 import { categoryLabel, type ProductLine } from './productLines';
 
@@ -49,13 +49,21 @@ ROLLER SET / WET SET PLANNED:
       : tp.skippedReason
         ? `Skipped. Reason: ${tp.skippedReason}`
         : tp.required ? 'Required but not done yet' : 'Not required';
+  const integrity = color?.hairIntegrity ?? null;
+  const integrityBlock = integrity
+    ? `
+- HAIR INTEGRITY WARNING (the stylist judged these zones compromised; no porosity test is needed to act on it):
+${hairIntegrityConflicts(integrity).map((c) => `  - ${c.title} (${c.severity}): ${c.desc} Safer plan: ${c.action}`).join('\n')}
+  - The stylist ${color?.hairIntegrityAck ? 'explained this risk to the client and they agreed on the plan' : 'has NOT yet confirmed explaining this risk to the client'}.
+  - Respect this in every recommendation: do NOT suggest lightener, high-lift or permanent color on a fragile zone today; on an over-processed zone suggest only deposit-only color or a gloss with a bond builder, a trim of damaged ends, or postponing. Include it in "detectedConflicts" and explain it simply in the client summary.`
+    : '';
   const colorBlock = color
     ? `
 COLOR PLAN BY ZONE (Zone 1 = roots, the first inch from the scalp, where scalp heat makes color develop faster; Zone 2 = mid-lengths; Zone 3 = ends, the oldest and most porous):
 - Target level: ${color.targetLevel != null ? `Level ${color.targetLevel}` : 'Not specified'}${lift != null ? ` (lift of ${lift} level${lift === 1 ? '' : 's'} from the lowest zone)` : ''}
 ${color.zones.map((z) => `- ${z.name}: current level ${z.level ?? 'not specified'}; condition ${z.condition || 'not specified'}; past color ${z.pastColor || 'not specified'}; stylist formula ${z.formula || 'none yet'}; developer ${z.developer || 'not specified'}; processing ${z.minutes != null ? `${z.minutes} minutes` : 'not specified'}`).join('\n')}
 - Application order: ${color.applicationOrder || 'Not specified'}
-- Test piece (strand test): ${testPieceLine}${tp?.reasons.length ? `. Why it is needed: ${tp.reasons.join('; ')}` : ''}
+- Test piece (strand test): ${testPieceLine}${tp?.reasons.length ? `. Why it is needed: ${tp.reasons.join('; ')}` : ''}${integrityBlock}
 - In "agreedFormula", give the formula for EACH zone separately ("Zone 1: ...; Zone 2: ...; Zone 3: ...") with developer and processing time, then the application order.${lines.length ? " Use ONLY the salon's product lines listed below." : ''}
 - If a test piece is required and has no good result yet, say it must be done before color and flag it as a conflict.
 `
@@ -153,7 +161,8 @@ CLIENT PROFILE:
 - Liked Inspiration Tags: ${s.likedFeatures.join(', ')}
 - Disliked Inspiration Tags: ${s.dislikedFeatures.join(', ')}
 - Inspiration Photo Finish: ${s.inspirationFinish || 'Not specified'}
-
+${s.inspirationRefs?.length ? `- Inspiration references chosen with the client (names only; you only see photos that are attached): ${s.inspirationRefs.map((r) => (r.kind === 'LOOK' ? `"${r.title}" (style gallery look)` : "a photo from the client's own board")).join('; ')}
+` : ''}
 ${photoContextBlock}
 ${genderSpecificIntake}${menCutBlock}
 PHYSICAL STRAND & SCALP ASSESSMENT:

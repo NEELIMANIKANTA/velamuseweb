@@ -1,7 +1,7 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Camera, Eye, EyeOff, Gift, ImageOff, Images, Minus, Pencil, Plus, Search, Ticket, Trash2, Users } from 'lucide-react';
+import { Eye, EyeOff, Gift, Images, Minus, Pencil, Plus, Search, Ticket, Trash2, Users } from 'lucide-react';
 import { api, errorText } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { minutesLabel, today, usd, ymd } from '@/lib/format';
@@ -14,8 +14,10 @@ import {
   PQK, PackageCard, SlideView, buttonLabel, dayLabel, kindLabel, purchaseStatus, safeUrl, studioLabel, validLabel,
 } from './shared';
 import type { Holder, LinkType, PackageKind, Pkg, Slide } from './types';
+import { PicturePicker, StudioField } from './pickers';
+import { StylesTab } from './StyleGalleryTab';
 
-type Tab = 'carousel' | 'packages';
+type Tab = 'carousel' | 'packages' | 'styles';
 
 /** Admin + manager "Home & packages": the picture slides at the top of Home and the service packages clients can book or buy. */
 export default function HomeContent() {
@@ -23,7 +25,8 @@ export default function HomeContent() {
   const isAdmin = user?.activeRole === 'ROLE_ADMIN';
   const mySalonId = isAdmin ? null : user?.salonId ?? null;
   const [params, setParams] = useSearchParams();
-  const tab: Tab = params.get('tab') === 'packages' ? 'packages' : 'carousel';
+  const tabParam = params.get('tab');
+  const tab: Tab = tabParam === 'packages' || tabParam === 'styles' ? tabParam : 'carousel';
   // Admin only: null = every studio's items, else one studio (plus the every-studio ones).
   const [filter, setFilter] = useState<number | null>(null);
   const salons = useQuery({ queryKey: ['staff', 'salons'], queryFn: () => api.get<Salon[]>('/catalog/salons'), enabled: isAdmin });
@@ -34,8 +37,8 @@ export default function HomeContent() {
   }
   const setTab = (t: Tab) => {
     const next = new URLSearchParams(params);
-    if (t === 'packages') next.set('tab', 'packages');
-    else next.delete('tab');
+    if (t === 'carousel') next.delete('tab');
+    else next.set('tab', t);
     setParams(next, { replace: true });
   };
   const ctx: Ctx = { isAdmin, mySalonId, filter, salons: salons.data ?? [] };
@@ -46,15 +49,15 @@ export default function HomeContent() {
         eyebrow={isAdmin ? 'All studios' : user.salonName ?? 'Your studio'}
         title="Home & packages"
         sub={isAdmin
-          ? "Picture slides at the top of clients' Home, and service packages they can book or buy. Choose one studio or all studios for each."
-          : "Picture slides at the top of your clients' Home, and service packages they can book or buy at your studio."}
+          ? "Picture slides at the top of clients' Home, service packages they can book or buy, and looks for the style gallery. Choose one studio or all studios for each."
+          : "Picture slides at the top of your clients' Home, service packages they can book or buy at your studio, and looks for the style gallery."}
       />
       <div className="row wrap between pk-tabs" style={{ gap: 10 }}>
         <Segmented<Tab>
           label="Show"
           value={tab}
           onChange={setTab}
-          options={[{ value: 'carousel', label: 'Carousel' }, { value: 'packages', label: 'Packages' }]}
+          options={[{ value: 'carousel', label: 'Carousel' }, { value: 'packages', label: 'Packages' }, { value: 'styles', label: 'Style gallery' }]}
         />
         {isAdmin && (
           <label className="row small" style={{ gap: 8 }} htmlFor="hc-filter">
@@ -67,12 +70,12 @@ export default function HomeContent() {
           </label>
         )}
       </div>
-      {tab === 'carousel' ? <SlidesTab ctx={ctx} /> : <PackagesTab ctx={ctx} />}
+      {tab === 'carousel' ? <SlidesTab ctx={ctx} /> : tab === 'packages' ? <PackagesTab ctx={ctx} /> : <StylesTab ctx={ctx} />}
     </div>
   );
 }
 
-interface Ctx {
+export interface Ctx {
   isAdmin: boolean;
   mySalonId: number | null;
   filter: number | null;
@@ -95,63 +98,6 @@ function usePickableServices(salonId: number | null) {
         .filter((s) => s.active && s.stylistId == null && (salonId == null ? s.salonId == null : s.salonId == null || s.salonId === salonId))
         .sort((a, b) => a.category.localeCompare(b.category) || a.name.localeCompare(b.name)),
   });
-}
-
-/** Studio picker for admins: "All studios" or one. */
-function StudioField({ value, onChange, salons, id, hint }: { value: number | null; onChange: (v: number | null) => void; salons: Salon[]; id: string; hint: string }) {
-  return (
-    <Field label="Studio" htmlFor={id} hint={hint}>
-      <select id={id} className="select" value={value ?? ''} onChange={(e) => onChange(e.target.value ? Number(e.target.value) : null)}>
-        <option value="">All studios</option>
-        {salons.map((s) => <option key={s.salonId} value={s.salonId}>{s.name}</option>)}
-      </select>
-    </Field>
-  );
-}
-
-/** Picture upload with a preview (JPEG, PNG or WebP up to 5 MB). */
-function PicturePicker({ value, onChange, onBusy, label = 'Picture' }: { value: string | null; onChange: (url: string | null) => void; onBusy: (b: boolean) => void; label?: string }) {
-  const toast = useToast();
-  const file = useRef<HTMLInputElement>(null);
-  const [uploading, setUploading] = useState(false);
-  async function upload(f: File) {
-    if (f.size > 5 * 1024 * 1024) return toast('This picture is larger than 5 MB. Please pick a smaller one.', true);
-    const form = new FormData();
-    form.append('file', f);
-    setUploading(true);
-    onBusy(true);
-    try {
-      const r = await api.upload<{ url: string }>('/catalog/images', form);
-      onChange(r.url);
-    } catch (e) {
-      toast(errorText(e), true);
-    } finally {
-      setUploading(false);
-      onBusy(false);
-    }
-  }
-  return (
-    <div className="field">
-      <span className="label">{label}</span>
-      <div className="pk-photo-pick">
-        <Thumb url={value} w={120} h={72} label={value ? 'Picture' : undefined} />
-        <div className="stack" style={{ gap: 6 }}>
-          <div className="row wrap" style={{ gap: 6 }}>
-            <button type="button" className="btn btn-ghost btn-sm" disabled={uploading} onClick={() => file.current?.click()}>
-              <Camera size={16} /> {uploading ? 'Uploading…' : value ? 'Change picture' : 'Add picture'}
-            </button>
-            {value && <button type="button" className="btn btn-text btn-sm" onClick={() => onChange(null)}><ImageOff size={16} /> Remove</button>}
-          </div>
-          <span className="tiny muted">JPEG, PNG or WebP, up to 5 MB. Wide pictures look best.</span>
-        </div>
-      </div>
-      <input ref={file} type="file" accept="image/jpeg,image/png,image/webp" hidden onChange={(e) => {
-        const f = e.target.files?.[0];
-        e.target.value = '';
-        if (f) void upload(f);
-      }} />
-    </div>
-  );
 }
 
 // ================================================================== carousel

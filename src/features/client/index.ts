@@ -4,8 +4,9 @@ import ClientBookings from './ClientBookings';
 import ClientJourney, { JourneyRecord } from './Journey';
 import BookVisit from './BookVisit';
 import ServiceDetail from './ServiceDetail';
+import Inspiration from './Inspiration';
 
-export { ClientHome, ClientBookings, ClientJourney };
+export { ClientHome, ClientBookings, ClientJourney, Inspiration };
 
 export const routes: FeatureRoute[] = [
   { path: 'book', Component: BookVisit },

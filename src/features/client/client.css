@@ -11,6 +11,42 @@
 .cl-search svg { position: absolute; left: 14px; top: 50%; transform: translateY(-50%); color: var(--soft); pointer-events: none; }
 .cl-search .input { padding-left: 42px; }
 
+/* Home top row: greeting · studio · search (wraps on phones) */
+.cl-topbar { display: flex; align-items: center; gap: 10px 12px; flex-wrap: wrap; margin: 4px 0 12px; }
+.cl-hello { font-size: clamp(24px, 2.6vw, 30px); line-height: 1.15; margin: 0; white-space: nowrap; }
+.cl-loc { display: inline-flex; align-items: center; gap: 6px; height: 44px; max-width: 320px; min-width: 0; padding: 0 14px;
+  border: 1px solid var(--line); border-radius: 999px; background: var(--card); color: var(--bronze); font: 700 14px var(--ui);
+  cursor: pointer; flex: 0 1 auto; }
+.cl-loc:hover { border-color: var(--champagne); }
+.cl-loc span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cl-topbar .cl-search { flex: 1 1 260px; min-width: 0; margin: 0; }
+.cl-topbar .cl-search .input { height: 44px; border-radius: 999px; }
+@media (max-width: 640px) {
+  /* Phones: greeting on its own line, then studio and search side by side. */
+  .cl-hello { font-size: 24px; flex-basis: 100%; white-space: normal; }
+  .cl-loc { height: 42px; max-width: 46%; padding: 0 12px; font-size: 13px; }
+  .cl-topbar .cl-search { flex: 1 1 0; }
+  .cl-topbar .cl-search .input { height: 42px; }
+}
+
+/* The chosen studio in one slim line */
+.cl-studio { display: flex; align-items: center; justify-content: space-between; gap: 10px 16px; flex-wrap: wrap; margin-bottom: 6px;
+  padding: 10px 14px; border: 1px solid var(--line); border-radius: 16px; background: var(--card); }
+.cl-studio-info { display: flex; align-items: center; gap: 10px; min-width: 0; flex: 1 1 280px; }
+.cl-studio-addr { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.cl-studio-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+@media (max-width: 640px) {
+  /* Phones: one line, address left out (Directions opens it), icon-only buttons. */
+  .cl-studio { flex-wrap: nowrap; padding: 8px 10px 8px 12px; }
+  .cl-studio-info { flex: 1 1 auto; gap: 8px; }
+  .cl-studio-addr { display: none; }
+  .cl-studio-hours { white-space: nowrap; }
+  .cl-studio.has-book .cl-studio-hours { display: none; }
+  .cl-studio-actions { flex-wrap: nowrap; gap: 6px; }
+  .cl-studio-actions .btn-ghost { width: 38px; height: 38px; padding: 0; justify-content: center; }
+  .cl-studio-actions .btn-ghost .lbl { display: none; }
+}
+
 /* Hero studio card */
 .cl-hero .btn-ghost { color: #F5EFE7; border-color: rgba(255, 255, 255, .35); }
 .cl-hero .btn-text { color: #F5EFE7; }

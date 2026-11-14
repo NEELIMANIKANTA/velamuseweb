@@ -147,3 +147,8 @@
 .cs-zone h3 { margin: 0; }
 .cs-tp-need { border: 1.5px solid var(--warn); background: var(--warn-bg); }
 .cs-tp-need > .bold { color: var(--warn-text); }
+
+/* Hair integrity warning (step 06): over-processed or fragile zones. */
+.cs-integrity { display: grid; gap: 10px; padding: 12px 14px; border: 1.5px solid var(--danger); border-radius: 12px; background: var(--danger-bg); color: var(--ink); }
+.cs-integrity > .bold { color: var(--danger-text); }
+.cs-integrity .cs-integrity-ack { padding: 10px 12px; border-radius: 10px; background: var(--card); border: 1px solid var(--line); }

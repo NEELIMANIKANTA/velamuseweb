@@ -1,9 +1,9 @@
 // Conflicts confirmed with the client ("What we agreed"), the men's cut card, the roller set card and the
 // wet-set note: edited on step 07 and shown on step 08, the signed record and the supervisor review.
-import { CheckCircle2, Droplets, FlaskConical, Handshake, MessageSquareWarning, Palette, Scissors } from 'lucide-react';
+import { CheckCircle2, Droplets, FlaskConical, Handshake, MessageSquareWarning, Palette, Scissors, ShieldAlert } from 'lucide-react';
 import { Card, Pill, type Tone } from '@/components/ui';
 import {
-  OUTCOMES, menCutRows, outcomeLabel, resolutionComplete, resolutionFor, needsConfirm, severityTone, testPieceText,
+  HAIR_INTEGRITY_CLIENT_FRAGILE, HAIR_INTEGRITY_CLIENT_OVER, HAIR_INTEGRITY_EXPLAINED, HAIR_INTEGRITY_NOT_EXPLAINED, OUTCOMES, menCutRows, outcomeLabel, resolutionComplete, resolutionFor, needsConfirm, severityTone, testPieceText,
   type ColorPlan, type Conflict, type ConflictResolution, type MenCutDetails, type ResolutionOutcome, type RollerSet,
 } from './model';
 import type { Tr } from './i18n';
@@ -72,7 +72,7 @@ export function AgreedCard({ items, tr = ident }: { items: ConflictResolution[];
           return (
             <div key={`${r.title}-${i}`} className={`cs-risk ${tone}`}>
               <div className="row between wrap" style={{ alignItems: 'flex-start' }}>
-                <p className="bold" style={{ minWidth: 0 }}>{r.title}</p>
+                <p className="bold" style={{ minWidth: 0 }}>{tr(r.title)}</p>
                 <Pill tone={(r.outcome === 'ACCEPTED_RISK' ? 'warn' : 'ok') as Tone}>{tr(outcomeLabel(r.outcome))}</Pill>
               </div>
               {r.agreed.trim() && <p className="small" style={{ marginTop: 6 }}><b>{tr('What was agreed')}:</b> {r.agreed}</p>}
@@ -171,6 +171,28 @@ export function ColorPlanCard({ plan, tr = ident, staff }: { plan: ColorPlan; tr
           )}
         </dd>
       </dl>
+      {plan.hairIntegrity && <HairIntegrityNote plan={plan} tr={tr} />}
     </Card>
+  );
+}
+
+/** The hair integrity warning under the color plan: which zones, what it means, and that the risk was explained. */
+function HairIntegrityNote({ plan, tr }: { plan: ColorPlan; tr: Tr }) {
+  const h = plan.hairIntegrity;
+  if (!h) return null;
+  const flagged = plan.zones.filter((z) => h.overProcessed.includes(z.zone) || h.fragile.includes(z.zone));
+  return (
+    <div className="banner danger cs-integrity-note" role="note" style={{ marginTop: 12 }}>
+      <ShieldAlert size={18} aria-hidden="true" />
+      <div className="stack" style={{ gap: 4, minWidth: 0 }}>
+        <p className="bold">{tr('Hair integrity warning')}</p>
+        {flagged.map((z) => <p key={z.zone} className="small"><b>{tr(z.name)}:</b> {tr(z.condition)}</p>)}
+        {h.fragile.length > 0 && <p className="small">{tr(HAIR_INTEGRITY_CLIENT_FRAGILE)}</p>}
+        {h.overProcessed.length > 0 && <p className="small">{tr(HAIR_INTEGRITY_CLIENT_OVER)}</p>}
+        <p className="small bold" style={{ color: plan.hairIntegrityAck ? 'var(--ok-text)' : undefined }}>
+          {plan.hairIntegrityAck ? <><CheckCircle2 size={13} aria-hidden="true" /> {tr(HAIR_INTEGRITY_EXPLAINED)}</> : tr(HAIR_INTEGRITY_NOT_EXPLAINED)}
+        </p>
+      </div>
+    </div>
   );
 }

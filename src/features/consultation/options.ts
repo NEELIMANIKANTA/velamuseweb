@@ -35,6 +35,9 @@ export const PAST_HENNA = 'Henna or metallic dye';
 export const PAST_LIGHTENED = 'Previously lightened';
 export const COND_POROUS = 'Porous';
 export const COND_DAMAGED = 'Damaged';
+/** Hair integrity (step 06): the zone may not take more chemical work. */
+export const COND_OVER_PROCESSED = 'Over-processed';
+export const COND_FRAGILE = 'Fragile (breakage risk)';
 export const TP_AS_EXPECTED = 'Lifted as expected';
 export const TP_UNEVEN = 'Uneven lift';
 export const TP_DAMAGE = 'Damage or breakage';
@@ -91,7 +94,7 @@ export const DEFAULT_OPTIONS = {
   'texture.heatHistory': L('Rarely uses heat', 'Heat styles weekly', 'Heat styles daily', 'Recent heat damage'),
   'color.zoneNames': L(...DEFAULT_ZONE_NAMES),
   'color.pastColor': L('Virgin (never colored)', 'Previously colored', PAST_LIGHTENED, PAST_BOX_DYE, PAST_HENNA),
-  'color.condition': L('Healthy', 'Dry', COND_POROUS, COND_DAMAGED),
+  'color.condition': L('Healthy', 'Dry', COND_POROUS, COND_DAMAGED, COND_OVER_PROCESSED, COND_FRAGILE),
   'color.developer': L('10 vol', '20 vol', '30 vol', '40 vol'),
   'color.applicationOrder': L('Roots, then mid-lengths, then ends', 'Mid-lengths and ends first, roots last', 'Mid-lengths, then ends, then roots'),
   'color.testPieceResult': L(TP_AS_EXPECTED, TP_UNEVEN, TP_DAMAGE, TP_REACTION),

@@ -1,19 +1,21 @@
 // Steps 01–06: start, vision, inspiration photos, lifestyle, hair history, hands-on assessment.
 import { useQuery } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
-import { AlertTriangle, BadgeCheck, Camera, CheckCircle2, Circle, Copy, FlaskConical, Image as ImageIcon, Pencil, RefreshCw, ThumbsDown, ThumbsUp, Trash2, X } from 'lucide-react';
+import { AlertTriangle, BadgeCheck, Camera, CheckCircle2, Circle, Copy, FlaskConical, Image as ImageIcon, Pencil, RefreshCw, ShieldAlert, ThumbsDown, ThumbsUp, Trash2, X } from 'lucide-react';
 import { errorText } from '@/lib/api';
 import { usd } from '@/lib/format';
 import { Avatar, Field, Modal, Pill, Switch, useToast } from '@/components/ui';
 import { consultApi, type Updater } from './data';
 import {
   audienceMatches, colorAuto, colorLift, colorPlanned, displayClientName, displayClientSubtitle, effectivePrice, emptyTestPiece, FOAM_DECLINED_STATEMENT,
+  HAIR_INTEGRITY_ACK, HAIR_INTEGRITY_FRAGILE_ACTION, HAIR_INTEGRITY_OVER_ACTION, HAIR_INTEGRITY_SIGNS, hairIntegrityOf, zonesText,
   heatOnDamagedHair, isMen, normalizeZones, rollerSetAuto, rollerSetPlanned, ROLLER_EXPECTATIONS, servicesFor, setGender, testPieceOf, uploadedImageCount,
   type ColorZone, type ConsultState, type Gender, type MenCutDetails, type Photo, type ServiceLite, type TestPieceInput, type TextureProfile,
 } from './model';
 import { imageToJpegBase64, jpegSrc, Label, ManyOf, NextBar, OneOf, Range, StepHead, toggle } from './parts';
 import { MAN_BUN, useConsultOptions, withChosen, zoneNamesFrom, type OptionItem } from './options';
 import { productName, useProductLines } from './productLines';
+import { InspirationRefsCard } from './InspirationRefs';
 
 export interface StepProps {
   s: ConsultState;
@@ -243,6 +245,7 @@ export function Step03({ s, set, next, back }: StepProps) {
           <PhotoSlot key={slot.key} slot={slot} photo={s[slot.key]} onSet={(p) => set((x) => ({ ...x, [slot.key]: p }))} />
         ))}
       </div>
+      <InspirationRefsCard s={s} set={set} />
 
       <div><Label>How is the inspiration photo finished?</Label>
         <p className="small muted" style={{ marginBottom: 8 }}>A heat-styled photo looks more polished than the same cut air-dried at home.</p>
@@ -721,6 +724,7 @@ function ColorPlanForm({ s, set }: { s: ConsultState; set: Updater }) {
             </section>
           ))}
           {formulaLines.length > 0 && <datalist id="cz-lines">{formulaLines.map((x) => <option key={x} value={x} />)}</datalist>}
+          <HairIntegrityPanel s={s} set={set} />
 
           <div><p className="small bold" style={{ marginBottom: 6 }}>Application order</p>
             <OneOf label="Application order" options={withChosen(o.labels('color.applicationOrder'), s.applicationOrder)} value={s.applicationOrder}
@@ -728,6 +732,41 @@ function ColorPlanForm({ s, set }: { s: ConsultState; set: Updater }) {
         </div>
       )}
     </div>
+  );
+}
+
+/** Over-processed or fragile zones: what to look for, safer options, and the stylist's tick (signing waits for it). */
+function HairIntegrityPanel({ s, set }: { s: ConsultState; set: Updater }) {
+  const h = hairIntegrityOf(s);
+  if (!h) return null;
+  const [lead, rest] = HAIR_INTEGRITY_SIGNS.split(': ');
+  const signs = rest.replace(/\.$/, '').split('; ');
+  return (
+    <section className="cs-integrity" id="hair-integrity" aria-labelledby="hi-h">
+      <p className="bold row" style={{ gap: 8 }} id="hi-h"><ShieldAlert size={18} aria-hidden="true" /> Hair integrity warning</p>
+      <div className="stack" style={{ gap: 6 }}>
+        {h.fragile.length > 0 && (
+          <p className="small"><b>{zonesText(h.fragile)}: fragile (breakage risk).</b> {HAIR_INTEGRITY_FRAGILE_ACTION}</p>
+        )}
+        {h.overProcessed.length > 0 && (
+          <p className="small"><b>{zonesText(h.overProcessed)}: over-processed.</b> {HAIR_INTEGRITY_OVER_ACTION}</p>
+        )}
+      </div>
+      <div>
+        <p className="small bold">{lead}:</p>
+        <ul className="cs-bullets small" aria-label={lead}>
+          {signs.map((x) => <li key={x}>{x}</li>)}
+        </ul>
+      </div>
+      <label className="check cs-integrity-ack">
+        <input type="checkbox" checked={s.hairIntegrityAck} required aria-required="true" disabled={s.isSignedAndLocked}
+          onChange={(e) => set((p) => ({ ...p, hairIntegrityAck: e.target.checked }))} />
+        <span>
+          <span className="bold">{HAIR_INTEGRITY_ACK}</span>
+          {!s.hairIntegrityAck && <span className="tiny" style={{ display: 'block', color: 'var(--danger-text)' }}>Needed before signing</span>}
+        </span>
+      </label>
+    </section>
   );
 }
 

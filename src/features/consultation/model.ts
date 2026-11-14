@@ -4,7 +4,7 @@
 export type Gender = 'Women' | 'Men' | 'Unisex';
 
 import {
-  AIR_DRY_ONLY, COND_DAMAGED, COND_POROUS, DAMAGE_MODERATE, DAMAGE_SEVERE, DEFAULT_ZONE_NAMES, FINISH_HEAT, PAST_BOX_DYE, PAST_HENNA, TP_AS_EXPECTED,
+  AIR_DRY_ONLY, COND_DAMAGED, COND_FRAGILE, COND_OVER_PROCESSED, COND_POROUS, DAMAGE_MODERATE, DAMAGE_SEVERE, DEFAULT_ZONE_NAMES, FINISH_HEAT, PAST_BOX_DYE, PAST_HENNA, TP_AS_EXPECTED,
   TP_DAMAGE, TP_REACTION, TP_UNEVEN,
 } from './options';
 
@@ -174,6 +174,10 @@ export interface CaseRecord {
   colorZones?: ColorZone[];
   applicationOrder?: string;
   testPiece?: TestPiece | null;
+  /** Step 06: the stylist explained the hair integrity risk (over-processed or fragile zones) to the client. */
+  hairIntegrityAck?: boolean;
+  /** Step 03: gallery looks and the client's own board photos picked as references (max 5). */
+  inspirationRefs?: InspirationRef[];
   /** A practice consultation with a sample client (left out of salon analytics). */
   practice?: boolean;
   // read-only facts from the server
@@ -191,6 +195,17 @@ export interface Photo {
   base64: string; // JPEG, no data: prefix (what the AI endpoint expects)
   name: string;
 }
+
+/** A reference picked on step 03 from the style gallery or the client's inspiration board. */
+export interface InspirationRef {
+  kind: 'LOOK' | 'CLIENT_PHOTO';
+  id: number;
+  title: string;
+  /** Gallery picture; null for client photos (their links expire). */
+  imageUrl: string | null;
+}
+
+export const MAX_INSPIRATION_REFS = 5;
 
 export interface ChairStation {
   chairNumber: number;
@@ -251,6 +266,7 @@ export interface ConsultState {
   inspirationImage: Photo | null;
   scalpImage: Photo | null;
   currentHairImage: Photo | null;
+  inspirationRefs: InspirationRef[];
   aiImageAnalysisSummary: string | null;
   photoAiConsent: boolean | null;
   inspirationFinish: string;
@@ -295,6 +311,8 @@ export interface ConsultState {
   colorZones: ColorZone[];
   applicationOrder: string;
   testPiece: TestPieceInput;
+  /** The stylist ticked that the hair integrity risk was explained (only matters while a zone is flagged). */
+  hairIntegrityAck: boolean;
 
   // 07
   isAiEvaluating: boolean;
@@ -392,6 +410,7 @@ export function emptyState(): ConsultState {
     inspirationImage: null,
     scalpImage: null,
     currentHairImage: null,
+    inspirationRefs: [],
     aiImageAnalysisSummary: null,
     photoAiConsent: null,
     inspirationFinish: '',
@@ -426,6 +445,7 @@ export function emptyState(): ConsultState {
     colorZones: emptyZones(),
     applicationOrder: '',
     testPiece: emptyTestPiece(),
+    hairIntegrityAck: false,
     isAiEvaluating: false,
     hasAiEvaluated: false,
     isAiKeyMissing: false,
@@ -760,7 +780,7 @@ export function shownConflicts(s: ConsultState): Conflict[] {
   return out;
 }
 
-export const needsConfirm = (c: Conflict) => /^(critical|warning)$/i.test((c.severity || '').trim());
+export const needsConfirm = (c: Conflict) => /^(critical|high|warning)$/i.test((c.severity || '').trim());
 export const resolutionFor = (list: ConflictResolution[] | undefined, title: string) => (list ?? []).find((r) => sameTitle(r.title, title));
 /** "What was agreed" is needed unless the client took the recommended plan. */
 export const resolutionComplete = (r?: ConflictResolution | null) => !!r && !!r.outcome && (r.outcome === 'RECOMMENDED' || !!r.agreed.trim());
@@ -840,20 +860,88 @@ export const texturedLift = (s: ConsultState) => colorPlanned(s) && isTexturedHa
 
 const sameWord = (a: string, b: string) => lc(a.trim()) === lc(b);
 
+/** "Zone 2", "Zones 2 and 3", "Zones 1, 2 and 3". */
+export const zonesText = (zs: number[]) => (zs.length === 1 ? `Zone ${zs[0]}` : `Zones ${zs.slice(0, -1).join(', ')} and ${zs[zs.length - 1]}`);
+
+// ------------------------------------------------------------------ hair integrity (over-processed or fragile zones)
+
+/** Which zones are over-processed or fragile (empty lists = none). */
+export interface HairIntegrity {
+  overProcessed: number[];
+  fragile: number[];
+}
+
+export function hairIntegrityOfZones(zones: ColorZone[] | null | undefined): HairIntegrity | null {
+  const list = normalizeZones(zones);
+  const overProcessed = list.filter((z) => sameWord(z.condition, COND_OVER_PROCESSED)).map((z) => z.zone);
+  const fragile = list.filter((z) => sameWord(z.condition, COND_FRAGILE)).map((z) => z.zone);
+  return overProcessed.length || fragile.length ? { overProcessed, fragile } : null;
+}
+
+/** The hair integrity warning for this plan (null when color isn't planned or no zone is flagged). */
+export const hairIntegrityOf = (s: ConsultState): HairIntegrity | null => (colorPlanned(s) ? hairIntegrityOfZones(s.colorZones) : null);
+
+/** The warning shows, but the stylist hasn't ticked that the risk was explained (signing waits). */
+export const hairIntegrityMissing = (s: ConsultState) => !!hairIntegrityOf(s) && !s.hairIntegrityAck;
+
+export const HAIR_INTEGRITY_MISSING =
+  'Hair integrity warning: confirm on step 06 that you explained the risk to the client before signing.';
+export const HAIR_INTEGRITY_SIGNS =
+  "Signs of compromised hair: feels gummy or mushy when wet; stretches and doesn't spring back; snaps easily; rough, see-through ends; color looks patchy or banded.";
+export const HAIR_INTEGRITY_ACK = 'I explained the hair integrity risk to the client and we agreed on the plan.';
+export const HAIR_INTEGRITY_OVER_TITLE = 'Hair integrity: over-processed hair';
+export const HAIR_INTEGRITY_OVER_ACTION =
+  'Avoid lightening this zone. Choose deposit-only color or a gloss, use a bond builder, trim damaged ends, or postpone. Do a test piece first.';
+export const HAIR_INTEGRITY_FRAGILE_TITLE = 'Hair integrity: fragile hair (breakage risk)';
+export const HAIR_INTEGRITY_FRAGILE_ACTION =
+  "Don't apply lightener or permanent color to this zone today. Offer a conditioning or bond treatment and a trim, and re-check at the next visit.";
+
+/** Plain words for the client summary and the record (the cards translate them). */
+export const HAIR_INTEGRITY_CLIENT_OVER =
+  'Over-processed hair may not handle more lightening or strong color, so we keep this part of the hair gentle today.';
+export const HAIR_INTEGRITY_CLIENT_FRAGILE =
+  "Fragile hair can break with more chemical work, so we won't use lightener or permanent color on this part today.";
+export const HAIR_INTEGRITY_EXPLAINED = 'The stylist explained this risk and the plan was agreed together.';
+export const HAIR_INTEGRITY_NOT_EXPLAINED = 'Not yet explained to the client.';
+
+/** The two hair integrity conflicts, worded for the zones flagged. */
+export function hairIntegrityConflicts(h: HairIntegrity | null): Conflict[] {
+  if (!h) return [];
+  const list: Conflict[] = [];
+  if (h.overProcessed.length) {
+    list.push({
+      title: HAIR_INTEGRITY_OVER_TITLE,
+      severity: 'High',
+      desc: `${zonesText(h.overProcessed)} looks over-processed from earlier chemical services. It may not handle more lightening or strong color: it can break, turn gummy or take color unevenly.`,
+      action: HAIR_INTEGRITY_OVER_ACTION,
+    });
+  }
+  if (h.fragile.length) {
+    list.push({
+      title: HAIR_INTEGRITY_FRAGILE_TITLE,
+      severity: 'Critical',
+      desc: `${zonesText(h.fragile)} is fragile and may not tolerate any further chemical service today.`,
+      action: HAIR_INTEGRITY_FRAGILE_ACTION,
+    });
+  }
+  return list;
+}
+
 /** Why a test piece is needed, as plain sentences (empty = not required). */
 export function testPieceReasons(s: ConsultState): string[] {
   if (!colorPlanned(s)) return [];
   const out: string[] = [];
   const zones = normalizeZones(s.colorZones);
-  const where = (zs: number[]) => (zs.length === 1 ? `Zone ${zs[0]}` : `Zones ${zs.slice(0, -1).join(', ')} and ${zs[zs.length - 1]}`);
   const add = (label: string, hit: (z: ColorZone) => boolean) => {
     const zs = zones.filter(hit).map((z) => z.zone);
-    if (zs.length) out.push(`${label} in ${where(zs)}`);
+    if (zs.length) out.push(`${label} in ${zonesText(zs)}`);
   };
   add('Box dye', (z) => sameWord(z.pastColor, PAST_BOX_DYE));
   add('Henna or metallic dye', (z) => sameWord(z.pastColor, PAST_HENNA));
   add('Porous hair', (z) => sameWord(z.condition, COND_POROUS));
   add('Damaged hair', (z) => sameWord(z.condition, COND_DAMAGED));
+  add('Over-processed hair', (z) => sameWord(z.condition, COND_OVER_PROCESSED));
+  add('Fragile hair', (z) => sameWord(z.condition, COND_FRAGILE));
   const lift = colorLift(s);
   if (lift != null && lift > 3) out.push(`Lifting ${lift} levels`);
   const history = s.chemicalHistory.map(lc);
@@ -896,7 +984,7 @@ export const TEST_PIECE_MISSING =
 /** Safety rules from the color plan: textured hair with lift, and a test piece that went wrong. */
 export function colorConflicts(s: ConsultState): Conflict[] {
   if (!colorPlanned(s)) return [];
-  const list: Conflict[] = [];
+  const list: Conflict[] = [...hairIntegrityConflicts(hairIntegrityOf(s))];
   if (texturedLift(s)) {
     list.push({
       title: 'Color on textured hair',
@@ -937,13 +1025,21 @@ export interface ColorPlan {
   zones: ColorZone[];
   applicationOrder: string;
   testPiece: TestPiece | null;
+  /** Over-processed or fragile zones (null = none). */
+  hairIntegrity: HairIntegrity | null;
+  /** The stylist explained the hair integrity risk to the client. */
+  hairIntegrityAck: boolean;
 }
 
 const cleanZones = (zones: ColorZone[]) => normalizeZones(zones).map((z) => ({ ...z, name: z.name.trim(), formula: z.formula.trim() }));
 
 export function colorPlanOf(s: ConsultState): ColorPlan | null {
   if (!colorPlanned(s)) return null;
-  return { targetLevel: s.colorTargetLevel, zones: cleanZones(s.colorZones), applicationOrder: s.applicationOrder, testPiece: testPieceOf(s) };
+  const integrity = hairIntegrityOf(s);
+  return {
+    targetLevel: s.colorTargetLevel, zones: cleanZones(s.colorZones), applicationOrder: s.applicationOrder, testPiece: testPieceOf(s),
+    hairIntegrity: integrity, hairIntegrityAck: !!integrity && s.hairIntegrityAck,
+  };
 }
 
 /** Plain words for the client about the test piece (English; the cards translate them). */
@@ -1009,11 +1105,15 @@ export function readTestPiece(v: unknown): TestPiece | null {
 /** The color plan stored on a record (null when there is none). */
 export function readColorPlan(r: CaseRecord): ColorPlan | null {
   if (r.colorPlanned !== true) return null;
+  const zones = readColorZones(r.colorZones) ?? emptyZones();
+  const integrity = hairIntegrityOfZones(zones);
   return {
     targetLevel: numOrNull(r.colorTargetLevel),
-    zones: readColorZones(r.colorZones) ?? emptyZones(),
+    zones,
     applicationOrder: typeof r.applicationOrder === 'string' ? r.applicationOrder : '',
     testPiece: readTestPiece(r.testPiece),
+    hairIntegrity: integrity,
+    hairIntegrityAck: !!integrity && r.hairIntegrityAck === true,
   };
 }
 
@@ -1027,6 +1127,7 @@ function readColorState(r: CaseRecord): Partial<ConsultState> {
     colorTargetLevel: numOrNull(r.colorTargetLevel),
     colorZones: readColorZones(r.colorZones) ?? emptyZones(),
     applicationOrder: typeof r.applicationOrder === 'string' ? r.applicationOrder : '',
+    hairIntegrityAck: r.hairIntegrityAck === true,
     ...(tp ? { testPiece: { done: tp.done, result: tp.result, minutes: tp.minutes, notes: tp.notes, skippedReason: tp.skippedReason } } : {}),
   };
 }
@@ -1348,8 +1449,12 @@ export function toCaseRecord(s: ConsultState): CaseRecord {
     ...(rollerSetPlanned(s) ? { rollerSet: rollerSetOf(s) } : {}),
     ...(isMen(s) && hasMenCut(s.menCutDetails) ? { menCutDetails: { ...s.menCutDetails, notes: s.menCutDetails.notes.trim() } } : {}),
     ...(colorPlanned(s)
-      ? { colorPlanned: true, colorTargetLevel: s.colorTargetLevel, colorZones: cleanZones(s.colorZones), applicationOrder: s.applicationOrder, testPiece: testPieceOf(s) }
+      ? {
+        colorPlanned: true, colorTargetLevel: s.colorTargetLevel, colorZones: cleanZones(s.colorZones), applicationOrder: s.applicationOrder, testPiece: testPieceOf(s),
+        hairIntegrityAck: !!hairIntegrityOf(s) && s.hairIntegrityAck,
+      }
       : colorAuto(s) ? { colorPlanned: false } : {}),
+    ...(s.inspirationRefs.length ? { inspirationRefs: cleanRefs(s.inspirationRefs) } : {}),
     ...(s.practice ? { practice: true } : {}),
   };
 }
@@ -1442,12 +1547,33 @@ export function fromRecord(r: CaseRecord, opts: { student: boolean }): ConsultSt
     menCutDetails: readMenCut(r.menCutDetails) ?? base.menCutDetails,
     ...readRoller(r.rollerSet),
     ...readColorState(r),
+    inspirationRefs: readInspirationRefs(r.inspirationRefs),
     practice: r.practice === true,
     signedRecord: r.locked ? storedPayload(r) : null,
   };
 }
 
 const text = (v: unknown) => (typeof v === 'string' ? v : '');
+
+/** Client photos never keep a link (it expires); at most five references. */
+function cleanRefs(list: InspirationRef[]): InspirationRef[] {
+  return list.slice(0, MAX_INSPIRATION_REFS).map((r) => ({
+    kind: r.kind, id: r.id, title: r.title.trim(), imageUrl: r.kind === 'CLIENT_PHOTO' ? null : r.imageUrl,
+  }));
+}
+
+export function readInspirationRefs(v: unknown): InspirationRef[] {
+  if (!Array.isArray(v)) return [];
+  return (v as Record<string, unknown>[])
+    .filter((x) => x && typeof x === 'object' && (x.kind === 'LOOK' || x.kind === 'CLIENT_PHOTO') && typeof x.id === 'number')
+    .map((x) => ({
+      kind: x.kind as InspirationRef['kind'],
+      id: x.id as number,
+      title: text(x.title),
+      imageUrl: x.kind === 'LOOK' && typeof x.imageUrl === 'string' && x.imageUrl ? x.imageUrl : null,
+    }))
+    .slice(0, MAX_INSPIRATION_REFS);
+}
 
 export function readResolutions(v: unknown): ConflictResolution[] {
   if (!Array.isArray(v)) return [];
@@ -1709,5 +1835,5 @@ export function effectiveConclusion(r: CaseRecord): string {
 
 export function severityTone(sev: string): 'danger' | 'warn' | 'info' {
   const v = sev.toLowerCase();
-  return v === 'critical' ? 'danger' : v === 'warning' ? 'warn' : 'info';
+  return v === 'critical' ? 'danger' : v === 'warning' || v === 'high' ? 'warn' : 'info';
 }

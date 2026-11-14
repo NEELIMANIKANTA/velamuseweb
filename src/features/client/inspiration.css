@@ -1,0 +1,48 @@
+/* Inspiration board, style gallery (client page, Home & packages tab) and the consultation pickers. */
+.ins-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(168px, 1fr)); gap: 12px; }
+.ins-grid.tight { grid-template-columns: repeat(auto-fill, minmax(132px, 1fr)); gap: 10px; }
+@media (max-width: 480px) {
+  .ins-grid, .ins-grid.tight { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+}
+
+.ins-card { position: relative; display: flex; flex-direction: column; min-width: 0; border: 1px solid var(--line); border-radius: 16px; overflow: hidden;
+  background: var(--card); color: var(--ink); }
+.ins-card.picked { border-color: var(--bronze); box-shadow: 0 0 0 2px color-mix(in srgb, var(--bronze) 35%, transparent); }
+.ins-open { display: flex; flex-direction: column; flex: 1; border: 0; padding: 0; margin: 0; background: none; color: inherit; text-align: left; cursor: pointer;
+  font: inherit; min-width: 0; }
+.ins-open:focus-visible { outline: 2px solid var(--bronze); outline-offset: -2px; }
+.ins-photo { position: relative; display: grid; place-items: center; aspect-ratio: 4 / 5; background: var(--warm) center/cover no-repeat; color: var(--soft);
+  overflow: hidden; }
+.ins-photo img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.ins-photo .ins-ph { display: grid; justify-items: center; gap: 6px; padding: 10px; text-align: center; font-size: 12px; }
+.ins-badge { position: absolute; left: 8px; top: 8px; max-width: calc(100% - 16px); }
+.ins-check { position: absolute; right: 8px; top: 8px; width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center;
+  background: var(--bronze); color: #FFF; }
+.ins-body { display: grid; gap: 3px; padding: 10px 12px 12px; min-width: 0; }
+.ins-title { font-weight: 700; font-size: 14.5px; line-height: 1.3; overflow-wrap: anywhere; }
+.ins-meta { font-size: 12.5px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ins-note { font-size: 13px; color: var(--ink); overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.ins-acts { display: flex; flex-wrap: wrap; gap: 4px; padding: 0 8px 10px; }
+
+.ins-filters { display: grid; gap: 10px; margin-bottom: 14px; min-width: 0; }
+.ins-filter-row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; min-width: 0; }
+.ins-search { position: relative; flex: 1 1 220px; min-width: 0; }
+.ins-search svg { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); color: var(--muted); pointer-events: none; }
+.ins-search .input { padding-left: 38px; width: 100%; }
+
+.ins-upload { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 14px; align-items: center; }
+@media (max-width: 480px) { .ins-upload { grid-template-columns: minmax(0, 1fr); } }
+
+.ins-big { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 18px; align-items: start; }
+.ins-big .ins-photo { border-radius: 14px; aspect-ratio: 4 / 5; }
+@media (max-width: 640px) { .ins-big { grid-template-columns: minmax(0, 1fr); } .ins-big .ins-photo { aspect-ratio: 1 / 1; } }
+
+.ins-preview { width: 100%; max-height: 320px; object-fit: contain; border-radius: 12px; background: var(--warm); display: block; }
+
+/* consultation step 03: chosen references */
+.ins-refs { display: flex; flex-wrap: wrap; gap: 10px; }
+.ins-ref { position: relative; width: 92px; display: grid; gap: 4px; }
+.ins-ref .ins-photo { width: 92px; height: 92px; aspect-ratio: auto; border-radius: 12px; border: 1px solid var(--line); }
+.ins-ref .ins-ref-x { position: absolute; right: -6px; top: -6px; width: 26px; height: 26px; border-radius: 50%; border: 1px solid var(--line-strong);
+  background: var(--card); color: var(--ink); display: grid; place-items: center; cursor: pointer; padding: 0; }
+.ins-ref .tiny { overflow-wrap: anywhere; line-height: 1.25; }

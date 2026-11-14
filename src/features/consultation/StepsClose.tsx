@@ -10,11 +10,11 @@ import { chairGrid, consultApi, CONSENT_VERSION, removeDraft } from './data';
 import {
   afterSigningRecord, BUCKET_TITLES, chairSeconds, colorPlanOf, detectedConflicts, fallbackBuckets, displayClientName, effectiveClientSummary, effectiveDietSuggestions, effectiveIssuesPresent,
   effectiveTreatmentSuggestions, FOAM_DECLINED_STATEMENT, foamDeclined, hasMenCut, hasUploadedImages, heatOnDamagedHair, isMen, keptResolutions, localIso, parseLocal, parseServer,
-  photosSharedWithAi, rollerSetOf, stationSeconds, TEST_PIECE_MISSING, testPieceMissing, timerText, timerVerbose, toCaseRecord, type CaseRecord, type ChairStation, type ConsultState,
+  HAIR_INTEGRITY_MISSING, hairIntegrityMissing, photosSharedWithAi, rollerSetOf, stationSeconds, TEST_PIECE_MISSING, testPieceMissing, timerText, timerVerbose, toCaseRecord, type CaseRecord, type ChairStation, type ConsultState,
 } from './model';
 import { Label, NextBar, SignaturePad, Stars, StepHead, type SignaturePadHandle } from './parts';
 import { AgreedCard, ColorPlanCard, MenCutCard, RollerSetCard, WetSetNote } from './Agreed';
-import { isHindi, starsText, trOf } from './i18n';
+import { consentSuffix, starsText, trOf } from './i18n';
 import type { StepProps } from './StepsIntake';
 
 // ------------------------------------------------------------------ 08
@@ -134,10 +134,12 @@ export function Step09({ s, set, next, back }: StepProps) {
   const t = trOf(s);
   const noFoam = foamDeclined(s);
   const needsTestPiece = !locked && testPieceMissing(s);
+  const needsIntegrity = !locked && hairIntegrityMissing(s);
 
   async function signAndLock() {
     const name = clientName.trim();
     if (testPieceMissing(s)) return toast(t(TEST_PIECE_MISSING), true);
+    if (hairIntegrityMissing(s)) return toast(t(HAIR_INTEGRITY_MISSING), true);
     if (!s.termsAccepted) return toast('Please acknowledge the consultation terms & chemical plan first.', true);
     if (!s.esignConsentAccepted) return toast('The client must agree to sign electronically.', true);
     if (noFoam && !s.rollerClientAgreed) return toast('The client must tick that they continue without setting foam.', true);
@@ -158,7 +160,7 @@ export function Step09({ s, set, next, back }: StepProps) {
         planConsent: s.termsAccepted,
         esignConsent: s.esignConsentAccepted,
         photoConsent: photosSharedWithAi(s),
-        consentVersion: isHindi(s.language) ? `${CONSENT_VERSION}-hi` : CONSENT_VERSION,
+        consentVersion: `${CONSENT_VERSION}${consentSuffix(s.language)}`,
       });
       const signedAt = parseServer(result?.signedAt ?? null)?.toISOString() ?? new Date().toISOString();
       set((x) => ({ ...x, clientSignerName: name, isSignedAndLocked: true, signedAt, signatureHash: result?.contentHash ?? null, signedRecord: record }));
@@ -199,6 +201,7 @@ export function Step09({ s, set, next, back }: StepProps) {
         </Card>
       </div>
       {needsTestPiece && <Banner tone="danger"><span>{t(TEST_PIECE_MISSING)}</span></Banner>}
+      {needsIntegrity && <Banner tone="danger"><span>{t(HAIR_INTEGRITY_MISSING)}</span></Banner>}
       {!high && <Banner tone="warn">{t('Rating is below 4/5. Please pause to clarify haircut length or chemistry expectations before signing.')}</Banner>}
 
       <Card>

@@ -2,19 +2,21 @@
 import { useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Armchair, ArrowLeft, ClipboardCheck, FilePlus2, FlaskConical, Pencil, ShieldCheck, Sparkles, Verified } from 'lucide-react';
+import { Armchair, ArrowLeft, ClipboardCheck, FilePlus2, FlaskConical, Pencil, ShieldCheck, Sparkles, User as UserIcon, Verified } from 'lucide-react';
 import { errorText } from '@/lib/api';
 import { hasRole, useAuth } from '@/lib/auth';
 import { dateTime, usd } from '@/lib/format';
 import { Banner, Card, Empty, ErrorState, Field, Modal, PageHeader, Pill, Section, Spinner, useToast } from '@/components/ui';
 import { consultApi, loadDraft } from './data';
 import {
-  BUCKET_KEYS, displayClientName, effectiveConclusion, formattedDate, formattedTime, hasMenCut, hasTexture, readColorPlan, readMenCut, readResolutions,
+  BUCKET_KEYS, displayClientName, effectiveConclusion, formattedDate, formattedTime, hasMenCut, hasTexture, readColorPlan, readInspirationRefs, readMenCut, readResolutions,
   readRollerSet, readTexture, type CaseRecord,
 } from './model';
 import { pngSrc, RiskItem } from './parts';
 import { AgreedCard, ColorPlanCard, MenCutCard, RollerSetCard } from './Agreed';
 import { supervisionLabel, supervisionTone } from './Hub';
+import { InsPicture } from '@/features/client/InspirationParts';
+import { lookSrc } from '@/features/client/inspirationApi';
 import './consult.css';
 
 const BUCKET_LABELS: Record<string, string> = {
@@ -53,6 +55,7 @@ export default function ConsultRecord() {
   const roller = readRollerSet(c.rollerSet);
   const texture = readTexture(c.textureProfile);
   const color = readColorPlan(c);
+  const refs = readInspirationRefs(c.inspirationRefs);
 
   return (
     <>
@@ -137,6 +140,24 @@ export default function ConsultRecord() {
                 {c.inspirationFinish && <><dt>Inspiration photo</dt><dd>{c.inspirationFinish}</dd></>}
                 {c.language && c.language !== 'English' && <><dt>Language</dt><dd>{c.language}</dd></>}
               </dl>
+            </Card>
+          )}
+
+          {refs.length > 0 && (
+            <Card>
+              <p className="cs-label">Inspiration references</p>
+              <div className="ins-refs">
+                {refs.map((r) => (
+                  <div key={`${r.kind}-${r.id}`} className="ins-ref">
+                    {r.kind === 'LOOK' ? (
+                      <InsPicture src={lookSrc(r.imageUrl)} alt={r.title} />
+                    ) : (
+                      <InsPicture src={null} alt="" placeholder={<><UserIcon size={20} aria-hidden="true" /><span>Client photo</span></>} />
+                    )}
+                    <span className="tiny">{r.kind === 'CLIENT_PHOTO' ? 'Client photo from their board' : r.title}</span>
+                  </div>
+                ))}
+              </div>
             </Card>
           )}
 

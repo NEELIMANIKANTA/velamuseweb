@@ -8,6 +8,7 @@ import Login from '@/pages/Login';
 const AppShell = lazy(() => import('@/shell/AppShell'));
 const Guest = lazy(() => import('@/pages/Guest'));
 const PaymentReturn = lazy(() => import('@/features/billing/PaymentReturn'));
+const ResetPassword = lazy(() => import('@/pages/ResetPassword'));
 
 export default function App() {
   const { user, ready } = useAuth();
@@ -20,6 +21,8 @@ export default function App() {
         <Route path="/signup" element={<Login signUp />} />
         <Route path="/browse" element={<Navigate to="/" replace />} />
         <Route path="/payment/return" element={<PaymentReturn />} />
+        {/* Public, and open to signed-in people too (the emailed link may be opened in a signed-in browser). */}
+        <Route path="/reset-password" element={<ResetPassword />} />
         <Route path="/app/*" element={<AppShell />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { BadgePercent, CheckCircle2, ChevronRight, Hourglass, Lock, Pencil, Ticket } from 'lucide-react';
+import { BadgePercent, CheckCircle2, ChevronRight, Hourglass, Images, Lock, Pencil, Ticket } from 'lucide-react';
 import { api, ApiError, errorText } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { BOOKING_OFF_NOTE, useFeatures } from '@/lib/features';
@@ -544,6 +544,9 @@ export default function BookVisit() {
                 onChange={(e) => setNotes(e.target.value)}
               />
             </Field>
+            {user?.activeRole === 'ROLE_CLIENT' && (
+              <p className="tiny muted" style={{ marginTop: 6 }}>Have a look in mind? After booking you can add inspiration photos for your stylist.</p>
+            )}
           </div>
 
           <div className="cl-sticky">
@@ -615,6 +618,11 @@ export default function BookVisit() {
             <p className="small muted" style={{ margin: 0 }}>
               We've also sent this to your notifications. You can change or cancel it any time from Bookings.
             </p>
+            {user?.activeRole === 'ROLE_CLIENT' && (
+              <Link to="/app/inspiration" className="btn btn-ghost btn-sm" style={{ justifySelf: 'start' }}>
+                <Images size={16} aria-hidden="true" /> Add inspiration for your stylist
+              </Link>
+            )}
           </div>
         )}
       </Modal>

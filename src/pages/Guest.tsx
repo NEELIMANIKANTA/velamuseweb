@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
-import { ChevronDown, MapPin, Navigation, Phone, Search, SearchX, Sparkles, Star } from 'lucide-react';
+import { MapPin, SearchX, Sparkles, Star } from 'lucide-react';
 import { api } from '@/lib/api';
 import { DISCOVERY_OFF_NOTE, useFeatures } from '@/lib/features';
 import { minutesLabel, usd } from '@/lib/format';
@@ -11,9 +11,9 @@ import { Empty, ErrorState, Modal, Pill, Section, Spinner, Thumb } from '@/compo
 import { HomeCarousel, PackageInfo, PackageRow, isOneVisit, usePackage, usePublicHome } from '@/features/packages/shared';
 import type { Slide } from '@/features/packages/types';
 import { BrandMark } from '@/components/BrandMark';
-import { ServiceGrid } from '@/features/client/ClientHome';
+import { HomeBar, ServiceGrid, StudioLine } from '@/features/client/ClientHome';
 import {
-  SalonPicker, directionsUrl, distanceLabel, photoSrc, pickSalon, priceOf, savedSalonId, telUrl, todayLabel, useAutoLocate, useCoords,
+  SalonPicker, photoSrc, pickSalon, priceOf, savedSalonId, useAutoLocate, useCoords,
 } from '@/features/client/shared';
 
 function greeting(): string {
@@ -107,26 +107,8 @@ export default function Guest() {
     <div className="guest">
       {topBar}
       <main className="content" id="main">
-        <header className="page-head" style={{ marginBottom: 0 }}>
-          <div style={{ minWidth: 0, width: '100%' }}>
-            <h1>{greeting()}</h1>
-            <button className="cl-salon-line" onClick={() => salons.length && setPicking(true)} aria-label="Choose a studio">
-              <MapPin size={18} aria-hidden="true" />
-              <span>
-                {salon
-                  ? `${salon.distanceMiles != null ? 'Near you: ' : ''}${salon.name}${distanceLabel(salon) ? ` · ${distanceLabel(salon)}` : ''}`
-                  : 'Choose a studio'}
-              </span>
-              <ChevronDown size={18} aria-hidden="true" />
-            </button>
-          </div>
-        </header>
-
-        <div className="cl-search">
-          <Search size={18} />
-          <input className="input" type="search" aria-label="Search services" placeholder="Search haircut, color, blowout…"
-            value={search} onChange={(e) => setSearch(e.target.value)} />
-        </div>
+        <HomeBar title={greeting()} salon={salon} canPick={salons.length > 0} onPick={() => setPicking(true)}
+          search={search} onSearch={setSearch} />
 
         {!q && <HomeCarousel key={salonId ?? 0} slides={slides} onAction={openSlide} />}
 
@@ -141,23 +123,7 @@ export default function Guest() {
           </Section>
         ) : (
           <>
-            {salon && (
-              <div className="hero cl-hero">
-                <div className="row between wrap" style={{ gap: 8 }}>
-                  <span className="label">{salon.distanceMiles != null ? `Your nearest studio · ${distanceLabel(salon)}` : 'Our studio'}</span>
-                  <Pill tone={salon.openNow ? 'ok' : 'neutral'}>{salon.openNow ? 'Open now' : 'Closed now'}</Pill>
-                </div>
-                <h2 style={{ fontSize: 24, marginTop: 8 }}>{salon.name}</h2>
-                {salon.address && <p className="muted small" style={{ marginTop: 4 }}>{salon.address}</p>}
-                <p className="muted small" style={{ marginTop: 2 }}>{todayLabel(salon)}</p>
-                <div className="row wrap" style={{ marginTop: 14, gap: 8 }}>
-                  {features.booking && <Link to="/signup" className="btn btn-gold btn-sm">Book a visit</Link>}
-                  <a className="btn btn-ghost btn-sm" href={directionsUrl(salon)} target="_blank" rel="noreferrer"><Navigation size={16} /> Directions</a>
-                  {telUrl(salon.phone) && <a className="btn btn-ghost btn-sm" href={telUrl(salon.phone)!}><Phone size={16} /> Call</a>}
-                  {salons.length > 1 && <button className="btn btn-text btn-sm" onClick={() => setPicking(true)}>Change studio</button>}
-                </div>
-              </div>
-            )}
+            {salon && <StudioLine salon={salon} bookTo={features.booking ? '/signup' : undefined} />}
 
             {carousel.length > 0 && (
               <Section title={salon ? `Popular at ${salon.name.replace('Vela Muse ', '')}` : 'Popular now'}>
