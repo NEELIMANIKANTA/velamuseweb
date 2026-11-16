@@ -177,6 +177,10 @@ export interface CaseRecord {
   testPiece?: TestPiece | null;
   /** Step 06: the stylist explained the hair integrity risk (over-processed or fragile zones) to the client. */
   hairIntegrityAck?: boolean;
+  /** Step 06: allergies and the patch test (left out when nothing was asked). */
+  allergy?: AllergyInfo | null;
+  /** Step 09: the client ticked that they understand the Critical risks and agree to the plan. */
+  riskClientAgreed?: boolean;
   /** Step 03: gallery looks and the client's own board photos picked as references (max 5). */
   inspirationRefs?: InspirationRef[];
   /** A practice consultation with a sample client (left out of salon analytics). */
@@ -314,9 +318,17 @@ export interface ConsultState {
   testPiece: TestPieceInput;
   /** The stylist ticked that the hair integrity risk was explained (only matters while a zone is flagged). */
   hairIntegrityAck: boolean;
+  allergyStatus: AllergyStatus;
+  allergyNotes: string;
+  patchTest: PatchTest;
+  riskClientAgreed: boolean;
 
   // 07
   isAiEvaluating: boolean;
+  /** Split analysis: the first half is shown, the plan half is still being written (never saved). */
+  aiPlanPending: boolean;
+  /** Split analysis: the plan half failed; the first half and the defaults are shown (never saved). */
+  aiPlanFailed: boolean;
   hasAiEvaluated: boolean;
   isAiKeyMissing: boolean;
   aiError: string | null;
@@ -447,7 +459,13 @@ export function emptyState(): ConsultState {
     applicationOrder: '',
     testPiece: emptyTestPiece(),
     hairIntegrityAck: false,
+    allergyStatus: '',
+    allergyNotes: '',
+    patchTest: '',
+    riskClientAgreed: false,
     isAiEvaluating: false,
+    aiPlanPending: false,
+    aiPlanFailed: false,
     hasAiEvaluated: false,
     isAiKeyMissing: false,
     aiError: null,
@@ -765,8 +783,58 @@ export function ruleConflicts(s: ConsultState): Conflict[] {
     });
   }
   list.push(...colorConflicts(s));
-  return list;
+  return [...allergyConflicts(s), ...list];
 }
+
+// ------------------------------------------------------------------ allergies & patch test (step 06)
+
+export type AllergyStatus = '' | 'NONE' | 'YES' | 'UNSURE';
+export type PatchTest = '' | 'CLEAR' | 'REACTION' | 'NOT_DONE';
+export interface AllergyInfo { status: AllergyStatus; notes: string; patchTest: PatchTest }
+
+const CHEMICAL_WORDS = /colou?r|bleach|balayage|highlight|lighten|tone|toner|gloss|perm|relax|smooth|keratin|straighten|dye|gr[ae]y blend|tint/i;
+/** Color, bleach, perm, relaxer, smoothing and the like: products that can cause a skin reaction. */
+export const chemicalService = (s: ConsultState) => colorPlanned(s) || CHEMICAL_WORDS.test(s.serviceCategory ?? '');
+
+export const ALLERGY_TITLE = "Allergy risk with today's chemical service";
+export const PATCH_TEST_TITLE = 'Patch test needed before color';
+
+export function allergyConflicts(s: ConsultState): Conflict[] {
+  if (!chemicalService(s)) return [];
+  if (s.allergyStatus === 'YES' || s.patchTest === 'REACTION') {
+    return [{
+      title: ALLERGY_TITLE,
+      severity: 'Critical',
+      desc: 'The client has reacted to hair products before, or the patch test reacted. The same products can cause a stronger reaction: itching, swelling or burns on the scalp.',
+      action: 'Do not apply color, bleach or chemical products today. Only go ahead after a clear patch test 48 hours before with a product that does not contain the trigger ingredient, or offer a service without chemicals.',
+    }];
+  }
+  if (s.patchTest !== 'CLEAR') {
+    return [{
+      title: PATCH_TEST_TITLE,
+      severity: 'Warning',
+      desc: 'A skin allergy test 48 hours before color or chemical services shows a reaction before it happens on the whole scalp.',
+      action: 'Do a patch test today and book the chemical service after 48 hours, or record that the client had a clear patch test recently.',
+    }];
+  }
+  return [];
+}
+
+export function allergyOf(s: ConsultState): AllergyInfo | null {
+  const notes = s.allergyNotes.trim();
+  return s.allergyStatus || notes || s.patchTest ? { status: s.allergyStatus, notes, patchTest: s.patchTest } : null;
+}
+
+function readAllergy(v: unknown): Pick<ConsultState, 'allergyStatus' | 'allergyNotes' | 'patchTest'> {
+  const a = v && typeof v === 'object' ? (v as Record<string, unknown>) : {};
+  const status = ['NONE', 'YES', 'UNSURE'].includes(String(a.status)) ? (a.status as AllergyStatus) : '';
+  const patch = ['CLEAR', 'REACTION', 'NOT_DONE'].includes(String(a.patchTest)) ? (a.patchTest as PatchTest) : '';
+  return { allergyStatus: status, allergyNotes: typeof a.notes === 'string' ? a.notes : '', patchTest: patch };
+}
+
+/** Any Critical risk on screen: the red banner on step 07 and the client's tick on step 09. */
+export const criticalConflicts = (s: ConsultState) => shownConflicts(s).filter((c) => /^critical$/i.test((c.severity || '').trim()));
+export const riskTickMissing = (s: ConsultState) => criticalConflicts(s).length > 0 && !s.riskClientAgreed;
 
 // ------------------------------------------------------------------ conflicts talked through with the client
 
@@ -1446,6 +1514,8 @@ export function toCaseRecord(s: ConsultState): CaseRecord {
       : colorAuto(s) ? { colorPlanned: false } : {}),
     ...(s.inspirationRefs.length ? { inspirationRefs: cleanRefs(s.inspirationRefs) } : {}),
     ...(s.practice ? { practice: true } : {}),
+    ...(allergyOf(s) ? { allergy: allergyOf(s) } : {}),
+    ...(s.riskClientAgreed && criticalConflicts(s).length ? { riskClientAgreed: true } : {}),
   };
 }
 
@@ -1539,6 +1609,8 @@ export function fromRecord(r: CaseRecord, opts: { student: boolean }): ConsultSt
     ...readColorState(r),
     inspirationRefs: readInspirationRefs(r.inspirationRefs),
     practice: r.practice === true,
+    ...readAllergy(r.allergy),
+    riskClientAgreed: r.riskClientAgreed === true,
     signedRecord: r.locked ? storedPayload(r) : null,
   };
 }
@@ -1671,6 +1743,8 @@ export function applyAiResults(s: ConsultState, json: Record<string, unknown>): 
     isDietEditedByStylist: false,
     isTreatmentEditedByStylist: false,
     isAiEvaluating: false,
+    aiPlanPending: false,
+    aiPlanFailed: false,
     hasAiEvaluated: true,
     isAiKeyMissing: false,
     aiError: null,
@@ -1678,6 +1752,25 @@ export function applyAiResults(s: ConsultState, json: Record<string, unknown>): 
 }
 
 /** The supervisor approved the student's consultation: use their (possibly corrected) results. */
+/**
+ * Split analysis, second half: only the plan fields (formula, products, upkeep, buckets, diet, home care) are taken,
+ * so anything the stylist changed on the first half meanwhile stays. A missing plan keeps today's defaults.
+ */
+export function applyAiPlan(s: ConsultState, core: Record<string, unknown>, plan: Record<string, unknown> | null): ConsultState {
+  const full = applyAiResults(s, { ...core, ...(plan ?? {}) });
+  return {
+    ...s,
+    agreedFormula: full.agreedFormula,
+    prescribedProducts: full.prescribedProducts,
+    maintenanceCycle: full.maintenanceCycle,
+    bucketSummary: full.bucketSummary ?? s.bucketSummary,
+    aiDietSuggestions: full.aiDietSuggestions,
+    aiTreatmentSuggestions: full.aiTreatmentSuggestions,
+    aiPlanPending: false,
+    aiPlanFailed: !plan,
+  };
+}
+
 export function applyApprovedResults(s: ConsultState, c: Record<string, unknown> | null | undefined): ConsultState {
   if (!c) return s;
   const n = { ...s };

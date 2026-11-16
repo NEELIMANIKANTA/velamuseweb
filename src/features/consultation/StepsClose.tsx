@@ -8,7 +8,7 @@ import { ApiError, errorText } from '@/lib/api';
 import { Banner, Card, Field, Pill, Spinner, Stat, useToast } from '@/components/ui';
 import { chairGrid, consultApi, CONSENT_VERSION, removeDraft } from './data';
 import {
-  afterSigningRecord, BUCKET_TITLES, chairSeconds, colorPlanOf, detectedConflicts, fallbackBuckets, displayClientName, effectiveClientSummary, effectiveDietSuggestions, effectiveIssuesPresent,
+  afterSigningRecord, BUCKET_TITLES, criticalConflicts, riskTickMissing, chairSeconds, colorPlanOf, detectedConflicts, fallbackBuckets, displayClientName, effectiveClientSummary, effectiveDietSuggestions, effectiveIssuesPresent,
   effectiveTreatmentSuggestions, FOAM_DECLINED_STATEMENT, foamDeclined, hasMenCut, hasUploadedImages, heatOnDamagedHair, isMen, keptResolutions, localIso, parseLocal, parseServer,
   HAIR_INTEGRITY_MISSING, hairIntegrityMissing, photosSharedWithAi, rollerSetOf, stationSeconds, TEST_PIECE_MISSING, testPieceMissing, timerText, timerVerbose, toCaseRecord, type CaseRecord, type ChairStation, type ConsultState,
 } from './model';
@@ -133,6 +133,7 @@ export function Step09({ s, set, next, back }: StepProps) {
   const high = s.clientConfidence >= 4 && s.stylistConfidence >= 4;
   const t = trOf(s);
   const noFoam = foamDeclined(s);
+  const risky = criticalConflicts(s).length > 0;
   const needsTestPiece = !locked && testPieceMissing(s);
   const needsIntegrity = !locked && hairIntegrityMissing(s);
 
@@ -143,6 +144,7 @@ export function Step09({ s, set, next, back }: StepProps) {
     if (!s.termsAccepted) return toast('Please acknowledge the consultation terms & chemical plan first.', true);
     if (!s.esignConsentAccepted) return toast('The client must agree to sign electronically.', true);
     if (noFoam && !s.rollerClientAgreed) return toast('The client must tick that they continue without setting foam.', true);
+    if (riskTickMissing(s)) return toast(t('The client must tick that they understand the risks and agree to the plan.'), true);
     if (!name) return toast("Enter the client's printed name.", true);
     if (clientPad.current?.isEmpty() !== false) return toast('The client needs to sign in the box.', true);
     if (stylistPad.current?.isEmpty() !== false) return toast('The stylist needs to sign in the box.', true);
@@ -220,6 +222,16 @@ export function Step09({ s, set, next, back }: StepProps) {
               <span className="small muted" style={{ display: 'block' }}>{t(ESIGN_TEXT)}</span>
             </span>
           </label>
+          {risky && (
+            <label className="check" id="risk-tick">
+              <input type="checkbox" checked={s.riskClientAgreed} disabled={locked} required aria-required="true"
+                onChange={(e) => set((x) => ({ ...x, riskClientAgreed: e.target.checked }))} />
+              <span>
+                <span className="bold">{t('Client understands the risks and agrees to the plan')}</span>
+                <span className="small muted" style={{ display: 'block' }}>{t('The risks were explained to me, and I agree to the plan we chose for today.')}</span>
+              </span>
+            </label>
+          )}
           {noFoam && (
             <label className="check">
               <input type="checkbox" checked={s.rollerClientAgreed} disabled={locked} required aria-required="true"

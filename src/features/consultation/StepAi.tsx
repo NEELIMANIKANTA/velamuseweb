@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import {
-  AlertTriangle, ChevronDown, ChevronUp, ClipboardCheck, Copy, Info, KeyRound, Package, PenLine, Pencil, RefreshCw, ShieldCheck, Sparkles, Stethoscope, Utensils,
+  AlertTriangle, ChevronDown, ChevronUp, ClipboardCheck, Copy, Info, KeyRound, Package, PenLine, Pencil, RefreshCw, ShieldAlert, ShieldCheck, Sparkles, Stethoscope, Utensils,
   Verified, X, Scissors, Leaf,
 } from 'lucide-react';
 import { ApiError, errorText } from '@/lib/api';
@@ -11,22 +11,28 @@ import { usd } from '@/lib/format';
 import { Banner, Card, Field, Modal, Pill, Spinner, Switch, useToast } from '@/components/ui';
 import { consultApi, type AiStatus } from './data';
 import {
-  applyAiResults, applyApprovedResults, applyManual, applySupervision, clarityScore, colorPlanned, normalizeZones, testPieceOf, effectiveClientSummary, effectiveDietSuggestions,
+  applyAiPlan, applyAiResults, applyApprovedResults, applyManual, applySupervision, clarityScore, colorPlanned, normalizeZones, testPieceOf, effectiveClientSummary, effectiveDietSuggestions,
   effectiveIssuesPresent, effectiveTreatmentSuggestions, effectiveWhatToDoToday, fieldLabel, hasPhoto, hasResults, hasUploadedImages, heatOnDamagedHair, isMen, manualFrom,
-  markEdited, photosSharedWithAi, ruleConflicts, toCaseRecord, unconfirmedConflicts, unconfirmedMessage, uploadedImageCount,
+  criticalConflicts, markEdited, photosSharedWithAi, ruleConflicts, toCaseRecord, unconfirmedConflicts, unconfirmedMessage, uploadedImageCount,
   type Conflict, type ConflictResolution, type ConsultState, type ManualAnalysis, type Photo,
 } from './model';
 import { ManualAnalysisForm } from './ManualAnalysis';
 import { ConflictConfirm, WetSetNote } from './Agreed';
 import { productName, useProductLines } from './productLines';
 import { jpegSrc, Label, NextBar, RiskItem, StepHead } from './parts';
-import { buildDynamicPrompt } from './prompt';
+import { buildDynamicPrompt, PART_KEYS } from './prompt';
 import { plantPresets } from './plantBased';
 import { PlantNote } from './PlantNote';
 import type { StepProps } from './StepsIntake';
 
 /** One analysis at a time per consultation (also stops React's dev double-run from calling the AI twice). */
 const inFlight = new Set<string>();
+
+/** What the waiting screen says while the first half of the analysis is written (changes every 3 seconds). */
+const WAIT_STEPS = ['Reading the hair and photos…', 'Checking for risks…', "Building today's plan…"];
+
+/** Keep only the keys one half of a split analysis is meant to answer. */
+const pick = (json: Record<string, unknown>, keys: string[]) => Object.fromEntries(keys.filter((k) => k in json).map((k) => [k, json[k]]));
 
 const scoreColor = (n: number) => (n >= 85 ? 'var(--ok)' : n >= 70 ? 'var(--warn)' : 'var(--danger)');
 
@@ -36,6 +42,13 @@ export function Step07({ s, set, next, back }: StepProps) {
   const latest = useRef(s);
   latest.current = s;
   const [directive, setDirective] = useState('');
+  const [waitStep, setWaitStep] = useState(0);
+  useEffect(() => {
+    if (!s.isAiEvaluating) return undefined;
+    setWaitStep(0);
+    const id = window.setInterval(() => setWaitStep((n) => Math.min(n + 1, WAIT_STEPS.length - 1)), 3000);
+    return () => window.clearInterval(id);
+  }, [s.isAiEvaluating]);
   const [promptOpen, setPromptOpen] = useState(false);
   const [reviewOpen, setReviewOpen] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -133,19 +146,25 @@ export function Step07({ s, set, next, back }: StepProps) {
     try {
       const consent = photosSharedWithAi(st);
       const images = consent ? [st.inspirationImage, st.scalpImage, st.currentHairImage].filter(hasPhoto).map((p) => (p as Photo).base64) : [];
-      const data = await consultApi.evaluate({
-        prompt: buildDynamicPrompt(st, custom ?? directive, productLines),
+      // Two halves at the same time: risks, issues and the summary show as soon as they arrive, the plan follows.
+      const ask = (part: 'core' | 'plan') => consultApi.evaluate({
+        prompt: buildDynamicPrompt(st, custom ?? directive, productLines, part),
         images,
         photoConsent: consent,
         consultationId: st.caseId,
         salonId: st.salonId,
-      });
-      if (data && typeof data === 'object') {
-        setManual(null);
-        set((x) => applyAiResults({ ...x, photoAiConsent: st.photoAiConsent }, data));
-      } else {
+      }).then((d) => (d && typeof d === 'object' ? pick(d, PART_KEYS[part]) : null));
+      const planAsk = ask('plan').catch(() => null);
+      const core = await ask('core');
+      if (!core) {
         set((x) => ({ ...x, isAiEvaluating: false, aiError: "The AI's answer couldn't be read. Try again or write the analysis yourself." }));
+        return;
       }
+      setManual(null);
+      const consentNow = st.photoAiConsent;
+      set((x) => ({ ...applyAiResults({ ...x, photoAiConsent: consentNow }, core), aiPlanPending: true, aiPlanFailed: false }));
+      const plan = await planAsk;
+      set((x) => (x.aiPlanPending ? applyAiPlan(x, core, plan) : x)); // not pending: re-run or replaced meanwhile
     } catch (e) {
       const msg = e instanceof ApiError && e.status > 0 ? e.message : `Connection failed: ${errorText(e)}`;
       set((x) => ({ ...x, isAiEvaluating: false, isAiKeyMissing: false, aiError: msg }));
@@ -226,6 +245,7 @@ export function Step07({ s, set, next, back }: StepProps) {
   const canConfirm = !s.isSignedAndLocked;
   const setResolutions = (list: ConflictResolution[]) => set((x) => ({ ...x, conflictResolutions: list }));
   const aiShown = hasResults(s) ? s.aiConflicts : [];
+  const critical = criticalConflicts(s);
   const seen = new Set<string>(manual && editable ? manual.conflicts.map((c) => c.title.trim().toLowerCase()).filter(Boolean) : []);
   /** The confirm box goes under the first conflict with that title. */
   const confirmFor = (c: Conflict, key: number) => {
@@ -382,8 +402,8 @@ export function Step07({ s, set, next, back }: StepProps) {
       {s.isAiEvaluating ? (
         <Card>
           <Spinner />
-          <p className="bold" style={{ textAlign: 'center' }}>Contacting AI Trichology Engine...</p>
-          <p className="small muted" style={{ textAlign: 'center' }}>Connecting to API to evaluate chemical bonds and reference images.</p>
+          <p className="bold" style={{ textAlign: 'center' }} aria-live="polite">{WAIT_STEPS[waitStep]}</p>
+          <p className="small muted" style={{ textAlign: 'center' }}>Risks and today's plan show first; the diet and home-care plan follows.</p>
         </Card>
       ) : manual && editable ? (
         <ManualAnalysisForm value={manual} onChange={setManual} onSave={saveManual} editingAi={s.hasAiEvaluated}
@@ -408,6 +428,26 @@ export function Step07({ s, set, next, back }: StepProps) {
           )}
           {hasResults(s) ? (
             <>
+              {critical.length > 0 && (
+                <Banner tone="danger">
+                  <ShieldAlert size={18} aria-hidden="true" />
+                  <div className="grow" id="risky-banner">
+                    <p className="bold">Risky: the safer plan comes first</p>
+                    {critical.map((c, i) => (
+                      <p key={i} className="small" style={{ marginTop: 4 }}><b>{c.title}:</b> {c.action}</p>
+                    ))}
+                  </div>
+                </Banner>
+              )}
+              {s.aiPlanFailed && (
+                <Banner tone="warn">
+                  <AlertTriangle size={18} aria-hidden="true" />
+                  <div className="grow">
+                    <p className="bold">The diet and home-care plan couldn't be finished.</p>
+                    {editable && <button className="btn btn-ghost btn-sm" style={{ marginTop: 8 }} onClick={() => runAnalysis()}><RefreshCw size={14} /> Try again</button>}
+                  </div>
+                </Banner>
+              )}
               <Card>
                 <div className="row wrap" style={{ justifyContent: 'space-between' }}>
                   <div className="row" style={{ minWidth: 0 }}>
@@ -445,16 +485,22 @@ export function Step07({ s, set, next, back }: StepProps) {
               <Card>
                 <CardHead icon={<Package size={18} />} title="Formula, products & upkeep" sub="Shown to the client on the shared summary"
                   tag={source === 'MANUAL' ? 'STYLIST' : 'PLAN'} onEdit={editable ? openManual : undefined} editLabel="Edit formula, products and maintenance" />
-                <dl className="cs-kv" style={{ marginTop: 10 }}>
-                  <dt>Formula</dt><dd>{s.agreedFormula || '—'}</dd>
-                  <dt>Products</dt><dd>{s.prescribedProducts.length ? s.prescribedProducts.join(', ') : '—'}</dd>
-                  <dt>Maintenance</dt><dd>{s.maintenanceCycle || '—'}</dd>
-                </dl>
+                {s.aiPlanPending ? <PlanPending /> : (
+                  <dl className="cs-kv" style={{ marginTop: 10 }}>
+                    <dt>Formula</dt><dd>{s.agreedFormula || '—'}</dd>
+                    <dt>Products</dt><dd>{s.prescribedProducts.length ? s.prescribedProducts.join(', ') : '—'}</dd>
+                    <dt>Maintenance</dt><dd>{s.maintenanceCycle || '—'}</dd>
+                  </dl>
+                )}
               </Card>
-              <ListCard icon={<Utensils size={18} />} title="Food & nutrition suggestions" sub="Plant-based nutrition & vitamins to reinforce follicle health"
-                tag={s.isDietEditedByStylist || source === 'MANUAL' ? 'STYLIST EDITED' : 'PLANT-BASED 🌱'} items={effectiveDietSuggestions(s)} onEdit={editable ? () => setEdit('diet') : undefined} editLabel="Edit Food & Diet Suggestions" />
-              <ListCard icon={<Leaf size={18} />} title="Prescribed at-home treatments & care" sub="Prescribed clinical routine to sustain results between visits"
-                tag={s.isTreatmentEditedByStylist || source === 'MANUAL' ? 'STYLIST PRESCRIBED' : 'AT-HOME'} items={effectiveTreatmentSuggestions(s)} onEdit={editable ? () => setEdit('treat') : undefined} editLabel="Edit Prescribed Treatments" />
+              {s.aiPlanPending ? (
+                <Card><CardHead icon={<Utensils size={18} />} title="Food & nutrition suggestions" sub="Plant-based nutrition & vitamins to reinforce follicle health" tag="PLANT-BASED 🌱" editLabel="" /><PlanPending /></Card>
+              ) : <ListCard icon={<Utensils size={18} />} title="Food & nutrition suggestions" sub="Plant-based nutrition & vitamins to reinforce follicle health"
+                tag={s.isDietEditedByStylist || source === 'MANUAL' ? 'STYLIST EDITED' : 'PLANT-BASED 🌱'} items={effectiveDietSuggestions(s)} onEdit={editable ? () => setEdit('diet') : undefined} editLabel="Edit Food & Diet Suggestions" />}
+              {s.aiPlanPending ? (
+                <Card><CardHead icon={<Leaf size={18} />} title="Prescribed at-home treatments & care" sub="Prescribed clinical routine to sustain results between visits" tag="AT-HOME" editLabel="" /><PlanPending /></Card>
+              ) : <ListCard icon={<Leaf size={18} />} title="Prescribed at-home treatments & care" sub="Prescribed clinical routine to sustain results between visits"
+                tag={s.isTreatmentEditedByStylist || source === 'MANUAL' ? 'STYLIST PRESCRIBED' : 'AT-HOME'} items={effectiveTreatmentSuggestions(s)} onEdit={editable ? () => setEdit('treat') : undefined} editLabel="Edit Prescribed Treatments" />}
               {wetSet && <WetSetNote />}
               {aiShown.length > 0 && (
                 <div className="stack">
@@ -536,7 +582,7 @@ export function Step07({ s, set, next, back }: StepProps) {
 
       <NextBar onBack={back}
         onNext={proceed}
-        busy={busy || s.isAiEvaluating}
+        busy={busy || s.isAiEvaluating || s.aiPlanPending}
         label={submitForApproval ? (busy ? 'Sending…' : 'Submit for approval') : 'Next: Agreed Shared Summary'} />
 
       {/* Photo consent */}
@@ -616,6 +662,15 @@ function ReviewGroup({ title, items }: { title: string; items: (string | false)[
       <p className="cs-label">{title}</p>
       <div className="cs-tags">{list.map((t) => <span key={t} className="cs-tag">{t}</span>)}</div>
     </div>
+  );
+}
+
+/** A plan section while the second half of the analysis is still being written. */
+function PlanPending() {
+  return (
+    <p className="small muted row" style={{ gap: 8, marginTop: 10 }} aria-live="polite">
+      <span className="spinner" style={{ width: 14, height: 14, borderWidth: 2, flex: "none" }} aria-hidden="true" /> Writing the diet and home-care plan…
+    </p>
   );
 }
 

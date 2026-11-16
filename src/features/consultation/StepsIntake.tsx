@@ -7,10 +7,10 @@ import { usd } from '@/lib/format';
 import { Avatar, Field, Modal, Pill, Switch, useToast } from '@/components/ui';
 import { consultApi, type Updater } from './data';
 import {
-  audienceMatches, colorAuto, colorLift, colorPlanned, displayClientName, displayClientSubtitle, effectivePrice, emptyTestPiece, FOAM_DECLINED_STATEMENT,
+  allergyConflicts, audienceMatches, chemicalService, colorAuto, colorLift, colorPlanned, displayClientName, displayClientSubtitle, effectivePrice, emptyTestPiece, FOAM_DECLINED_STATEMENT,
   HAIR_INTEGRITY_ACK, HAIR_INTEGRITY_FRAGILE_ACTION, HAIR_INTEGRITY_OVER_ACTION, HAIR_INTEGRITY_SIGNS, hairIntegrityOf, zonesText,
   heatOnDamagedHair, isMen, normalizeZones, rollerSetAuto, rollerSetPlanned, ROLLER_EXPECTATIONS, servicesFor, setGender, testPieceOf, uploadedImageCount,
-  type ColorZone, type ConsultState, type Gender, type MenCutDetails, type Photo, type ServiceLite, type TestPieceInput, type TextureProfile,
+  type AllergyStatus, type ColorZone, type ConsultState, type PatchTest, type Gender, type MenCutDetails, type Photo, type ServiceLite, type TestPieceInput, type TextureProfile,
 } from './model';
 import { imageToJpegBase64, jpegSrc, Label, ManyOf, NextBar, OneOf, Range, StepHead, toggle } from './parts';
 import { MAN_BUN, useConsultOptions, withChosen, zoneNamesFrom, type OptionItem } from './options';
@@ -483,6 +483,7 @@ export function Step06({ s, set, next, back }: StepProps) {
         <Range id="lvl" label="Natural base level" value={s.currentLevel} min={1} max={10} step={1} onChange={(v) => set((p) => ({ ...p, currentLevel: v }))} left="Lvl 1 (Black)" right="Lvl 10 (Plat)" />
         <p className="tiny muted" style={{ textAlign: 'center' }}>Lvl 5 (Brown)</p>
       </div>
+      <AllergyForm s={s} set={set} />
       <TextureForm s={s} set={set} />
       <RollerSetForm s={s} set={set} />
       <ColorPlanForm s={s} set={set} />
@@ -492,6 +493,54 @@ export function Step06({ s, set, next, back }: StepProps) {
           placeholder="e.g., Wella Blondor 20 Vol (1:2) + Wellaplex. Toning: Color Touch 8/73." />
       </Field>
       <NextBar onBack={back} onNext={next} label="Run AI Clarity Analysis" />
+    </div>
+  );
+}
+
+// ------------------------------------------------------------------ allergies & patch test (06)
+
+const ALLERGY_CHOICES: [Exclude<AllergyStatus, ''>, string][] = [['NONE', 'No'], ['YES', 'Yes'], ['UNSURE', 'Not sure']];
+const PATCH_CHOICES: [Exclude<PatchTest, ''>, string][] = [['CLEAR', 'Clear'], ['REACTION', 'Reaction'], ['NOT_DONE', 'Not done']];
+
+function AllergyForm({ s, set }: { s: ConsultState; set: Updater }) {
+  const chemical = chemicalService(s);
+  const risk = allergyConflicts(s)[0];
+  return (
+    <div className="card" id="allergy-card">
+      <div className="row between wrap">
+        <Label>Allergies & skin safety</Label>
+        {risk && <Pill tone={risk.severity === 'Critical' ? 'danger' : 'warn'}><ShieldAlert size={13} aria-hidden="true" /> {risk.severity}</Pill>}
+      </div>
+      <div className="stack" style={{ marginTop: 8 }}>
+        <div>
+          <p className="small bold" style={{ marginBottom: 6 }} id="al-q">Has the client ever had an allergy or reaction to hair color, bleach, perm or other hair products?</p>
+          <div className="chips" role="radiogroup" aria-labelledby="al-q">
+            {ALLERGY_CHOICES.map(([v, l]) => (
+              <button key={v} type="button" role="radio" className="chip" aria-checked={s.allergyStatus === v} aria-pressed={s.allergyStatus === v}
+                onClick={() => set((p) => ({ ...p, allergyStatus: p.allergyStatus === v ? '' : v }))}>{l}</button>
+            ))}
+          </div>
+        </div>
+        {(s.allergyStatus === 'YES' || s.allergyStatus === 'UNSURE') && (
+          <Field label="What happened, and to which product?" htmlFor="al-notes">
+            <textarea id="al-notes" className="textarea" rows={2} value={s.allergyNotes}
+              placeholder="e.g., Itchy, swollen scalp after a dark box dye two years ago."
+              onChange={(e) => set((p) => ({ ...p, allergyNotes: e.target.value }))} />
+          </Field>
+        )}
+        {chemical && (
+          <div>
+            <p className="small bold" style={{ marginBottom: 6 }} id="pt-q">Patch test (skin allergy test, 48 hours before)</p>
+            <div className="chips" role="radiogroup" aria-labelledby="pt-q">
+              {PATCH_CHOICES.map(([v, l]) => (
+                <button key={v} type="button" role="radio" className="chip" aria-checked={s.patchTest === v} aria-pressed={s.patchTest === v}
+                  onClick={() => set((p) => ({ ...p, patchTest: p.patchTest === v ? '' : v }))}>{l}</button>
+              ))}
+            </div>
+          </div>
+        )}
+        {risk && <p className="small" style={{ color: risk.severity === 'Critical' ? 'var(--danger-text)' : 'var(--warn-text)' }}>{risk.title}: {risk.action}</p>}
+      </div>
     </div>
   );
 }
