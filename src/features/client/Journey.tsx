@@ -7,6 +7,7 @@ import { useAuth } from '@/lib/auth';
 import { addDays, dateTime, longDate, monthShort, parseYmd } from '@/lib/format';
 import { Card, Empty, ErrorState, PageHeader, Section, Spinner, Stat } from '@/components/ui';
 import { BackLink, QK } from './shared';
+import { CheckInCard, RefreshAction, useCheckIns, useNextVisit } from './CheckIn';
 
 interface Conflict {
   title?: string;
@@ -149,11 +150,19 @@ export default function ClientJourney() {
   const q = useJourney();
   const visits = useMemo(() => q.data ?? [], [q.data]);
   const last = visits[0];
-  const next = last ? nextVisit(last) : null;
+  const checkIns = useCheckIns();
+  const plan = useNextVisit();
+  // The server's date (from the signed plan) when there is one; else read from the last visit.
+  const next = plan.data?.dueDate ? parseYmd(plan.data.dueDate) : last ? nextVisit(last) : null;
 
   return (
     <div style={{ maxWidth: 900 }}>
       <PageHeader title="My Hair Journey" sub="Every consultation, the plan you agreed with your stylist, and your at-home routine." />
+      {(checkIns.data ?? []).length > 0 && (
+        <div className="stack" style={{ marginBottom: 16 }}>
+          {checkIns.data!.map((c) => <CheckInCard key={c.id} item={c} />)}
+        </div>
+      )}
       {q.isLoading ? (
         <Spinner />
       ) : q.error ? (
@@ -167,6 +176,7 @@ export default function ClientJourney() {
             <Stat label="Last visit" value={md(visitDate(last))} />
             <Stat label="Next visit due" value={next ? md(next) : '—'} hint={next && next.getTime() < Date.now() ? 'Time to book' : undefined} />
           </div>
+          <div style={{ marginTop: 12 }}><RefreshAction next={plan.data} /></div>
           <div className="stack" style={{ marginTop: 20 }}>
             {visits.map((c) => (
               <Card key={c.id} onClick={() => navigate(`/app/journey/${encodeURIComponent(c.id)}`)}>

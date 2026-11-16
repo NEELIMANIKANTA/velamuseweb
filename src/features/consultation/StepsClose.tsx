@@ -14,6 +14,7 @@ import {
 } from './model';
 import { Label, NextBar, SignaturePad, Stars, StepHead, type SignaturePadHandle } from './parts';
 import { AgreedCard, ColorPlanCard, MenCutCard, RollerSetCard, WetSetNote } from './Agreed';
+import { BookNextModal } from './BookNext';
 import { consentSuffix, starsText, trOf } from './i18n';
 import type { StepProps } from './StepsIntake';
 
@@ -314,6 +315,7 @@ export function Step10({ s, set, back, onFinish }: StepProps & { onFinish: () =>
   const qc = useQueryClient();
   const [, tick] = useState(0);
   const [busy, setBusy] = useState(false);
+  const [bookNext, setBookNext] = useState(false);
   const stations = useQuery({ queryKey: ['consult', 'chairs', s.salonId], queryFn: () => chairGrid(s.salonId) });
   const cases = useQuery({ queryKey: ['consult', 'list', s.salonId], queryFn: () => consultApi.list(s.salonId) });
   const numbers = cases.data ? salonNumbers(cases.data) : cases.error ? salonNumbers([]) : null;
@@ -408,11 +410,17 @@ export function Step10({ s, set, back, onFinish }: StepProps & { onFinish: () =>
     toast(`Service completed in ${timerVerbose(sec)}! Saved to Salon & Client History.`);
     removeDraft(done.caseId);
     setBusy(false);
-    onFinish();
+    // Practice consultations have no real client to book.
+    if (done.practice) onFinish();
+    else setBookNext(true);
   }
 
   return (
     <div className="cs-step">
+      {bookNext && (
+        <BookNextModal consultationId={s.caseId} salonId={s.salonId} fallbackServiceId={s.selectedServiceId}
+          client={{ email: s.clientEmail, name: s.clientName, phone: s.clientPhone }} onDone={onFinish} />
+      )}
       <StepHead badge="Screen 10 • Salon chair operations & audit" title="Chair Station Management"
         sub="Live stopwatch and chair station tracker recording on-chair duration and formula execution." />
 

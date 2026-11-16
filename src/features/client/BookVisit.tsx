@@ -71,6 +71,8 @@ export default function BookVisit() {
   const [paramServiceId] = useState(() => (paramPackageId != null ? null : num(params.get('serviceId'))));
   const packageMode = paramPackageId != null;
   const [rescheduleId] = useState(() => params.get('reschedule') || null);
+  // "Book your refresh": the stylist from the last consultation, unless the service has its own.
+  const [paramStylistId] = useState(() => num(params.get('stylistId')));
   const [initialDate] = useState(() => {
     const d = params.get('date');
     return d && /^\d{4}-\d{2}-\d{2}$/.test(d) ? d : ymd(today());
@@ -105,9 +107,9 @@ export default function BookVisit() {
     const s = packageMode ? (pkgQ.data ? packageAsService(pkgQ.data) : null) : svcQ.data ?? null;
     setService(s);
     if (s?.salonId != null) setSalonId(s.salonId);
-    setStylistId(s?.stylistId ?? rescheduling?.stylistId ?? null);
+    setStylistId(s?.stylistId ?? rescheduling?.stylistId ?? paramStylistId ?? null);
     setReady(true);
-  }, [ready, paramServiceId, svcQ.isLoading, svcQ.data, packageMode, pkgQ.isLoading, pkgQ.data, rescheduleId, bookingsQ.isLoading, rescheduling]);
+  }, [ready, paramServiceId, svcQ.isLoading, svcQ.data, packageMode, pkgQ.isLoading, pkgQ.data, rescheduleId, bookingsQ.isLoading, rescheduling, paramStylistId]);
 
   const salonsQ = useSalons();
   const salons = canPickStudio ? (salonsQ.data ?? []) : [];

@@ -215,7 +215,7 @@ function Appearance() {
   );
 }
 
-interface Messaging { phone?: string | null; countryCode?: string | null; reminders: boolean; offers: boolean; consentAt?: string | null }
+interface Messaging { phone?: string | null; countryCode?: string | null; reminders: boolean; offers: boolean; tips?: boolean; consentAt?: string | null }
 
 function TextMessages() {
   const qc = useQueryClient();
@@ -270,6 +270,13 @@ function TextMessages() {
           <Switch label={o.title} checked={!!m?.[o.key]} disabled={save.isPending || !m} onChange={(v) => toggle(o.key, v)} />
         </div>
       ))}
+      <div className="row-top" style={{ marginTop: 16 }} id="weekly-tips">
+        <div className="grow">
+          <p className="bold small">Weekly hair tips</p>
+          <p className="tiny muted" style={{ marginTop: 2 }}>A short tip from your care plan each week, in the app. Never by text.</p>
+        </div>
+        <Switch label="Weekly hair tips" checked={!!m?.tips} disabled={save.isPending || !m} onChange={(v) => save.mutate({ tips: v })} />
+      </div>
     </Card>
   );
 }

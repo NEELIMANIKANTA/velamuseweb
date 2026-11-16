@@ -1,6 +1,6 @@
 import { useNavigate } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Bell, CalendarCheck, CalendarDays, Clock, Plane, RotateCcw, ShieldCheck, Star } from 'lucide-react';
+import { Bell, CalendarCheck, CalendarDays, CalendarPlus, Clock, HeartHandshake, Lightbulb, Plane, RotateCcw, ShieldCheck, Star } from 'lucide-react';
 import { api } from '@/lib/api';
 import { ago } from '@/lib/format';
 import { useAuth } from '@/lib/auth';
@@ -10,6 +10,7 @@ import { Empty, Load, PageHeader } from '@/components/ui';
 
 const ICON: Record<string, typeof Bell> = {
   REMINDER: Clock, WAITLIST: CalendarCheck, REBOOK: RotateCcw, PRACTICE: Star, CONSULTATION: ShieldCheck, LEAVE: Plane, BOOKING: CalendarDays,
+  CHECKIN: HeartHandshake, REFRESH: CalendarPlus, TIP: Lightbulb,
 };
 
 /** Where a notification's link goes, for the current role (first tab that exists). */
@@ -20,6 +21,9 @@ const TARGETS: Record<string, string[]> = {
   practice: ['practice', 'academy'],
   consultations: ['consult'],
   leave: ['leave', 'approvals', 'profile'],
+  // after a consultation: the check-in, "time for your refresh" and weekly tips (clients)
+  checkin: ['journey'],
+  journey: ['journey'],
 };
 
 export default function NotificationsPage() {

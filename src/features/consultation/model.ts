@@ -185,6 +185,8 @@ export interface CaseRecord {
   inspirationRefs?: InspirationRef[];
   /** A practice consultation with a sample client (left out of salon analytics). */
   practice?: boolean;
+  /** The catalog service the visit was booked as (used to book the next visit). */
+  serviceId?: number | null;
   // read-only facts from the server
   locked?: boolean;
   signedAt?: string | null;
@@ -1514,6 +1516,7 @@ export function toCaseRecord(s: ConsultState): CaseRecord {
       : colorAuto(s) ? { colorPlanned: false } : {}),
     ...(s.inspirationRefs.length ? { inspirationRefs: cleanRefs(s.inspirationRefs) } : {}),
     ...(s.practice ? { practice: true } : {}),
+    ...(s.selectedServiceId != null ? { serviceId: s.selectedServiceId } : {}),
     ...(allergyOf(s) ? { allergy: allergyOf(s) } : {}),
     ...(s.riskClientAgreed && criticalConflicts(s).length ? { riskClientAgreed: true } : {}),
   };
@@ -1609,6 +1612,7 @@ export function fromRecord(r: CaseRecord, opts: { student: boolean }): ConsultSt
     ...readColorState(r),
     inspirationRefs: readInspirationRefs(r.inspirationRefs),
     practice: r.practice === true,
+    ...(typeof r.serviceId === 'number' ? { selectedServiceId: r.serviceId } : {}),
     ...readAllergy(r.allergy),
     riskClientAgreed: r.riskClientAgreed === true,
     signedRecord: r.locked ? storedPayload(r) : null,

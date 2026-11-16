@@ -248,13 +248,14 @@ export function statusLabel(b: Booking): string {
 }
 
 /** /app/book link with only the parameters that are set. */
-export function bookLink(p: { serviceId?: number | null; packageId?: number | null; salonId?: number | null; date?: string | null; reschedule?: string | null }): string {
+export function bookLink(p: { serviceId?: number | null; packageId?: number | null; salonId?: number | null; date?: string | null; reschedule?: string | null; stylistId?: number | null }): string {
   const q = new URLSearchParams();
   if (p.packageId != null) q.set('packageId', String(p.packageId));
   else if (p.serviceId != null) q.set('serviceId', String(p.serviceId));
   if (p.salonId != null) q.set('salonId', String(p.salonId));
   if (p.date) q.set('date', p.date);
   if (p.reschedule) q.set('reschedule', p.reschedule);
+  if (p.stylistId != null) q.set('stylistId', String(p.stylistId));
   const s = q.toString();
   return `/app/book${s ? `?${s}` : ''}`;
 }

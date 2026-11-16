@@ -41,6 +41,25 @@ export interface AiConfig {
 }
 
 /** GET /ai/status: whether staff can use the AI for this salon. message is shown as-is when it is off. */
+/** When the client's next visit is due, from the consultation's upkeep plan (GET /consultations/{id}/next-visit). */
+export interface NextVisit {
+  consultationId: string;
+  clientEmail?: string | null;
+  clientName?: string | null;
+  clientHasAccount?: boolean;
+  serviceId: number | null;
+  serviceName?: string | null;
+  stylistId: number | null;
+  stylistName?: string | null;
+  salonId: number | null;
+  weeks: number | null;
+  suggestedDate: string | null;
+  booking: { id: string; date: string; startTime: string; serviceName: string; stylistName: string; when: string } | null;
+  /** Client only (GET /me/next-visit). */
+  dueDate?: string | null;
+  booked?: boolean;
+}
+
 export interface AiStatus {
   enabled: boolean;
   reason: null | 'ADMIN_OFF' | 'SALON_OFF' | 'NO_KEY';
@@ -72,6 +91,7 @@ export const consultApi = {
   chairs: (salonId?: number | null) => api.get<ChairStation[]>(`/consultations/chairs${salonQuery(salonId)}`),
   saveChair: (st: ChairStation) => api.put<ChairStation>(`/consultations/chairs/${st.chairNumber}`, st),
   chairCount: (salonId?: number | null) => api.get<number>(`/consultations/chairs/count${salonQuery(salonId)}`),
+  nextVisit: (id: string) => api.get<NextVisit>(`/consultations/${enc(id)}/next-visit`),
   aiConfig: () => api.get<AiConfig>('/ai/config'),
   aiStatus: (salonId?: number | null) => api.get<AiStatus>(`/ai/status${salonQuery(salonId)}`),
   evaluate: (body: { prompt: string; images: string[]; photoConsent: boolean; consultationId: string; salonId?: number | null }) =>
