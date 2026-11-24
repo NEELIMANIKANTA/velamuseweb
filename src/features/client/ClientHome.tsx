@@ -64,7 +64,8 @@ export default function ClientHome() {
     (s) => !q || s.name.toLowerCase().includes(q) || s.category.toLowerCase().includes(q) || (s.description ?? '').toLowerCase().includes(q),
   );
   const popular = services.filter((s) => s.featured || s.popular);
-  const carousel = (popular.length >= 3 ? popular : [...popular, ...services.filter((s) => !popular.includes(s))]).slice(0, 8);
+  // Only what the studio's manager or an admin marked Popular / Featured; none means no Popular section.
+  const carousel = popular.slice(0, 8);
   const cats = useMemo(() => {
     const named = (catsQ.data ?? []).filter((c) => services.some((s) => s.category === c));
     // Services in a category missing from the category list still show (at the end).
@@ -84,6 +85,11 @@ export default function ClientHome() {
     else if (s.linkType === 'PACKAGE' && s.linkValue) navigate(`/app/packages/${s.linkValue}`);
     else if (s.linkType === 'MEMBERSHIP') navigate('/app/membership');
     else if (s.linkType === 'BOOK') navigate(bookLink({ salonId: salon?.salonId }));
+    else if (s.linkType === 'PAGE' && s.linkValue) navigate(s.linkValue === 'packages' ? '/app/membership#packages' : `/app/${s.linkValue}`);
+    else if (s.linkType === 'CATEGORY' && s.linkValue) {
+      setCategory(s.linkValue);
+      window.setTimeout(() => document.getElementById('all-services')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 50);
+    }
   };
   const first = (user?.fullName ?? '').trim().split(/\s+/)[0];
   const loading = salonsQ.isLoading || servicesQ.isLoading;
@@ -190,6 +196,7 @@ export default function ClientHome() {
             ))}
           </div>
 
+          <div id="all-services" aria-hidden="true" />
           {services.length === 0 && (
             <Empty icon={<Sparkles size={40} />} title="No services at this studio yet" message="Try another studio." />
           )}

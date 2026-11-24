@@ -207,6 +207,7 @@ function StudioCard({ st }: { st: Studio }) {
   const [mode, setMode] = useState<BookingMode>(st.bookingMode);
   const [depType, setDepType] = useState<DepositType>(st.depositType);
   const [depValue, setDepValue] = useState(st.depositValue != null ? String(st.depositValue) : '');
+  const [cash, setCash] = useState(st.allowCash !== false);
   const [test, setTest] = useState<TestResult | null>(null);
 
   useEffect(() => {
@@ -214,8 +215,9 @@ function StudioCard({ st }: { st: Studio }) {
     setMode(st.bookingMode);
     setDepType(st.depositType);
     setDepValue(st.depositValue != null ? String(st.depositValue) : '');
+    setCash(st.allowCash !== false);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [st.updatedAt, st.hasSecretKey, st.hasWebhookSecret, st.publishableKey, st.bookingMode, st.depositType, st.depositValue]);
+  }, [st.updatedAt, st.hasSecretKey, st.hasWebhookSecret, st.publishableKey, st.bookingMode, st.depositType, st.depositValue, st.allowCash]);
 
   const save = useMutation({
     mutationFn: () => {
@@ -224,6 +226,7 @@ function StudioCard({ st }: { st: Studio }) {
         ...changesOf(draft, st),
         bookingMode: mode,
         depositType: depType,
+        allowCash: cash,
         ...(mode === 'DEPOSIT' && depValue.trim() && Number.isFinite(v) ? { depositValue: v } : {}),
       });
     },
@@ -288,6 +291,17 @@ function StudioCard({ st }: { st: Studio }) {
               </div>
             )}
             <p className="tiny muted">{example}</p>
+          </div>
+          <div className="stack" style={{ gap: 6 }}>
+            <div className="row between" style={{ gap: 12 }}>
+              <span className="bold">Clients may pay cash at the studio</span>
+              <Switch checked={cash} onChange={setCash} label="Clients may pay cash at the studio" />
+            </div>
+            <p className="tiny muted">
+              {cash
+                ? mode === 'NONE' ? 'Clients pay at the studio, in cash or by card at the desk.' : 'When booking, clients choose: pay online now, or pay at the studio. Staff record cash with Mark paid in cash.'
+                : mode === 'NONE' ? 'Clients pay at the studio.' : 'Clients must pay online to book.'}
+            </p>
           </div>
           <WebhookInfo keys={st} />
         </div>

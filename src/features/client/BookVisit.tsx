@@ -97,6 +97,7 @@ export default function BookVisit() {
   const [ready, setReady] = useState(paramServiceId == null && !packageMode && !rescheduleId);
   // Pay with a set of visits the client has: null = the default (the first that fits), 'pay' = pay as usual.
   const [payChoice, setPayChoice] = useState<number | 'pay' | null>(null);
+  const [atStudio, setAtStudio] = useState(false);
 
   // Start from the service (and the visit being moved) once they are loaded.
   useEffect(() => {
@@ -190,7 +191,10 @@ export default function BookVisit() {
   const creditsLeft = (m: { credits: { serviceId: number; left: number }[] }) => m.credits.find((c) => c.serviceId === service?.id)?.left ?? 0;
 
   // A prepaid visit costs nothing now; packages never get the member discount.
-  const pay = !purchase && pv?.required ? pv : null;
+  const payOnline = !purchase && pv?.required ? pv : null;
+  // The studio also takes payment at the studio: the client can choose not to pay online.
+  const cashOk = !!payOnline && !!pv?.cashAllowed;
+  const pay = cashOk && atStudio ? null : payOnline;
   const memberPct = packageMode || purchase ? 0 : pv?.discountPercent ?? 0;
   const memberPrice = memberPct > 0 && pv?.memberPrice != null ? pv.memberPrice : null;
   const depositWaived = !purchase && !!pv?.depositWaived;
@@ -217,6 +221,7 @@ export default function BookVisit() {
         notes: notes.trim() || null,
         // The server frees the old time and sends one "Booking rescheduled" message.
         rescheduleOf: rescheduleId,
+        payAtStudio: cashOk && atStudio,
       });
       // Waiting for payment: keep the visit being moved until the new one is paid for.
       if (b.payment?.required) return b;
@@ -415,6 +420,30 @@ export default function BookVisit() {
         </>
       )}
 
+      {s && cashOk && payOnline && (
+        <>
+          <p className="cl-label">Payment</p>
+          <div className="pk-choices" role="group" aria-label="Payment">
+            <button type="button" className="pk-choice" aria-pressed={!atStudio} onClick={() => setAtStudio(false)}>
+              <span className="dot" aria-hidden="true" />
+              <span style={{ minWidth: 0 }}>
+                <span className="bold" style={{ display: 'block' }}>Pay now by card</span>
+                <span className="tiny muted" style={{ display: 'block' }}>
+                  {payOnline.deposit ? `${usd(payOnline.amount)} deposit now, the rest at the studio.` : `${usd(payOnline.amount)} now, through secure checkout.`}
+                </span>
+              </span>
+            </button>
+            <button type="button" className="pk-choice" aria-pressed={atStudio} onClick={() => setAtStudio(true)}>
+              <span className="dot" aria-hidden="true" />
+              <span style={{ minWidth: 0 }}>
+                <span className="bold" style={{ display: 'block' }}>Pay at the studio</span>
+                <span className="tiny muted" style={{ display: 'block' }}>Nothing to pay now. Pay in cash or by card when you arrive.</span>
+              </span>
+            </button>
+          </div>
+        </>
+      )}
+
       {s && showOffer && (
         <p style={{ marginTop: 8 }}>
           <Link to="/app/membership" className="bl-save">
@@ -571,6 +600,7 @@ export default function BookVisit() {
                       {[memberPrice != null ? `Member price, ${memberPct}% off` : null, depositWaived ? 'No deposit — member perk' : null].filter(Boolean).join(' · ')}
                     </p>
                   )}
+                  {cashOk && atStudio && <p className="tiny muted">Pay at the studio when you arrive.</p>}
                   {pay && (
                     <p className="tiny muted">
                       {pay.deposit ? `${usd(pay.amount)} deposit now, the rest at the studio.` : 'Paid now through Stripe.'} Your time is held for 30 minutes while you pay.

@@ -1,0 +1,35 @@
+Subject: Vela Muse – website access and user guides
+
+Hi,
+
+Vela Muse is ready for you to try on the web.
+
+Website: https://160-250-204-215.sslip.io
+(This is a temporary address. Vela Muse will move to its own domain soon; everything else stays the same.)
+
+Demo login (has all five roles):
+  Email:    demo@velamuse.com
+  Password: [PASSWORD]
+
+After signing in, use "Switch role" at the top of the page to see Vela Muse as a Client, Stylist, Student, Salon manager or Admin. You can also use "Sign in with Google".
+
+Attached user guides (PDF):
+  - Vela-Muse-Complete-User-Guide.pdf – every role, step by step
+  - Vela-Muse-Client-Guide.pdf
+  - Vela-Muse-Stylist-Guide.pdf
+  - Vela-Muse-Student-Guide.pdf
+  - Vela-Muse-Salon-manager-Guide.pdf
+  - Vela-Muse-Admin-Guide.pdf
+
+Each guide starts with how the roles work together, then walks through each screen with screenshots. The "Quick tour" pages are a good place to start.
+
+Good to know:
+  - The demo account works on the live system, so anything you book or change is real. Please cancel test bookings when you're done.
+  - Card payments go to each studio's own Stripe account. They switch on once the studio's Stripe keys are added under Admin > Payments. Clients can also choose to pay cash at the studio.
+  - Please keep this login to yourselves; it has admin access.
+
+The Android app and its user guide will follow shortly.
+
+Any questions, just reply to this message.
+
+Thanks,

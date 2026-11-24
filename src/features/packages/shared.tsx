@@ -75,6 +75,8 @@ const DEFAULT_BUTTON: Record<LinkType, string> = {
   NONE: '',
   SERVICE: 'See service',
   PACKAGE: 'See package',
+  PAGE: 'Open',
+  CATEGORY: 'See services',
   MEMBERSHIP: 'See membership',
   BOOK: 'Book a visit',
   URL: 'Learn more',

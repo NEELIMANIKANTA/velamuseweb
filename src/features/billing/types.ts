@@ -95,6 +95,8 @@ export interface BookingPreview {
   discountPercent?: number;
   depositWaived?: boolean;
   memberships?: string[];
+  /** The studio also lets clients pay at the studio instead of paying online. */
+  cashAllowed?: boolean;
 }
 
 export interface Keys {
@@ -126,6 +128,8 @@ export interface Studio extends Keys {
   bookingMode: BookingMode;
   depositType: DepositType;
   depositValue?: number | null;
+  /** Clients may choose to pay cash at the studio instead (default on). */
+  allowCash?: boolean;
 }
 
 export interface KeyChanges {

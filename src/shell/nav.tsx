@@ -2,7 +2,7 @@ import type { LucideIcon } from 'lucide-react';
 import {
   BarChart3, BookOpen, CalendarDays, ClipboardCheck, Cog, FileClock, GraduationCap, Home, LayoutDashboard, ListChecks,
   Plane, Scissors, ShieldCheck, Sparkles, Store, Sun, User as UserIcon, Users, Video, Wrench, Armchair, Eye, Building2, Bot, ListTree,
-  CreditCard, Mail, BadgeDollarSign, BadgePercent, Package, ToggleRight, TrendingUp, GalleryHorizontalEnd, Images,
+  CreditCard, Gauge, Mail, BadgeDollarSign, BadgePercent, Package, ToggleRight, TrendingUp, GalleryHorizontalEnd, Images,
 } from 'lucide-react';
 import type { Role } from '@/lib/types';
 
@@ -74,6 +74,7 @@ export const NAV: Record<Role, NavItem[]> = {
     { id: 'manager.settings', path: 'hours', label: 'Hours & chairs', icon: Cog },
     { id: 'staff.academy', path: 'academy', label: 'Academy', icon: GraduationCap },
     { id: 'admin.ai', path: 'ai', label: 'AI settings', icon: Bot },
+    { id: 'admin.aiusage', path: 'ai-usage', label: 'AI usage', icon: Gauge },
     { id: 'admin.consultopts', path: 'consult-options', label: 'Consultation questions', icon: ListTree },
     { id: 'consult.productlines', path: 'product-lines', label: 'Product lines', icon: Package },
     { id: 'admin.business', path: 'business', label: 'Business', icon: TrendingUp },

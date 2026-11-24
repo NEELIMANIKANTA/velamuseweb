@@ -1,0 +1,43 @@
+Hi Amber 👋
+
+The *Vela Muse Android app* is ready for you to try. I've attached the app and its user guides.
+
+📱 *Install the app*
+1. Open *VelaMuse-1.0.2.apk* on your Android phone.
+2. If the phone asks, allow "Install unknown apps" for your file manager or WhatsApp, then tap *Install*.
+3. Open Vela Muse and sign in.
+
+(If your phone is older than about 2017 and the first file won't install, use *VelaMuse-1.0.2-older-phones.apk* instead.)
+
+🔑 *Demo login* (same as the website, has all five roles)
+Email: demo@velamuse.com
+Password: [PASSWORD]
+
+You can also use *Sign in with Google*. After signing in, tap your profile and use *Switch role* to see the app as a Client, Stylist, Student, Salon manager or Admin.
+
+✨ *What you can do in the app*
+• *Client*: book a visit, pay by card or choose to pay at the studio, AI hair consultation, looks and care tips, my bookings
+• *Stylist*: my calendar, start and finish visits, mark paid in cash, consultations, clients, leave
+• *Student*: Academy lessons, practice work, mentor feedback
+• *Salon manager*: the day's bookings, walk-ins, team and services, cash payments
+• *Admin*: users, studios, services, analytics, AI settings, audit log, send messages to phones
+
+📘 *User guides (PDF)*
+• Vela-Muse-App-Complete-User-Guide.pdf (every role, step by step)
+• Vela-Muse-App-Client-Guide.pdf
+• Vela-Muse-App-Stylist-Guide.pdf
+• Vela-Muse-App-Student-Guide.pdf
+• Vela-Muse-App-Salon-manager-Guide.pdf
+• Vela-Muse-App-Admin-Guide.pdf
+
+Each guide shows how the roles connect, then walks through every screen with real phone screenshots.
+
+ℹ️ *Good to know*
+• The app uses the same live system as the website, so bookings you make are real. Please cancel test bookings when you're done.
+• Card payments switch on once each studio's Stripe keys are added (website: Admin > Payments). Until then, clients can choose *Pay at the studio*.
+• A few admin settings (AI prices, payments, plans, business report, email) are on the website only.
+• Please keep this login to yourselves; it has admin access.
+
+Any questions, just reply here 🙂
+
+Thanks!

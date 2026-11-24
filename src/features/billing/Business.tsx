@@ -20,7 +20,7 @@ interface PlanRow {
 }
 interface StudioRow {
   salonId: number; studio: string; paidCount: number; paidAmount: number; pending: number; expired: number;
-  noShowDepositsKept: number; noShowAmountKept: number; memberDiscounts: number;
+  noShowDepositsKept: number; noShowAmountKept: number; memberDiscounts: number; cashAmount?: number;
 }
 type Roles = { clients: number; stylists: number; students: number; managers: number; admins: number };
 interface Biz {
@@ -32,7 +32,7 @@ interface Biz {
     series: { date: string; new: number; cancelled: number }[];
   };
   studioPayments: {
-    kpis: { paidAmount: number; paidCount: number; pending: number; expired: number; noShowDepositsKept: number; memberDiscounts: number };
+    kpis: { paidAmount: number; paidCount: number; pending: number; expired: number; noShowDepositsKept: number; memberDiscounts: number; cashAmount?: number };
     byStudio: StudioRow[];
     series: { date: string; paid: number }[];
   };
@@ -279,7 +279,8 @@ function StudioPayments({ d }: { d: Biz }) {
         <p className="small muted">Deposits and full payments clients made when booking. This money goes to each studio's own Stripe.</p>
       </header>
       <div className="biz-kpis">
-        <Kpi label="Paid when booking" value={usd(k.paidAmount)} hint={`${k.paidCount} payment${k.paidCount === 1 ? '' : 's'}`} />
+        <Kpi label="Paid (card and cash)" value={usd(k.paidAmount)} hint={`${k.paidCount} payment${k.paidCount === 1 ? '' : 's'}`} />
+        <Kpi label="Paid in cash" value={usd(k.cashAmount ?? 0)} hint={`Card online ${usd(Math.max(0, k.paidAmount - (k.cashAmount ?? 0)))}`} />
         <Kpi label="Waiting for payment" value={String(k.pending)} hint="Times held right now" />
         <Kpi label="Not paid in time" value={String(k.expired)} hint="Booking released" />
         <Kpi label="No-show deposits kept" value={String(k.noShowDepositsKept)} />

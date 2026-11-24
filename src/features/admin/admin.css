@@ -140,3 +140,6 @@
   .adm-studio-row > .grow { flex: 1 1 calc(100% - 64px); }
   .adm-studio-row > .btn { margin-left: 52px; }
 }
+
+/* numbers in tables line up on the right */
+.table th.num, .table td.num { text-align: right; }

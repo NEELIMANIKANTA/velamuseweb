@@ -1,7 +1,15 @@
 // Shapes from /api/v1/home/banners, /api/v1/packages and /api/v1/public/home (see the server's HomeContent / Package services).
 
 /** What a slide's button opens. */
-export type LinkType = 'NONE' | 'SERVICE' | 'PACKAGE' | 'MEMBERSHIP' | 'BOOK' | 'URL';
+export type LinkType = 'NONE' | 'SERVICE' | 'PACKAGE' | 'MEMBERSHIP' | 'BOOK' | 'URL' | 'PAGE' | 'CATEGORY';
+
+/** Pages in the client app a slide can open (link type PAGE). */
+export const SLIDE_PAGES: { value: string; label: string }[] = [
+  { value: 'bookings', label: 'My bookings' },
+  { value: 'journey', label: 'Hair journey' },
+  { value: 'inspiration', label: 'Inspiration' },
+  { value: 'packages', label: 'My packages' },
+];
 
 /** One picture slide at the top of Home. salonId null = every studio. */
 export interface Slide {

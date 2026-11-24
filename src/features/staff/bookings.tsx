@@ -78,6 +78,17 @@ export function BookingsBoard({ mineOnly = false }: { mineOnly?: boolean }) {
     },
     onError: (e) => toast(errorText(e), true),
   });
+  const [cashFor, setCashFor] = useState<Booking | null>(null);
+  const [cashAmount, setCashAmount] = useState('');
+  const cash = useMutation({
+    mutationFn: ({ b, amount }: { b: Booking; amount: number }) => api.post<Booking>(`/catalog/bookings/${b.bookingId}/cash`, { amount }),
+    onSuccess: (_r, v) => {
+      setCashFor(null);
+      toast(`Cash payment of ${usd(v.amount)} recorded`);
+      refresh();
+    },
+    onError: (e) => toast(errorText(e), true),
+  });
   const noShow = useMutation({
     mutationFn: ({ b, value }: { b: Booking; value: boolean }) => api.post<Booking>(`/catalog/bookings/${b.bookingId}/no-show`, { noShow: value }),
     onSuccess: (_r, v) => {
@@ -178,6 +189,7 @@ export function BookingsBoard({ mineOnly = false }: { mineOnly?: boolean }) {
                             busy={busy}
                             onStatus={(status) => (status === 'CANCELLED' ? setCancelling(b) : setStatus.mutate({ b, status }))}
                             onNoShow={(value) => noShow.mutate({ b, value })}
+                            onCash={() => { setCashFor(b); setCashAmount(String(cashDefault(b))); }}
                           />
                         </div>
                       );
@@ -200,6 +212,30 @@ export function BookingsBoard({ mineOnly = false }: { mineOnly?: boolean }) {
         onClose={() => setCancelling(null)}
         onConfirm={() => cancelling && setStatus.mutate({ b: cancelling, status: 'CANCELLED' })}
       />
+      <Modal
+        open={!!cashFor}
+        onClose={() => setCashFor(null)}
+        title="Mark paid in cash"
+        actions={
+          <>
+            <button className="btn btn-ghost" onClick={() => setCashFor(null)}>Cancel</button>
+            <button className="btn btn-primary" disabled={cash.isPending || !(Number(cashAmount) > 0)}
+              onClick={() => cashFor && cash.mutate({ b: cashFor, amount: Number(cashAmount) })}>
+              {cash.isPending ? 'Saving…' : 'Record cash payment'}
+            </button>
+          </>
+        }
+      >
+        {cashFor && (
+          <div className="stack" style={{ gap: 12 }}>
+            <p className="muted">{cashFor.clientName} · {cashFor.serviceName} · {shortDate(cashFor.bookingDate)}, {time12(cashFor.startTime)}</p>
+            <Field label="Cash received ($)" htmlFor="cash-amt"
+              hint={cashFor.paymentStatus === 'PAID' ? `Deposit of ${usd(cashFor.paidAmount ?? cashFor.amountDue ?? 0)} paid online. Price ${usd(cashFor.price)}.` : `Service price ${usd(cashFor.price)}.`}>
+              <input id="cash-amt" className="input" type="number" min={0} step={0.01} inputMode="decimal" value={cashAmount} onChange={(e) => setCashAmount(e.target.value)} />
+            </Field>
+          </div>
+        )}
+      </Modal>
       {walkIn && (
         <WalkInModal
           salonId={isAdmin ? salonId : user?.salonId ?? null}
@@ -216,8 +252,15 @@ export function BookingsBoard({ mineOnly = false }: { mineOnly?: boolean }) {
 
 /** Studio payment taken at booking (only when the studio asks clients to pay). */
 function PaymentPill({ b }: { b: Booking }) {
-  if (b.paymentStatus === 'PAID' && b.amountDue) {
-    return <span style={{ display: 'inline-block', marginTop: 4 }}><Pill tone="ok">Paid {usd(b.amountDue)}{b.amountDue < b.price ? ' deposit' : ''}</Pill></span>;
+  const paid = b.paidAmount ?? b.amountDue;
+  if (b.paymentStatus === 'PAID' && paid) {
+    const label = b.paymentMethod === 'CARD' && b.cashAmount
+      ? `Paid ${usd(paid - b.cashAmount)} card + ${usd(b.cashAmount)} cash`
+      : `Paid ${usd(paid)}${b.paymentMethod === 'CASH' ? ' cash' : paid < b.price ? ' deposit' : ''}`;
+    return <span style={{ display: 'inline-block', marginTop: 4 }}><Pill tone="ok">{label}</Pill></span>;
+  }
+  if (b.paymentStatus === 'AT_STUDIO' && b.status !== 'CANCELLED') {
+    return <span style={{ display: 'inline-block', marginTop: 4 }}><Pill tone="warn">Pays at the studio</Pill></span>;
   }
   if (b.paymentStatus === 'PENDING' && b.status !== 'CANCELLED') {
     return <span style={{ display: 'inline-block', marginTop: 4 }}><Pill tone="warn">Waiting for payment</Pill></span>;
@@ -228,18 +271,33 @@ function PaymentPill({ b }: { b: Booking }) {
   return null;
 }
 
-function StatusAction({ b, busy, onStatus, onNoShow }: { b: Booking; busy: boolean; onStatus: (s: string) => void; onNoShow: (v: boolean) => void }) {
+/** Cash still to take: the full price, less a deposit paid online. */
+const cashDefault = (b: Booking) => Math.max(0, Math.round(((b.price ?? 0) - (b.paymentStatus === 'PAID' ? b.paidAmount ?? b.amountDue ?? 0 : 0)) * 100) / 100);
+const canTakeCash = (b: Booking) => b.status !== 'CANCELLED' && (b.price ?? 0) > 0 && !b.packagePurchaseId && !b.cashAmount
+  && (b.paymentStatus !== 'PAID' || (b.paymentMethod === 'CARD' && (b.paidAmount ?? b.amountDue ?? 0) < (b.price ?? 0)));
+
+function StatusAction({ b, busy, onStatus, onNoShow, onCash }: { b: Booking; busy: boolean; onStatus: (s: string) => void; onNoShow: (v: boolean) => void; onCash: () => void }) {
+  const cashItem = canTakeCash(b) ? [{ label: 'Mark paid in cash', onSelect: onCash }] : [];
   if (b.status === 'CONFIRMED') {
     const items = [
       { label: 'Start (in chair)', onSelect: () => onStatus('IN_PROGRESS') },
       { label: 'Mark completed', onSelect: () => onStatus('COMPLETED') },
+      ...cashItem,
       ...(started(b) ? [{ label: "Client didn't come (no-show)", onSelect: () => onNoShow(true) }] : []),
       { label: 'Cancel booking', onSelect: () => onStatus('CANCELLED'), danger: true },
     ];
     return <Menu label={`Update booking for ${b.clientName}`} trigger={<Pill tone="info">Booked</Pill>} items={items} />;
   }
   if (b.status === 'IN_PROGRESS') {
-    return <button className="btn btn-primary btn-sm" disabled={busy} onClick={() => onStatus('COMPLETED')}>Done</button>;
+    return (
+      <span className="row" style={{ gap: 6 }}>
+        {cashItem.length > 0 && <button className="btn btn-ghost btn-sm" disabled={busy} onClick={onCash}>Cash</button>}
+        <button className="btn btn-primary btn-sm" disabled={busy} onClick={() => onStatus('COMPLETED')}>Done</button>
+      </span>
+    );
+  }
+  if (b.status === 'COMPLETED' && cashItem.length > 0) {
+    return <Menu label={`Payment for ${b.clientName}`} trigger={<Pill tone="ok">Completed</Pill>} items={cashItem} />;
   }
   if (b.noShow) {
     // A no-show can be undone only on the day of the visit (salon time).

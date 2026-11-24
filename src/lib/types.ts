@@ -115,8 +115,14 @@ export interface Booking {
   clientNoShows?: number;
   clientLateCancels?: number;
   /** Studio payment at booking: null (none asked), PENDING (time held while the client pays), PAID, EXPIRED (not paid in time). */
-  paymentStatus?: 'PENDING' | 'PAID' | 'EXPIRED' | null;
+  /** AT_STUDIO: the client chose to pay at the studio (cash or card at the desk). */
+  paymentStatus?: 'PENDING' | 'PAID' | 'EXPIRED' | 'AT_STUDIO' | null;
   amountDue?: number | null;
+  /** How it was paid: CARD (online) or CASH (recorded by staff), and how much. */
+  paymentMethod?: 'CARD' | 'CASH' | null;
+  paidAmount?: number | null;
+  /** Cash taken at the studio (all of it, or the rest after an online deposit). */
+  cashAmount?: number | null;
   paidAt?: string | null;
   paymentExpiresAt?: string | null;
   /** A one-visit package (packageId) or a visit paid with a set of visits (packagePurchaseId, price 0). */

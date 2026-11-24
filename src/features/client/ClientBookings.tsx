@@ -228,9 +228,12 @@ function BookingCard({
 }) {
   const upcoming = isUpcoming(b);
   const waiting = b.paymentStatus === 'PENDING' && b.status !== 'CANCELLED';
-  const paidNote = b.paymentStatus === 'PAID' && b.amountDue
-    ? b.amountDue < b.price ? `Paid ${usd(b.amountDue)} deposit` : `Paid ${usd(b.amountDue)}`
-    : null;
+  const paidAmt = b.paidAmount ?? b.amountDue;
+  const paidNote = b.paymentStatus === 'PAID' && paidAmt
+    ? b.paymentMethod === 'CARD' && b.cashAmount
+      ? `Paid ${usd(paidAmt)} (deposit online, the rest at the studio)`
+      : `Paid ${usd(paidAmt)}${b.paymentMethod === 'CASH' ? ' at the studio' : paidAmt < b.price ? ' deposit' : ''}`
+    : b.paymentStatus === 'AT_STUDIO' && b.status !== 'CANCELLED' ? 'Pay at the studio' : null;
   const tone = waiting ? 'warn' : b.paymentStatus === 'EXPIRED' && b.status === 'CANCELLED' ? 'danger' : toneFor(b.status);
   return (
     <Card>

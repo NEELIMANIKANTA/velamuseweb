@@ -13,7 +13,7 @@ import { priceOf } from '@/features/client/shared';
 import {
   PQK, PackageCard, SlideView, buttonLabel, dayLabel, kindLabel, purchaseStatus, safeUrl, studioLabel, validLabel,
 } from './shared';
-import type { Holder, LinkType, PackageKind, Pkg, Slide } from './types';
+import { SLIDE_PAGES, type Holder, type LinkType, type PackageKind, type Pkg, type Slide } from './types';
 import { PicturePicker, StudioField } from './pickers';
 import { StylesTab } from './StyleGalleryTab';
 
@@ -108,6 +108,8 @@ const LINKS: { value: LinkType; label: string }[] = [
   { value: 'PACKAGE', label: 'A package' },
   { value: 'MEMBERSHIP', label: 'Membership page' },
   { value: 'BOOK', label: 'Book a visit' },
+  { value: 'PAGE', label: 'A page in the app' },
+  { value: 'CATEGORY', label: 'A service category' },
   { value: 'URL', label: 'A web link' },
 ];
 
@@ -179,6 +181,10 @@ function SlidesTab({ ctx }: { ctx: Ctx }) {
         return 'Opens booking';
       case 'URL':
         return `Opens ${s.linkValue?.replace(/^https:\/\//, '') ?? 'a web link'}`;
+      case 'PAGE':
+        return `Opens ${SLIDE_PAGES.find((p) => p.value === s.linkValue)?.label ?? 'a page'}`;
+      case 'CATEGORY':
+        return `Opens ${s.linkValue ?? 'a category'}`;
       default:
         return 'No button';
     }
@@ -277,7 +283,7 @@ function SlideEditor({ slide, ctx, onClose, onSaved }: { slide: Slide | null; ct
         imageUrl,
         buttonText: linkType === 'NONE' ? null : buttonText.trim() || null,
         linkType,
-        linkValue: linkType === 'SERVICE' || linkType === 'PACKAGE' || linkType === 'URL' ? linkValue.trim() || null : null,
+        linkValue: linkType === 'SERVICE' || linkType === 'PACKAGE' || linkType === 'URL' || linkType === 'PAGE' || linkType === 'CATEGORY' ? linkValue.trim() || null : null,
         startsOn: startsOn || null,
         endsOn: endsOn || null,
         active,
@@ -299,6 +305,8 @@ function SlideEditor({ slide, ctx, onClose, onSaved }: { slide: Slide | null; ct
     if (linkType === 'SERVICE' && !linkValue) return setError('Choose the service the button opens.');
     if (linkType === 'PACKAGE' && !linkValue) return setError('Choose the package the button opens.');
     if (linkType === 'URL' && !safeUrl(linkValue)) return setError('Enter a web link that starts with https://');
+    if (linkType === 'PAGE' && !linkValue) return setError('Choose the page the button opens.');
+    if (linkType === 'CATEGORY' && !linkValue) return setError('Choose the category the button opens.');
     if (startsOn && endsOn && endsOn < startsOn) return setError('The end date is before the start date.');
     save.mutate();
   }
@@ -360,6 +368,22 @@ function SlideEditor({ slide, ctx, onClose, onSaved }: { slide: Slide | null; ct
               <select id="sl-pkg" className="select" value={linkValue} onChange={(e) => setLinkValue(e.target.value)}>
                 <option value="">Choose a package</option>
                 {pickPkgs.map((p) => <option key={p.id} value={String(p.id)}>{p.name} · {usd(p.price)}</option>)}
+              </select>
+            </Field>
+          )}
+          {linkType === 'PAGE' && (
+            <Field label="Page" htmlFor="sl-page">
+              <select id="sl-page" className="select" value={linkValue} onChange={(e) => setLinkValue(e.target.value)}>
+                <option value="">Choose a page</option>
+                {SLIDE_PAGES.map((p) => <option key={p.value} value={p.value}>{p.label}</option>)}
+              </select>
+            </Field>
+          )}
+          {linkType === 'CATEGORY' && (
+            <Field label="Category" htmlFor="sl-cat" hint="Opens Home with this category's services.">
+              <select id="sl-cat" className="select" value={linkValue} onChange={(e) => setLinkValue(e.target.value)}>
+                <option value="">Choose a category</option>
+                {[...new Set((services.data ?? []).map((s) => s.category))].sort().map((c) => <option key={c} value={c}>{c}</option>)}
               </select>
             </Field>
           )}

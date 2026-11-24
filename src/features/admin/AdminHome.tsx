@@ -13,6 +13,7 @@ import {
   clientLabel, scrubPaths, storageLabel, todayIn, TYPE_LABEL, useChairCounts, useSalons,
   type AiConfig, type ConsultationLite, type SalonRow, type StorageHealth,
 } from './shared';
+import { AiUsageSummary } from './AiUsage';
 import './admin.css';
 
 /** Admin "Platform" tab: system status, salons, today's consultations per salon, and shortcuts. */
@@ -96,6 +97,8 @@ export default function AdminHome() {
           )}
         </div>
       </div>
+
+      <AiUsageSummary />
 
       <BranchConsultations salons={salons.data} salonsLoading={salons.isLoading} />
 
