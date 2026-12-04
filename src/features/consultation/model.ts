@@ -1689,12 +1689,23 @@ function readRoller(v: unknown): Partial<ConsultState> {
   return { rollerSetSwitch: r.planned, rollerFoam: r.foam, rollerExpectations: r.expectations || ROLLER_EXPECTATIONS, rollerClientAgreed: !!r.clientAgreed };
 }
 
+/**
+ * Keeps the clarity score in line with the risks on screen (the app does the same): with a Critical risk it is at most
+ * 69 (Critical Chemistry Conflict); when the worst is a Warning, at most 84 (Moderate Compromise).
+ */
+export function alignScore(score: number, conflicts: Conflict[]): number {
+  const sev = conflicts.map((c) => (c.severity || '').trim().toLowerCase());
+  let out = Math.min(100, Math.max(0, score));
+  if (sev.includes('critical')) out = Math.min(out, 69);
+  else if (sev.some((x) => x === 'warning' || x === 'high')) out = Math.min(out, 84);
+  return out;
+}
+
 /** Results of POST /ai/consultation/evaluate (ConsultationAiService._applyAiResults). */
 export function applyAiResults(s: ConsultState, json: Record<string, unknown>): ConsultState {
   const num = (v: unknown) => (typeof v === 'number' ? v : typeof v === 'string' && v.trim() && !Number.isNaN(Number(v)) ? Number(v) : null);
   const strList = (v: unknown) => (Array.isArray(v) ? v.map((x) => String(x)) : null);
   const str = (v: unknown) => (typeof v === 'string' ? v : null);
-  const score = Math.round(num(json.clarityScore) ?? 88);
   const conflicts: Conflict[] = Array.isArray(json.detectedConflicts)
     ? (json.detectedConflicts as Record<string, unknown>[]).map((c) => ({
         title: str(c?.title) ?? 'Safety Notice',
@@ -1703,6 +1714,7 @@ export function applyAiResults(s: ConsultState, json: Record<string, unknown>): 
         action: str(c?.action) ?? '',
       }))
     : [];
+  const score = alignScore(Math.round(num(json.clarityScore) ?? 88), [...conflicts, ...ruleConflicts(s)]);
   const agreed = str(json.agreedFormula) ?? defaultFormula(s);
   const products = strList(json.prescribedProducts) ?? defaultProducts(s);
   const maintenance = str(json.maintenanceCycle) ?? defaultMaintenance(s);

@@ -12,10 +12,11 @@ import {
   heatOnDamagedHair, isMen, normalizeZones, rollerSetAuto, rollerSetPlanned, ROLLER_EXPECTATIONS, servicesFor, setGender, testPieceOf, uploadedImageCount,
   type AllergyStatus, type ColorZone, type ConsultState, type PatchTest, type Gender, type MenCutDetails, type Photo, type ServiceLite, type TestPieceInput, type TextureProfile,
 } from './model';
-import { imageToJpegBase64, jpegSrc, Label, ManyOf, NextBar, OneOf, Range, StepHead, toggle } from './parts';
+import { jpegSrc, Label, ManyOf, NextBar, OneOf, Range, StepHead, toggle } from './parts';
 import { MAN_BUN, useConsultOptions, withChosen, zoneNamesFrom, type OptionItem } from './options';
 import { productName, useProductLines } from './productLines';
 import { InspirationRefsCard } from './InspirationRefs';
+import { checkPhoto, describedName, FIX_WORD, PROBLEM_TEXT, type PhotoCheck } from './photoQuality';
 
 export interface StepProps {
   s: ConsultState;
@@ -299,17 +300,35 @@ function PhotoSlot({ slot, photo, onSet }: { slot: (typeof SLOTS)[number]; photo
   const camera = useRef<HTMLInputElement>(null);
   const gallery = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
-  async function pick(f?: File) {
+  // A photo the check could not fix: the stylist chooses Retake or Use anyway.
+  const [doubt, setDoubt] = useState<{ check: PhotoCheck; name: string; from: 'camera' | 'gallery' } | null>(null);
+  // The last automatic light fix, so it can be undone.
+  const [fixed, setFixed] = useState<{ check: PhotoCheck; name: string } | null>(null);
+  async function pick(f: File | undefined, from: 'camera' | 'gallery') {
     if (!f) return;
     setBusy(true);
     try {
-      onSet({ base64: await imageToJpegBase64(f), name: f.name });
+      const check = await checkPhoto(f);
+      if (check.problems.length) setDoubt({ check, name: f.name, from });
+      else use(check, f.name, false);
     } catch (e) {
       toast(`Failed to load image: ${errorText(e)}`, true);
     } finally {
       setBusy(false);
     }
   }
+  function use(check: PhotoCheck, name: string, kept: boolean) {
+    onSet({ base64: check.base64, name: describedName(name, check.fixes, kept ? check.problems : []) });
+    setFixed(check.fixes.length ? { check, name } : null);
+    setDoubt(null);
+  }
+  function retake() {
+    const from = doubt?.from;
+    setDoubt(null);
+    (from === 'camera' ? camera : gallery).current?.click();
+  }
+  const keptDespite = !!photo?.name.includes('stylist kept it although');
+  const showFix = fixed && photo?.base64 === fixed.check.base64 ? fixed : null;
   return (
     <div className="card tight cs-photo">
       <div className="img">
@@ -318,7 +337,14 @@ function PhotoSlot({ slot, photo, onSet }: { slot: (typeof SLOTS)[number]; photo
       <div style={{ minWidth: 0 }}>
         <p className="bold">{photo ? slot.title : slot.empty}</p>
         <p className="small muted ellipsis">{photo ? photo.name || 'Photo attached' : slot.hint}</p>
-        {photo && <Pill tone="ok">Ready</Pill>}
+        {photo && (keptDespite ? <Pill tone="warn">Check photo</Pill> : <Pill tone="ok">Ready</Pill>)}
+        {showFix && (
+          <p className="tiny muted" style={{ marginTop: 6 }}>
+            {showFix.check.fixes.map((f) => FIX_WORD[f]).join(', ').replace(/^./, (c) => c.toUpperCase())} automatically, colours unchanged.{' '}
+            <button className="btn-text tiny" style={{ border: 0, background: 'none', padding: 0, cursor: 'pointer', textDecoration: 'underline', color: 'inherit' }}
+              onClick={() => { onSet({ base64: showFix.check.originalBase64, name: showFix.name }); setFixed(null); }}>Undo</button>
+          </p>
+        )}
         <div className="row wrap" style={{ marginTop: 8, gap: 6 }}>
           <button className="btn btn-ghost btn-sm" disabled={busy} onClick={() => camera.current?.click()} aria-label={`${slot.dialog}: take photo with camera`}>
             <Camera size={14} /> {photo ? 'Retake' : 'Take photo'}
@@ -330,8 +356,27 @@ function PhotoSlot({ slot, photo, onSet }: { slot: (typeof SLOTS)[number]; photo
             <button className="btn btn-danger-text btn-sm" onClick={() => onSet(null)} aria-label="Remove photo"><Trash2 size={14} /></button>
           )}
         </div>
-        <input ref={camera} type="file" accept="image/*" capture="environment" hidden onChange={(e) => { pick(e.target.files?.[0]); e.target.value = ''; }} />
-        <input ref={gallery} type="file" accept="image/*" hidden onChange={(e) => { pick(e.target.files?.[0]); e.target.value = ''; }} />
+        <input ref={camera} type="file" accept="image/*" capture="environment" hidden onChange={(e) => { pick(e.target.files?.[0], 'camera'); e.target.value = ''; }} />
+        <input ref={gallery} type="file" accept="image/*" hidden onChange={(e) => { pick(e.target.files?.[0], 'gallery'); e.target.value = ''; }} />
+        <Modal open={!!doubt} onClose={() => setDoubt(null)} title="Retake this photo?"
+          actions={doubt && (
+            <>
+              <button className="btn btn-ghost" onClick={() => use(doubt.check, doubt.name, true)}>Use anyway</button>
+              <button className="btn btn-primary" onClick={retake}><Camera size={16} /> Retake</button>
+            </>
+          )}>
+          {doubt && (
+            <div className="stack" style={{ gap: 10 }}>
+              <img src={jpegSrc(doubt.check.base64)} alt="The photo you picked" style={{ width: '100%', maxHeight: 260, objectFit: 'contain', borderRadius: 12, background: 'var(--warm)' }} />
+              <p className="small">The AI may read this photo wrongly:</p>
+              <ul className="small" style={{ margin: 0, paddingLeft: 18 }}>
+                {doubt.check.problems.map((x) => <li key={x}>{PROBLEM_TEXT[x]}</li>)}
+              </ul>
+              {doubt.check.fixes.length > 0 && <p className="tiny muted">We already brightened it; the rest can't be fixed automatically.</p>}
+              <p className="tiny muted">If you use it anyway, the AI is told about the problem and will ask you to confirm in person.</p>
+            </div>
+          )}
+        </Modal>
       </div>
     </div>
   );

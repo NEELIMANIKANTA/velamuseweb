@@ -8,7 +8,7 @@ export function AuthLayout({ children }: { children: ReactNode }) {
     <div className="auth">
       <aside className="auth-art">
         <Link to="/" className="row auth-art-brand" aria-label="Back to Vela Muse home">
-          <img src="/emblem.png" alt="" style={{ width: 44, height: 44, background: '#F7F3ED', borderRadius: 12, padding: 4 }} />
+          <img src="/emblem-sm.png" alt="" decoding="async" style={{ width: 44, height: 44, background: '#F7F3ED', borderRadius: 12, padding: 4 }} />
           <span style={{ font: '600 18px var(--display)', letterSpacing: '.2em' }}>VELA MUSE</span>
         </Link>
         <div className="stack-lg">

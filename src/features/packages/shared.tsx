@@ -4,6 +4,7 @@ import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { CalendarCheck, ChevronLeft, ChevronRight, Clock, ExternalLink, Pause, Play, Store, Ticket } from 'lucide-react';
 import { ApiError, api } from '@/lib/api';
+import { lazyBg, sized } from '@/lib/lazyBg';
 import { minutesLabel, usd } from '@/lib/format';
 import { Banner, Pill, Thumb } from '@/components/ui';
 import { photoSrc } from '@/features/client/shared';
@@ -89,9 +90,11 @@ export const safeUrl = (v?: string | null) => (v && /^https:\/\//i.test(v.trim()
 // ------------------------------------------------------------------ one slide (also the live preview in the editor)
 
 export function SlideView({
-  slide, onAction, active = true, preview = false,
-}: { slide: Pick<Slide, 'title' | 'subtitle' | 'imageUrl' | 'buttonText' | 'linkType' | 'linkValue'>; onAction?: () => void; active?: boolean; preview?: boolean }) {
+  slide, onAction, active = true, preview = false, load = true,
+}: { slide: Pick<Slide, 'title' | 'subtitle' | 'imageUrl' | 'buttonText' | 'linkType' | 'linkValue'>; onAction?: () => void; active?: boolean; preview?: boolean; load?: boolean }) {
   const src = photoSrc(slide.imageUrl);
+  // A copy as wide as the screen (the slide spans the page, up to the content width).
+  const shown = load ? sized(src, typeof window === 'undefined' ? 1240 : Math.min(window.innerWidth, 1240)) : null;
   const label = buttonLabel(slide);
   const url = slide.linkType === 'URL' ? safeUrl(slide.linkValue) : null;
   const tab = active ? 0 : -1;
@@ -109,7 +112,7 @@ export function SlideView({
     }
   }
   return (
-    <div className={`pk-slide ${src ? 'has-photo' : ''}`} style={src ? { backgroundImage: `url("${src}")` } : undefined}>
+    <div className={`pk-slide ${src ? 'has-photo' : ''}`} style={shown ? { backgroundImage: `url("${shown}")` } : undefined}>
       <div className="pk-slide-body">
         <h2 className="pk-slide-title">{slide.title || (preview ? 'Your title' : '')}</h2>
         {slide.subtitle && <p className="pk-slide-text">{slide.subtitle}</p>}
@@ -137,6 +140,13 @@ export function HomeCarousel({ slides, onAction }: { slides: Slide[]; onAction: 
   const i = n ? Math.min(index, n - 1) : 0;
   const go = useCallback((to: number) => setIndex(((to % n) + n) % n), [n]);
   const playing = n > 1 && !stopped && !hover && !focus;
+  // Download a slide's photo only when it is shown or next, so the first slide's photo loads first.
+  const [reach, setReach] = useState(0);
+  useEffect(() => {
+    setReach((r) => Math.max(r, i));
+    const t = window.setTimeout(() => setReach((r) => Math.max(r, i + 1)), 1500);
+    return () => window.clearTimeout(t);
+  }, [i]);
 
   useEffect(() => {
     if (!playing) return;
@@ -177,7 +187,7 @@ export function HomeCarousel({ slides, onAction }: { slides: Slide[]; onAction: 
         <div className="pk-car-track" style={{ transform: `translateX(-${i * 100}%)` }} aria-live={playing ? 'off' : 'polite'}>
           {slides.map((s, k) => (
             <div key={s.id} className="pk-car-item" role="group" aria-roledescription="slide" aria-label={`${k + 1} of ${n}`} aria-hidden={k !== i}>
-              <SlideView slide={s} active={k === i} onAction={() => onAction(s)} />
+              <SlideView slide={s} active={k === i} load={k <= reach || k === (i - 1 + n) % n} onAction={() => onAction(s)} />
             </div>
           ))}
         </div>
@@ -221,7 +231,7 @@ export function PackageCard({ p, onOpen, footer }: { p: Pkg; onOpen?: () => void
   const src = photoSrc(p.imageUrl);
   const body = (
     <>
-      <span className="pk-photo" style={src ? { backgroundImage: `url("${src}")` } : undefined} role="img" aria-label={p.name}>
+      <span className="pk-photo" {...lazyBg(sized(src, 340))} role="img" aria-label={p.name}>
         {!src && <Ticket size={28} aria-hidden="true" />}
         <span className="pk-kind"><Pill tone={p.kind === 'BUNDLE' ? 'dark' : 'info'}>{kindLabel(p)}</Pill></span>
       </span>

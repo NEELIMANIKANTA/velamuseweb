@@ -36,6 +36,7 @@
 .pk-car-pause { width: 28px; height: 28px; border-radius: 50%; border: 1px solid var(--line-strong); background: var(--card); color: var(--muted); display: grid;
   place-items: center; cursor: pointer; }
 @media (hover: none), (max-width: 640px) { .pk-car-arrow { display: none; } }
+@media (pointer: coarse) { .pk-dot { width: 32px; height: 32px; } .pk-car-pause { width: 36px; height: 36px; } }
 @media (prefers-reduced-motion: reduce) { .pk-car-track, .pk-dot::before, .pk-car-arrow { transition: none; } }
 
 /* ---------- package cards */

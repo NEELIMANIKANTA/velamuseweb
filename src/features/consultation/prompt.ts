@@ -1,6 +1,6 @@
 // Port of ConsultationAiService.buildDynamicPrompt: the app builds the prompt, the server adds the key.
 import {
-  chemicalService, colorLift, colorPlanOf, hairIntegrityConflicts, hasMenCut, hasPhoto, hasTexture, isMen, photosSharedWithAi, rollerSetOf, uploadedImageCount, type ConsultState,
+  chemicalService, colorLift, colorPlanOf, hairIntegrityConflicts, hasMenCut, hasPhoto, hasTexture, isMen, photosSharedWithAi, rollerSetOf, ruleConflicts, uploadedImageCount, type ConsultState,
 } from './model';
 import { categoryLabel, type ProductLine } from './productLines';
 import { animalFoodIn } from './plantBased';
@@ -119,6 +119,9 @@ MEN'S GROOMING & BARBER PROFILE:
 - Scalp Wash Frequency: ${s.menWashFrequency || 'Daily shampoo'}
 - Workout / Sweat Frequency: ${s.workoutSweatFrequency || 'Moderate'}
 - Helmet / Cap Friction Usage: ${s.capHelmetUsage || 'None'}
+- Loved Traits: ${s.currentLoves.join(', ') || 'None given'}
+- Aesthetic Vibes: ${s.selectedVibes.join(', ') || 'None given'}
+- Dealbreakers: ${s.dealbreakers.join(', ') || 'None given'}
 ${s.menHairLength === 'Long Hair / Man Bun' ? `- Man Bun / Ponytail Frequency: ${s.ponytailFrequency}` : ''}
 `
     : `
@@ -199,6 +202,7 @@ CLARITY & USER-UNDERSTANDING GUIDELINES:
 - Avoid ungrounded jargon: explain technical terms simply (e.g. explain porosity as how well hair holds moisture; explain cuticle as the hair's protective outer shield).
 - Provide a clear, cohesive 2-3 sentence executive summary ("consultationSummary") at the end to give client and stylist complete alignment.
 
+${SAFETY_CHECK}${rulesBlock(s)}
 PLANT-BASED NUTRITION RULE (Vela Muse values, always applies):
 - Every "foodAndDietSuggestions" item must be 100% plant-based and cruelty-free: fruits, vegetables, leafy greens, legumes, whole grains, nuts and seeds.
 - Never suggest meat, poultry, fish, seafood, fish oil, eggs, dairy (milk, yogurt, cheese, butter, ghee, paneer, whey), honey, gelatin, bone broth or animal collagen.
@@ -208,6 +212,37 @@ PLANT-BASED NUTRITION RULE (Vela Muse values, always applies):
 ${askedAnimalFoods ? `${ANIMAL_FOODS_ASKED}\n` : ''}
 ${taskSection(part, language, taskPhotoInstruction, jsonImageAnalysisInstruction)}`;
 }
+
+// ------------------------------------------------------------------ red flags and score (same words in the phone app)
+
+/** How to look for red flags. The AI assists; the stylist decides. */
+export const SAFETY_CHECK = `
+YOUR ROLE AND THE RED FLAG CHECK:
+- You assist the stylist: suggest, alert them to red flags, and point out the path with the least resistance. The stylist makes every final decision, so write plans and actions as suggestions.
+- Read the client's own words closely. Clients often mention things in passing that change the plan: home or box color, recent treatments (keratin, relaxer, perm), medicines (for example isotretinoin or minoxidil), pregnancy or a recent birth, shedding or thinning, a sore or itchy scalp, daily swimming, an event or deadline, budget or time limits. When their words do not match the recorded history or assessment, flag it and say what the stylist should confirm.
+- Always check for: henna or metallic dye with lightener or perm; relaxer or chemical straightening with lightener or perm; more than about 3 to 4 levels of lift in one visit; weak elasticity or severe damage with chemicals or heat; high porosity; a sore, broken or irritated scalp with chemicals; allergies and the patch test; a chemical service in the last two weeks; shedding or fine hair with tension or weight (extensions, tight styles); upkeep, cost and styling time against the client's lifestyle and dealbreakers.
+- When photos are attached, compare what you see in each photo with the recorded details, the client's dislikes and dealbreakers, and their lifestyle (for example a high skin fade against "No high skin fades", short hair against a daily ponytail, gray hair against 0% gray recorded). A photo that clashes with a dealbreaker is at least a "Warning": name the dealbreaker in the conflict and suggest a version of the look that respects it.
+- PHOTO QUALITY FIRST: before reading colour, level, tone, gray or texture from a photo, check the photo itself: a filter or beauty mode, a colour cast (orange, blue or pink), black and white or sepia, blur, very dark or very bright light, low resolution or heavy compression, or a sideways photo. If you see any of these, begin "imageAnalysis" by naming the problem; do not state a colour, level or gray percentage from that photo as fact (say what it appears to be and that the stylist must confirm it in person in natural light); and add a "Notice" titled "Photo quality: confirm in person" saying what to check (for example gray coverage or the true level). A clear, unedited photo needs no such note. If a poor photo could hide something today's plan depends on (for example gray hair before a dark or jet black colour, or the true level before lightening), do not assume it is fine: make that conflict a "Warning" saying what to check before starting. A photo that is hard to read never makes the clarity score higher.
+- Do not guess. If something important is "Not specified", do not assume it is fine: say what the stylist should check. Do not invent problems the details do not support.
+- Severity: "Critical" = could hurt the client or seriously damage the hair if done today as asked; "Warning" = needs a compromise, an extra visit or a step first (such as a test); "Notice" = good to know.
+`;
+
+/** The built-in safety rules already found these: the AI must include them under the same title. */
+function rulesBlock(s: ConsultState): string {
+  const rules = ruleConflicts(s);
+  if (!rules.length) return '';
+  return `
+ALREADY FLAGGED BY VELA MUSE SAFETY RULES (include each one in "detectedConflicts" with exactly this title and severity, explained for this client; then add anything else you find):
+${rules.map((r) => `- "${r.title}" (${r.severity})`).join('\n')}
+`;
+}
+
+/** The clarity score must agree with the risks. */
+export const SCORE_GUIDE = `CLARITY SCORE ("clarityScore", a whole number 0 to 100): how safely and realistically the client's goal can be reached today. It is NOT about how complete the notes are.
+- 85 to 100 (High Alignment): no Critical or Warning risks; the goal is realistic today.
+- 70 to 84 (Moderate Compromise): the worst risk is a Warning, or the goal needs a compromise or more than one visit.
+- 0 to 69 (Critical Chemistry Conflict): at least one Critical risk.
+- The score must match "detectedConflicts": with any Critical risk it is 69 or lower; when the worst is a Warning it is 70 to 84.`;
 
 // ------------------------------------------------------------------ allergies & skin safety
 
@@ -232,7 +267,7 @@ ALLERGIES & SKIN SAFETY:
 
 function taskSection(part: PromptPart, language: string, photoTask: string, imageKey: string): string {
   const keys: Record<string, string> = {
-    clarityScore: '  "clarityScore": 88,',
+    clarityScore: '  "clarityScore": <whole number 0-100, following the CLARITY SCORE guide>,',
     imageAnalysis: `  ${imageKey}`,
     issuesPresent: `  "issuesPresent": [
     "Specific issue or diagnostic finding 1...",
@@ -240,15 +275,10 @@ function taskSection(part: PromptPart, language: string, photoTask: string, imag
   ],`,
     whatToDoToday: '  "whatToDoToday": "Precise step-by-step service execution plan for the stylist today in the salon...",',
     foodAndDietSuggestions: `  "foodAndDietSuggestions": [
-    "Lentils, chickpeas and tofu (plant protein) for keratin bond synthesis",
-    "Pumpkin seeds and spinach with citrus (zinc and iron) to strengthen follicle anchoring",
-    "Ground flaxseed, chia and walnuts (plant omega-3) to soothe scalp inflammation",
-    "Fortified plant milk or a vegan B12 supplement, since low B12 can cause shedding"
+    "3 to 5 items: a plant food, the nutrient it gives, and why it helps THIS client's hair or scalp findings"
   ],`,
     treatmentSuggestions: `  "treatmentSuggestions": [
-    "Weekly acidic bonding deep repair mask for 10 minutes",
-    "Topical Rosemary / Niacinamide scalp stimulation serum 3x/week",
-    "Thermal heat defense spray before any heat tools"
+    "3 to 5 items: an at-home care step with how often, chosen for THIS client's hair, scalp and lifestyle"
   ],`,
     consultationSummary: `  "consultationSummary": "2-3 clear, conversational sentences in plain ${language} for client understanding...",`,
     detectedConflicts: `  "detectedConflicts": [
@@ -256,7 +286,7 @@ function taskSection(part: PromptPart, language: string, photoTask: string, imag
       "title": "Conflict Title",
       "severity": "Critical" | "Warning" | "Notice",
       "desc": "Explanation of structural or aesthetic risk in plain ${language}",
-      "action": "Actionable compromise strategy for stylist"
+      "action": "Suggested safer option for the stylist to consider (for example 'Suggest...' or 'Consider...')"
     }
   ],`,
     agreedFormula: '  "agreedFormula": "Precise formulation, clipper technique, or chemical ratios",',
@@ -280,7 +310,7 @@ function taskSection(part: PromptPart, language: string, photoTask: string, imag
   const step4 = '4. Provide trichologist food & nutrition suggestions (Protein, Zinc, Iron, Biotin, Omega-3, Vitamin B12, Vitamin D, hydration), following the PLANT-BASED NUTRITION RULE above.';
   const step5 = '5. Prescribe at-home clinical treatments (bonding masks, scalp balancing serums, washing routine).';
   const step6 = `6. Provide an Executive Consultation Summary: Write 2-3 clear sentences in plain ${language} summarizing the hair diagnosis, today's service execution, and the expected outcome for client peace of mind.`;
-  const step7 = '7. Evaluate feasibility score (0-100%) and detect any chemical/lifestyle conflicts.';
+  const step7 = `7. Detect every chemical, health and lifestyle conflict (see THE RED FLAG CHECK), then give the clarity score.\n${SCORE_GUIDE}`;
   if (part === 'core') {
     return `TASK:
 ${photoTask}
@@ -299,7 +329,7 @@ ${photoTask}
 ${step4}
 ${step5}
 6. Prescribe home-care products, the salon visit frequency and the six-part plan.
-- Another part of this analysis lists the risks. Still follow every safety rule above: wherever a risk applies, base the formula, products and plan on the safer option.
+- Another part of this analysis lists the risks. Still do THE RED FLAG CHECK yourself: wherever a risk applies (including anything in the client's own words), base the formula, products and plan on the safer option, and say what must happen first (for example a strand test, a patch test, or waiting for the scalp to heal).
 7. Output strict JSON with ONLY these keys:
 ${json(PART_KEYS.plan)}
 `;

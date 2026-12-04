@@ -248,8 +248,20 @@ function RiskBars({ items }: { items: NonNullable<AnalyticsData['topConflicts']>
   const yWidth = narrow ? 120 : 220;
   const maxChars = narrow ? 16 : 30;
   const data = items.map((i) => ({ ...i, label: i.title.length > maxChars ? `${i.title.slice(0, maxChars - 1)}…` : i.title }));
+  const max = Math.max(1, ...items.map((i) => i.count));
   return (
     <>
+      {narrow ? (
+        // Phones: the full name above each bar instead of a squeezed, cut-off axis label.
+        <ul className="mgr-hbars" aria-hidden="true">
+          {items.map((i) => (
+            <li key={i.title}>
+              <span className="mgr-hbar-head"><span>{i.title}</span><span className="bold">{i.count}</span></span>
+              <span className="mgr-hbar-track"><span className="mgr-hbar-fill" style={{ width: `${(i.count / max) * 100}%` }} /></span>
+            </li>
+          ))}
+        </ul>
+      ) : (
       <div style={{ width: '100%', height: Math.max(120, data.length * 38 + 10) }} aria-hidden="true">
         <ResponsiveContainer>
           <BarChart data={data} layout="vertical" margin={{ top: 0, right: 36, bottom: 0, left: 0 }} barCategoryGap={10}>
@@ -272,6 +284,7 @@ function RiskBars({ items }: { items: NonNullable<AnalyticsData['topConflicts']>
           </BarChart>
         </ResponsiveContainer>
       </div>
+      )}
       {/* Readable list for screen readers and the critical counts (never color alone). */}
       <ul className="mgr-bars-list sr-only">
         {items.map((i) => <li key={i.title}>{i.title}: {i.count} times{i.critical ? `, ${i.critical} critical` : ''}</li>)}

@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { MapPin, SearchX, Sparkles, Star } from 'lucide-react';
 import { api } from '@/lib/api';
+import { lazyBg, sized } from '@/lib/lazyBg';
 import { DISCOVERY_OFF_NOTE, useFeatures } from '@/lib/features';
 import { minutesLabel, usd } from '@/lib/format';
 import { LEGAL } from '@/lib/legal';
@@ -131,7 +132,7 @@ export default function Guest() {
                   {carousel.map((s) => {
                     const src = photoSrc(s.imageUrl);
                     return (
-                      <button key={s.id} className="cl-pop" style={src ? { backgroundImage: `url("${src}")` } : undefined} onClick={() => setOpen(s)}
+                      <button key={s.id} className="cl-pop" {...lazyBg(sized(src, 300))} onClick={() => setOpen(s)}
                         aria-label={`${s.name}, ${minutesLabel(s.durationMinutes)}, ${usd(priceOf(s))}`}>
                         {!src && <span className="ph" aria-hidden="true">VELA</span>}
                         {(s.popular || s.featured) && <span className="tag"><Pill tone="warn">Popular</Pill></span>}

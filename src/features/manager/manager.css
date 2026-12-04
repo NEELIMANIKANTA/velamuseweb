@@ -24,6 +24,12 @@
 .mgr-day + .mgr-day { border-top: 1px solid var(--line); }
 .mgr-times { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .mgr-times .select { width: auto; min-width: 116px; min-height: 40px; padding: 6px 10px; }
+@media (max-width: 520px) {
+  .mgr-day { grid-template-columns: 44px 1fr; row-gap: 8px; }
+  .mgr-day > .muted.small { grid-column: 2; }
+  .mgr-times { grid-column: 1 / -1; display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); flex-wrap: nowrap; }
+  .mgr-times .select { min-width: 0; width: 100%; }
+}
 .mgr-stepper { display: flex; align-items: center; gap: 8px; flex: 0 0 auto; }
 .mgr-stepper .v { width: 44px; text-align: center; font: 600 22px var(--display); }
 .mgr-savebar { position: sticky; bottom: 12px; z-index: 5; margin-top: 18px; display: flex; justify-content: flex-end; }
@@ -43,6 +49,14 @@
 .mgr-strike { text-decoration: line-through; color: var(--soft); font-size: 13px; }
 
 .mgr-bars-list { list-style: none; margin: 0; padding: 0; }
+/* Phone version of the risk bars: full name above each bar */
+.mgr-hbars { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
+.mgr-hbar-head { display: flex; justify-content: space-between; gap: 12px; font-size: 13px; margin-bottom: 5px; }
+.mgr-hbar-head > :first-child { min-width: 0; overflow-wrap: anywhere; }
+.mgr-hbar-track { display: block; height: 8px; border-radius: 999px; background: var(--warm); overflow: hidden; }
+.mgr-hbar-fill { display: block; height: 100%; border-radius: inherit; background: var(--chart); transform-origin: left; animation: mgr-grow .6s cubic-bezier(.22, .61, .36, 1); }
+@keyframes mgr-grow { from { transform: scaleX(0); } }
+@media (prefers-reduced-motion: reduce) { .mgr-hbar-fill { animation: none; } }
 .mgr-tooltip { background: var(--card); color: var(--ink); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; box-shadow: var(--shadow); font-size: 13px; }
 .mgr-mini { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
 @media (max-width: 560px) { .mgr-mini { grid-template-columns: repeat(2, minmax(0, 1fr)); } }

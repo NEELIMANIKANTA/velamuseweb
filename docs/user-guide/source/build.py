@@ -57,10 +57,17 @@ def role_map(active=None):
 
 JOURNEY = [('Client', 'Books a visit online, or walks in.'),
            ('Stylist', 'Sees the client on Today and starts a consultation.'),
-           ('Stylist + AI', 'Ten guided steps; the AI checks safety and writes the plan.'),
+           ('Stylist + AI', 'Ten guided steps. The AI suggests and flags red flags; the stylist decides.'),
            ('Client + stylist', 'Agree the plan and both sign. The record is locked.'),
            ('Stylist', 'Runs the chair timer, completes the visit, books the next one.'),
            ('Client', 'Finds the plan in Journey, answers a check-in, rebooks on time.')]
+
+
+AI_NOTE = ('<div class="tips"><b>The stylist decides</b>'
+           '<p>The AI is an assistant to the stylist. It makes a suggestion, alerts the stylist to red flags, catches what the client '
+           'may not mention or what gets lost in conversation, and points out the path that may have the least resistance.</p>'
+           '<p>AI is not perfect, and it needs the stylist. The stylist reviews every suggestion, changes what is needed, and always '
+           'makes the final decision with the client.</p></div>')
 
 
 def journey():
@@ -141,7 +148,7 @@ def intro(active=None):
     you = f' Your role is highlighted.' if active else ''
     return f"""
 <section class="chapter"><div class="chapter-head"><div class="eyebrow">Before you start</div><h2>How Vela Muse works</h2>
-<p class="lead">Vela Muse runs a salon group in one place. Clients book and keep their hair plan, stylists run guided consultations with AI analysis,
+<p class="lead">Vela Muse runs a salon group in one place. Clients book and keep their hair plan, stylists run guided consultations with AI suggestions to support them,
 students learn in the academy, and managers and admins run the studios. Everyone uses the same website; what you see depends on your role.{you}</p></div>
 <table class="roles"><tr><th>Role</th><th>Who it is for</th><th>First page after signing in</th></tr>{rows}</table>
 <h3>How the roles connect</h3>
@@ -149,7 +156,7 @@ students learn in the academy, and managers and admins run the studios. Everyone
 {role_map(active)}
 <div class="keep"><h3>One visit, start to finish</h3>
 <p>This is the path every visit follows. Each role's guide explains its own part.</p>
-{journey()}</div>
+{journey()}{AI_NOTE}</div>
 </section>
 <section style="margin-top:9mm"><div class="chapter-head keep"><div class="eyebrow">Before you start</div><h2>Signing in and finding your way</h2></div>
 <p>Open <strong>{SITE}</strong> in Chrome, Edge, Safari or Firefox, on a computer, tablet or phone. This is a temporary address; Vela Muse will move to its own domain later and everything in this guide stays the same.

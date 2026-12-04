@@ -3,6 +3,7 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { ChevronDown, ChevronRight, Images, MapPin, Navigation, Phone, Search, SearchX, Sparkles, Star, Ticket } from 'lucide-react';
 import { useAuth } from '@/lib/auth';
+import { lazyBg, sized } from '@/lib/lazyBg';
 import { useFeatures } from '@/lib/features';
 import { minutesLabel, parseYmd, time12, usd } from '@/lib/format';
 import type { Booking, Salon, Service } from '@/lib/types';
@@ -154,7 +155,7 @@ export default function ClientHome() {
                     <button
                       key={s.id}
                       className="cl-pop"
-                      style={src ? { backgroundImage: `url("${src}")` } : undefined}
+                      {...lazyBg(sized(src, 300))}
                       onClick={() => openService(s)}
                       aria-label={`${s.name}, ${minutesLabel(s.durationMinutes)}, ${usd(priceOf(s))}`}
                     >
@@ -331,7 +332,7 @@ export function ServiceGrid({
         const src = photoSrc(s.imageUrl);
         return (
           <button key={s.id} type="button" className="cl-svc" onClick={() => onOpen(s)}>
-            <span className="photo" style={src ? { backgroundImage: `url("${src}")` } : undefined} role="img" aria-label={s.name}>
+            <span className="photo" {...lazyBg(sized(src, 280))} role="img" aria-label={s.name}>
               {!src && 'VELA'}
               {s.discountPrice != null && <Pill tone="ok">Offer</Pill>}
             </span>

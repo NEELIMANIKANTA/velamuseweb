@@ -307,8 +307,8 @@ function StudioCard({ st }: { st: Studio }) {
         </div>
       </div>
       <div className="row end" style={{ marginTop: 18 }}>
-        <button className="btn btn-primary" disabled={save.isPending} onClick={() => save.mutate()}>
-          <Save size={17} /> {save.isPending ? 'Saving…' : `Save ${st.salonName}`}
+        <button className="btn btn-primary" disabled={save.isPending} onClick={() => save.mutate()} aria-label={`Save ${st.salonName}`}>
+          <Save size={17} /> <span className="btn-label">{save.isPending ? 'Saving…' : `Save ${st.salonName}`}</span>
         </button>
       </div>
     </Card>

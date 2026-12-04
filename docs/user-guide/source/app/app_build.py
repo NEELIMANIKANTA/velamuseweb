@@ -66,7 +66,7 @@ This guide covers the app; what you see depends on your role.{you}</p></div>
 <h3>How the roles connect</h3>
 <p>Each arrow is something one role does for another.</p>
 {web.role_map(active)}
-<div class="keep"><h3>One visit, start to finish</h3><p>The path every visit follows.</p>{web.journey()}</div>
+<div class="keep"><h3>One visit, start to finish</h3><p>The path every visit follows.</p>{web.journey()}{web.AI_NOTE}</div>
 </section>
 <section style="margin-top:9mm"><div class="chapter-head keep"><div class="eyebrow">Before you start</div><h2>Getting the app</h2></div>
 {''.join(section(*s) for s in START)}
@@ -82,6 +82,7 @@ def chapter(key):
 
 FAQ = [('The app says I must agree before signing in.', 'Tick **I agree to the Terms of Service and Privacy Policy** under the password, then tap **Sign In**.'),
        ('I can\'t find a screen from this guide.', 'Screens depend on your role. Open **Profile** and tap **Switch** to change role.'),
+       ('Does the AI decide the service?', 'No. The AI makes a suggestion, alerts you to red flags and points out the path that may have the least resistance. The stylist reviews it and always makes the final decision with the client.'),
        ('Paying by card opened my browser.', 'Card payments use Stripe\'s secure page. When you finish, you come back to the app and the visit shows as paid.'),
        ('Can I use the website too?', 'Yes. Everything is shared. A few admin settings (payments and Stripe keys, plans, AI usage prices, email) are on the website only.')]
 

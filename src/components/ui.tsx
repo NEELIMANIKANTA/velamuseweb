@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { CalendarX, Inbox } from 'lucide-react';
 import { serverUrl } from '@/lib/api';
+import { lazyBg, sized } from '@/lib/lazyBg';
 import { initials } from '@/lib/format';
 
 // ------------------------------------------------------------------ layout
@@ -124,7 +125,7 @@ export function Thumb({ url, size = 64, w, h, radius = 12, label }: { url?: stri
       className="thumb"
       role={label ? 'img' : undefined}
       aria-label={label}
-      style={{ width: w ?? size, height: h ?? size, borderRadius: radius, backgroundImage: src ? `url("${src}")` : undefined }}
+      {...lazyBg(sized(src, typeof (w ?? size) === 'number' ? (w ?? size) as number : 640), { width: w ?? size, height: h ?? size, borderRadius: radius })}
     >
       {!src && <span className="tiny bold">VELA</span>}
     </div>

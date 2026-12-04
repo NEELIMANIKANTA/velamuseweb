@@ -29,7 +29,7 @@ import type { StepProps } from './StepsIntake';
 const inFlight = new Set<string>();
 
 /** What the waiting screen says while the first half of the analysis is written (changes every 3 seconds). */
-const WAIT_STEPS = ['Reading the hair and photos…', 'Checking for risks…', "Building today's plan…"];
+const WAIT_STEPS = ['Reading the hair and photos…', 'Checking for risks…'];
 
 /** Keep only the keys one half of a split analysis is meant to answer. */
 const pick = (json: Record<string, unknown>, keys: string[]) => Object.fromEntries(keys.filter((k) => k in json).map((k) => [k, json[k]]));
@@ -665,11 +665,11 @@ function ReviewGroup({ title, items }: { title: string; items: (string | false)[
   );
 }
 
-/** A plan section while the second half of the analysis is still being written. */
+/** A plan section while the second half of the analysis is still coming: a small spinner only. */
 function PlanPending() {
   return (
-    <p className="small muted row" style={{ gap: 8, marginTop: 10 }} aria-live="polite">
-      <span className="spinner" style={{ width: 14, height: 14, borderWidth: 2, flex: "none" }} aria-hidden="true" /> Writing the diet and home-care plan…
+    <p className="small muted row" style={{ gap: 8, marginTop: 10 }} role="status" aria-label="Loading">
+      <span className="spinner" style={{ width: 14, height: 14, borderWidth: 2, flex: "none" }} aria-hidden="true" />
     </p>
   );
 }

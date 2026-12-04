@@ -13,8 +13,34 @@ const admin = () => import('@/features/admin');
 const billing = () => import('@/features/billing');
 const packages = () => import('@/features/packages');
 
-const pick = <M,>(load: () => Promise<M>, key: keyof M): C =>
-  lazy(() => load().then((m) => ({ default: m[key] as unknown as ComponentType })));
+const LOADERS = new Map<C, () => Promise<unknown>>();
+const pick = <M,>(load: () => Promise<M>, key: keyof M): C => {
+  const page = lazy(() => load().then((m) => ({ default: m[key] as unknown as ComponentType })));
+  LOADERS.set(page, load);
+  return page;
+};
+
+/**
+ * Download the code for these nav pages in the background (after the first page is showing), so moving between
+ * tabs is instant. Skipped when the browser asks to save data.
+ */
+export function preloadPages(ids: string[]) {
+  const nav = navigator as Navigator & { connection?: { saveData?: boolean; effectiveType?: string } };
+  if (nav.connection?.saveData || /(^|-)2g$/.test(nav.connection?.effectiveType ?? '')) return () => {};
+  const seen = new Set<() => Promise<unknown>>();
+  const run = () => {
+    for (const id of ids) {
+      const load = PAGES[id] && LOADERS.get(PAGES[id]);
+      if (load && !seen.has(load)) { seen.add(load); load().catch(() => {}); }
+    }
+  };
+  const w = window as Window & { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => number; cancelIdleCallback?: (h: number) => void };
+  const t = window.setTimeout(() => {
+    if (w.requestIdleCallback) w.requestIdleCallback(run, { timeout: 3000 });
+    else run();
+  }, 1200);
+  return () => window.clearTimeout(t);
+}
 
 export const PAGES: Record<string, C> = {
   'client.home': pick(client, 'ClientHome'),

@@ -8,7 +8,7 @@ import { ROLE_LABEL } from '@/lib/format';
 import type { Role } from '@/lib/types';
 import { Avatar, Modal, Spinner, useToast } from '@/components/ui';
 import { navFor, homePath, ROLE_ICON } from './nav';
-import { PAGES } from './pages';
+import { PAGES, preloadPages } from './pages';
 import { FeatureRouter } from './FeatureRouter';
 import ProfilePage from '@/pages/Profile';
 import { BrandMark } from '@/components/BrandMark';
@@ -39,6 +39,10 @@ export default function AppShell() {
     window.scrollTo(0, 0);
   }, [loc.pathname]);
 
+  // Once the first page shows, fetch the code for this role's other tabs so switching tabs is instant.
+  const role = user?.activeRole;
+  useEffect(() => (role ? preloadPages(navFor(role).map((n) => n.id)) : undefined), [role]);
+
   // HTTP 402 anywhere: plans are required and this person's plan doesn't cover it. Show the server's words with a way to Your plan.
   useEffect(() => {
     setPaymentRequiredHandler((message) => {
@@ -63,7 +67,7 @@ export default function AppShell() {
     <div className="shell">
       <aside className="side" aria-label="Main navigation">
         <NavLink to={homePath(user.activeRole)} className="brand">
-          <img src="/emblem.png" alt="" />
+          <img src="/emblem-sm.png" alt="" width={36} height={36} decoding="async" />
           <span>VELA MUSE</span>
         </NavLink>
         <nav>

@@ -60,7 +60,7 @@
 .staff-svc.off { opacity: .72; }
 .staff-svc .tags { display: flex; flex-wrap: wrap; gap: 6px; }
 .staff-tag { font: 700 11px var(--ui); padding: 3px 8px; border-radius: 6px; background: var(--warm); color: var(--muted); }
-.staff-cat { font: 800 10.5px var(--ui); letter-spacing: .5px; text-transform: uppercase; padding: 3px 8px; border-radius: 6px; background: var(--gold-light); color: var(--bronze); }
+.staff-cat { font: 800 11px var(--ui); letter-spacing: .5px; text-transform: uppercase; padding: 3px 8px; border-radius: 6px; background: var(--gold-light); color: var(--bronze); }
 .staff-strike { text-decoration: line-through; color: var(--soft); font-weight: 600; margin-left: 6px; }
 .staff-photo { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; }
 .staff-search { position: relative; flex: 1 1 240px; min-width: 0; }
