@@ -2,7 +2,7 @@ import type { LucideIcon } from 'lucide-react';
 import {
   BarChart3, BookOpen, CalendarDays, ClipboardCheck, Cog, FileClock, GraduationCap, Home, LayoutDashboard, ListChecks,
   Plane, Scissors, ShieldCheck, Sparkles, Store, Sun, User as UserIcon, Users, Video, Wrench, Armchair, Eye, Building2, Bot, ListTree,
-  CreditCard, Gauge, Mail, BadgeDollarSign, BadgePercent, Package, ToggleRight, TrendingUp, GalleryHorizontalEnd, Images, KeyRound,
+  CreditCard, Gauge, Mail, BadgeDollarSign, BadgePercent, Package, ToggleRight, TrendingUp, GalleryHorizontalEnd, Images, KeyRound, School,
 } from 'lucide-react';
 import type { Role } from '@/lib/types';
 import type { Permission } from '@/lib/access';
@@ -37,6 +37,7 @@ export const NAV: Record<Role, NavItem[]> = {
   ROLE_STUDENT: [
     { id: 'student.lessons', path: 'lessons', label: 'Lessons', icon: BookOpen, primary: true },
     { id: 'student.practice', path: 'practice', label: 'Practice', icon: Video, primary: true },
+    { id: 'student.services', path: 'my-services', label: 'My services', icon: Scissors },
     { id: 'consult.hub', path: 'consult', label: 'Consult', icon: Sparkles, primary: true },
     { id: 'staff.leave', path: 'leave', label: 'My leave', icon: Plane },
     profile,
@@ -45,6 +46,7 @@ export const NAV: Record<Role, NavItem[]> = {
     { id: 'stylist.today', path: 'today', label: 'Today', icon: Sun, primary: true },
     { id: 'consult.hub', path: 'consult', label: 'Clients', icon: Users, primary: true },
     { id: 'staff.academy', path: 'academy', label: 'Academy', icon: GraduationCap, primary: true, students: true },
+    { id: 'staff.tracker', path: 'tracker', label: 'Student tracker', icon: ListChecks, students: true, perm: ['PRACTICE_GRADE', 'LESSONS_MANAGE'] },
     { id: 'staff.calendar', path: 'calendar', label: 'My calendar', icon: CalendarDays },
     { id: 'staff.services', path: 'services', label: 'My services', icon: Scissors },
     { id: 'staff.leave', path: 'leave', label: 'Leave', icon: Plane },
@@ -56,6 +58,8 @@ export const NAV: Record<Role, NavItem[]> = {
     { id: 'staff.bookings', path: 'bookings', label: 'Bookings', icon: CalendarDays, primary: true },
     { id: 'staff.academy', path: 'academy', label: 'Academy', icon: GraduationCap, primary: true, students: true },
     { id: 'manager.analytics', path: 'analytics', label: 'Analytics', icon: BarChart3, primary: true, perm: ['ANALYTICS_VIEW'] },
+    { id: 'manager.school', path: 'school', label: 'School dashboard', icon: School, perm: ['ANALYTICS_VIEW'], students: true },
+    { id: 'staff.tracker', path: 'tracker', label: 'Student tracker', icon: ListChecks, students: true },
     { id: 'manager.roster', path: 'roster', label: 'Roster', icon: Armchair },
     { id: 'manager.team', path: 'team', label: 'Team', icon: Users },
     { id: 'manager.roles', path: 'roles', label: 'Roles', icon: KeyRound, perm: ['ROLES_MANAGE'] },

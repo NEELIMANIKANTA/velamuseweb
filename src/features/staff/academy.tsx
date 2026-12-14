@@ -1,5 +1,6 @@
 // Educators (stylists, managers, admins): lesson video library, assignments and the practice grading queue.
 import { useState } from 'react';
+import { Link } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { BadgeCheck, CheckCircle2, Film, ListChecks, Paperclip, Pencil, Plus, Star, Trash2, Upload, Users, Video, X } from 'lucide-react';
 import { api, errorText } from '@/lib/api';
@@ -16,6 +17,7 @@ import {
   FileList, LESSON_FILE_ACCEPT, MAX_LESSON_FILES, PhotoGrid, uploadAcademyFile, useActivities, useClasses, useFilesPicker,
   type StudentClass,
 } from './academyFiles';
+import { ServicesToConfirm } from './tracking';
 
 const canGradeFor = (u: User | null) => !!u && (u.activeRole === 'ROLE_ADMIN' || u.activeRole === 'ROLE_MANAGER' || isLicensedStylist(u));
 
@@ -174,7 +176,12 @@ export function StaffAcademy() {
       <PageHeader
         eyebrow="Academy"
         title="Lessons & practice"
-        actions={canTeach ? <button className="btn btn-primary" disabled={!!upload} onClick={() => setNewLesson(true)}><Upload size={18} /> New lesson</button> : undefined}
+        actions={
+          <>
+            <Link to="/app/tracker" className="btn btn-ghost"><ListChecks size={18} /> Student tracker</Link>
+            {canTeach && <button className="btn btn-primary" disabled={!!upload} onClick={() => setNewLesson(true)}><Upload size={18} /> New lesson</button>}
+          </>
+        }
       />
       {upload && (
         <div style={{ marginBottom: 16 }}>
@@ -183,7 +190,7 @@ export function StaffAcademy() {
       )}
       <div className="staff-academy">
         <div className="stack-lg">{library}<ClassesSection canEdit={canTeach} /></div>
-        <div className="queue stack-lg">{grading_}<ActivitiesSection /></div>
+        <div className="queue stack-lg">{grading_}{mayGrade && <ServicesToConfirm />}<ActivitiesSection /></div>
       </div>
 
       {newLesson && <NewLessonModal onClose={() => setNewLesson(false)} onPicked={startUpload} />}
@@ -568,51 +575,73 @@ function ActivitiesSection() {
   const q = useActivities();
   const [editing, setEditing] = useState(false);
   return (
-    <Section title="Practice activities" count={q.data?.activities.length}
+    <Section title="Practice activities & goals" count={q.data?.activities.length}
       action={q.data?.canEdit ? <button className="btn btn-ghost btn-sm" onClick={() => setEditing(true)}><Pencil size={16} /> Edit list</button> : undefined}>
       <Load q={q}>
         {(a) => (
           <Card>
             <p className="tiny muted" style={{ marginBottom: 8 }}>
-              {a.custom ? 'Your school’s list.' : 'The suggested list. Edit it to match your school.'} Students pick one when they send practice.
+              {a.custom ? 'Your school’s list.' : 'The suggested list. Edit it to match your school.'} Students pick one when they send practice,
+              and services are counted toward these goals.
             </p>
             <div className="academy-class-names">
-              {a.activities.map((x) => <Pill key={x}>{x}</Pill>)}
+              {a.activities.map((x) => <Pill key={x}>{a.goals?.[x] ? `${x} · goal ${a.goals[x]}` : x}</Pill>)}
             </div>
           </Card>
         )}
       </Load>
-      {editing && q.data && <ActivitiesModal current={q.data.activities} onClose={() => setEditing(false)} />}
+      {editing && q.data && <ActivitiesModal current={q.data.activities} goals={q.data.goals ?? {}} onClose={() => setEditing(false)} />}
     </Section>
   );
 }
 
-function ActivitiesModal({ current, onClose }: { current: string[]; onClose: () => void }) {
+function ActivitiesModal({ current, goals, onClose }: { current: string[]; goals: Record<string, number>; onClose: () => void }) {
   const qc = useQueryClient();
   const toast = useToast();
-  const [text, setText] = useState(current.join('\n'));
+  const [rows, setRows] = useState(() => current.map((name) => ({ name, goal: goals[name] ? String(goals[name]) : '' })));
   const save = useMutation({
-    mutationFn: (list: string[]) => api.put('/academy/activities', { activities: list }),
+    mutationFn: (list: { name: string; goal: string }[]) =>
+      api.put('/academy/activities', {
+        activities: list.map((r) => r.name),
+        goals: Object.fromEntries(list.filter((r) => Number(r.goal) > 0).map((r) => [r.name, Number(r.goal)])),
+      }),
     onSuccess: (_r, list) => {
-      toast(list.length ? 'Practice activities saved' : 'Back to the suggested list');
+      toast(list.length ? 'Activities and goals saved' : 'Back to the suggested list');
       qc.invalidateQueries({ queryKey: ['staff', 'activities'] });
+      qc.invalidateQueries({ queryKey: ['staff', 'tracker'] });
       onClose();
     },
     onError: (e) => toast(errorText(e), true),
   });
-  const lines = text.split('\n').map((x) => x.trim()).filter(Boolean);
+  const clean = rows.map((r) => ({ name: r.name.trim(), goal: r.goal.trim() })).filter((r) => r.name);
+  const badGoal = clean.some((r) => r.goal && !(Number.isInteger(Number(r.goal)) && Number(r.goal) >= 0 && Number(r.goal) <= 10000));
+  const set = (i: number, patch: Partial<{ name: string; goal: string }>) => setRows((x) => x.map((r, j) => (j === i ? { ...r, ...patch } : r)));
   return (
-    <Modal open onClose={onClose} title="Practice activities" actions={
+    <Modal open onClose={onClose} title="Practice activities & goals" wide actions={
       <>
         <button className="btn btn-ghost" onClick={() => save.mutate([])} disabled={save.isPending}>Use suggested list</button>
-        <button className="btn btn-primary" onClick={() => save.mutate(lines)} disabled={save.isPending || lines.length === 0}>{save.isPending ? 'Saving…' : 'Save list'}</button>
+        <button className="btn btn-primary" onClick={() => save.mutate(clean)} disabled={save.isPending || clean.length === 0 || badGoal}>{save.isPending ? 'Saving…' : 'Save list'}</button>
       </>
     }>
       <div className="stack">
-        <Field label="One activity per line" htmlFor="act-list" hint={`${lines.length} activities`}>
-          <textarea id="act-list" className="textarea" rows={12} value={text} onChange={(e) => setText(e.target.value)} />
-        </Field>
-        <p className="tiny muted"><ListChecks size={14} aria-hidden="true" /> For example Roller set, Perm wrap, Blow-dry. Up to 60.</p>
+        <p className="tiny muted">
+          <ListChecks size={14} aria-hidden="true" /> Goal: how many of each service a student should complete (for example 20 women’s haircuts). Leave it empty for no goal. Up to 60 activities.
+        </p>
+        <div className="act-rows">
+          <div className="act-row act-head tiny muted" aria-hidden="true"><span>Activity</span><span>Goal</span><span /></div>
+          {rows.map((r, i) => (
+            <div key={i} className="act-row">
+              <input className="input" aria-label={`Activity ${i + 1}`} maxLength={80} value={r.name} onChange={(e) => set(i, { name: e.target.value })} />
+              <input className="input" aria-label={`Goal for ${r.name || `activity ${i + 1}`}`} type="number" inputMode="numeric" min={0} max={10000}
+                placeholder="No goal" value={r.goal} onChange={(e) => set(i, { goal: e.target.value })} />
+              <button className="icon-btn" aria-label={`Remove ${r.name || `activity ${i + 1}`}`} onClick={() => setRows((x) => x.filter((_, j) => j !== i))}><X size={16} /></button>
+            </div>
+          ))}
+        </div>
+        {rows.length < 60 && (
+          <button className="btn btn-ghost btn-sm" style={{ alignSelf: 'flex-start' }} onClick={() => setRows((x) => [...x, { name: '', goal: '' }])}><Plus size={16} /> Add activity</button>
+        )}
+        {badGoal && <p className="tiny" style={{ color: 'var(--danger)' }}>Goals must be whole numbers up to 10,000.</p>}
       </div>
     </Modal>
   );

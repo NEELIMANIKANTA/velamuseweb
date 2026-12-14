@@ -23,6 +23,8 @@ export interface Activities {
   salonId: number | null;
   custom: boolean;
   activities: string[];
+  /** Practical goal per activity (only those with a goal). */
+  goals?: Record<string, number>;
   canEdit: boolean;
 }
 

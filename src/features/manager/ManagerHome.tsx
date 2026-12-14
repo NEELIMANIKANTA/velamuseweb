@@ -4,7 +4,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { useMutation, useQueries, useQueryClient } from '@tanstack/react-query';
 import type { LucideIcon } from 'lucide-react';
 import {
-  Armchair, BadgeCheck, BarChart3, ChevronRight, Clock, Eye, GraduationCap, Package, Plane, PlayCircle, Scissors, Sparkles, UserCog, Users, UsersRound, KeyRound } from 'lucide-react';
+  Armchair, BadgeCheck, BarChart3, ChevronRight, Clock, Eye, GraduationCap, Package, Plane, PlayCircle, Scissors, Sparkles, UserCog, Users, UsersRound, KeyRound, School, ListChecks } from 'lucide-react';
 import { api, errorText } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { useMentorWords, useStudentFeatures } from '@/lib/features';
@@ -28,6 +28,8 @@ const TILES: { to: string; icon: LucideIcon; title: string; subtitle: string; pe
   { to: '/app/product-lines', icon: Package, title: 'Product lines', subtitle: 'Brands the AI suggests' },
   { to: '/app/roster', icon: Armchair, title: 'Roster', subtitle: 'Chairs, stylists, students' },
   { to: '/app/academy', icon: GraduationCap, title: 'Academy', subtitle: 'Lessons and grading', students: true },
+  { to: '/app/school', icon: School, title: 'School dashboard', subtitle: 'Progress, services, instructors', perm: ['ANALYTICS_VIEW'], students: true },
+  { to: '/app/tracker', icon: ListChecks, title: 'Student tracker', subtitle: 'Assignments and services', students: true },
   { to: '/app/analytics', icon: BarChart3, title: 'Analytics', subtitle: 'Trends and risks', perm: ['ANALYTICS_VIEW'] },
   { to: '/app/roles', icon: KeyRound, title: 'Roles', subtitle: 'School Director, Instructor and more', perm: ['ROLES_MANAGE'] },
   { to: '/app/consult', icon: Sparkles, title: 'Consultations', subtitle: 'Start or review' },
