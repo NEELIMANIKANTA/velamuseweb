@@ -104,7 +104,7 @@ export function StylistToday() {
               <Tile to="/app/consult" icon={School} title={`${plural(pending, 'student consultation')} waiting for you`} subtitle="Review and approve before the client sees it" />
             )}
             {grade > 0 && (
-              <Tile to="/app/academy" icon={PlayCircle} title={`${plural(grade, 'practice video')} to grade`} subtitle="Students are waiting for your feedback" />
+              <Tile to="/app/academy" icon={PlayCircle} title={`${plural(grade, 'practice piece')} to grade`} subtitle="Students are waiting for your feedback" />
             )}
           </div>
         )}

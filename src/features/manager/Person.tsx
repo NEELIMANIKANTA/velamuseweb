@@ -1,13 +1,14 @@
 import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArrowLeft, BadgeCheck, Ban, GraduationCap, Monitor, Pencil, Power, Smartphone } from 'lucide-react';
+import { ArrowLeft, BadgeCheck, Ban, ClipboardCheck, GraduationCap, Monitor, Pencil, Power, Smartphone } from 'lucide-react';
 import { api, errorText } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { useMentorWords } from '@/lib/features';
 import { ago, longDate, ROLE_LABEL } from '@/lib/format';
 import type { Device, User } from '@/lib/types';
-import { Avatar, Banner, Card, Confirm, ErrorState, Load, PageHeader, Pill, Section, Spinner, useToast } from '@/components/ui';
+import { Avatar, Banner, Card, Confirm, ErrorState, Load, PageHeader, Pill, Section, Spinner, Switch, useToast } from '@/components/ui';
+import { useAccess } from '@/lib/access';
 import { isAdmin, licenseLabel, teamPath, type MentorBoard } from './shared';
 import { PersonModal } from './personForm';
 import { CustomRoleCard } from './PersonRoles';
@@ -78,6 +79,7 @@ export default function Person() {
             </div>
           </Card>
           {u.roles.includes('ROLE_STYLIST') && <LicenseCard u={u} />}
+          {u.roles.includes('ROLE_STYLIST') && !self && <ApprovalCard u={u} />}
           {u.roles.includes('ROLE_STUDENT') && <MentorCard u={u} />}
           <CustomRoleCard u={u} />
         </div>
@@ -165,6 +167,44 @@ function LicenseCard({ u }: { u: User }) {
       <Confirm open={confirming === 'withdraw'} onClose={() => setConfirming(null)} title="Withdraw verification?" confirm="Withdraw" danger
         busy={act.isPending} onConfirm={() => act.mutate(false)}
         message={`For example when the license is suspended or expired. ${u.fullName} can't sign consultations or supervise students until it's verified again.`} />
+    </Card>
+  );
+}
+
+/** Manager switch: this stylist's consultations need approval before signing (e.g. newly licensed). */
+function ApprovalCard({ u }: { u: User }) {
+  const qc = useQueryClient();
+  const toast = useToast();
+  const access = useAccess();
+  const canChange = access.can('TEAM_MANAGE');
+  const on = !!u.needsApproval;
+  const set = useMutation({
+    mutationFn: (v: boolean) => api.put<User>(`/users/${u.userId}/needs-approval`, { needsApproval: v }),
+    onSuccess: (nu, v) => {
+      qc.setQueryData(['manager', 'person', String(u.userId)], nu);
+      qc.invalidateQueries({ queryKey: ['manager'] });
+      toast(v ? `${u.fullName}'s consultations now need approval` : `${u.fullName} can sign on their own again`);
+    },
+    onError: (e) => toast(errorText(e), true),
+  });
+  return (
+    <Card>
+      <div className="row between wrap">
+        <div className="row"><ClipboardCheck size={20} aria-hidden="true" /><p className="bold">Consultations need approval</p></div>
+        <Pill tone={on ? 'warn' : 'neutral'}>{on ? 'On' : 'Off'}</Pill>
+      </div>
+      <p className="small muted" style={{ marginTop: 8 }}>
+        When on, {u.fullName} sends each consultation for approval before the client sees the plan, like a student.
+        A manager or licensed stylist approves it and signs with the client. Useful for newly licensed stylists.
+      </p>
+      {canChange ? (
+        <div className="row between" style={{ marginTop: 10 }}>
+          <span className="small bold">{on ? 'Approval needed before signing' : 'Signs on their own'}</span>
+          <Switch checked={on} disabled={set.isPending} onChange={(v) => set.mutate(v)} label={`Consultations by ${u.fullName} need approval`} />
+        </div>
+      ) : (
+        <p className="tiny muted" style={{ marginTop: 8 }}>Your role can't change this.</p>
+      )}
     </Card>
   );
 }

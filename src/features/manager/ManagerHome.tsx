@@ -29,7 +29,7 @@ const TILES: { to: string; icon: LucideIcon; title: string; subtitle: string; pe
   { to: '/app/roster', icon: Armchair, title: 'Roster', subtitle: 'Chairs, stylists, students' },
   { to: '/app/academy', icon: GraduationCap, title: 'Academy', subtitle: 'Lessons and grading', students: true },
   { to: '/app/analytics', icon: BarChart3, title: 'Analytics', subtitle: 'Trends and risks', perm: ['ANALYTICS_VIEW'] },
-  { to: '/app/roles', icon: KeyRound, title: 'Roles', subtitle: 'Director, Instructor and more', perm: ['ROLES_MANAGE'] },
+  { to: '/app/roles', icon: KeyRound, title: 'Roles', subtitle: 'School Director, Instructor and more', perm: ['ROLES_MANAGE'] },
   { to: '/app/consult', icon: Sparkles, title: 'Consultations', subtitle: 'Start or review' },
   { to: '/app/client-view', icon: Eye, title: 'Client view', subtitle: 'See what clients see' },
 ];
@@ -88,7 +88,7 @@ export default function ManagerHome() {
     )),
     toGrade > 0 && (
       <NeedRow key="grade" to="/app/academy" icon={<PlayCircle size={20} style={{ color: 'var(--bronze)' }} />}
-        title={`${plural(toGrade, 'practice video')} to grade`} />
+        title={`${plural(toGrade, 'practice piece')} to grade`} />
     ),
     leaveWaiting > 0 && (
       <NeedRow key="leave" to="/app/approvals" icon={<Plane size={20} style={{ color: 'var(--bronze)' }} />}

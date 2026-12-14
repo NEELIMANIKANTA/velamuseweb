@@ -130,6 +130,8 @@ export function Step09({ s, set, next, back }: StepProps) {
   const stylistPad = useRef<SignaturePadHandle>(null);
   const [clientName, setClientName] = useState(s.clientSignerName || s.clientName);
   const [saving, setSaving] = useState(false);
+  // A student (or a stylist whose work needs approval) confirms they went through the approved plan with the client.
+  const [performerConfirmed, setPerformerConfirmed] = useState(false);
   const locked = s.isSignedAndLocked;
   const high = s.clientConfidence >= 4 && s.stylistConfidence >= 4;
   const t = trOf(s);
@@ -146,6 +148,7 @@ export function Step09({ s, set, next, back }: StepProps) {
     if (!s.esignConsentAccepted) return toast('The client must agree to sign electronically.', true);
     if (noFoam && !s.rollerClientAgreed) return toast('The client must tick that they continue without setting foam.', true);
     if (riskTickMissing(s)) return toast(t('The client must tick that they understand the risks and agree to the plan.'), true);
+    if (s.performedByStudent && !performerConfirmed) return toast(t('Tick that you went through the approved plan with the client.'), true);
     if (!name) return toast("Enter the client's printed name.", true);
     if (clientPad.current?.isEmpty() !== false) return toast('The client needs to sign in the box.', true);
     if (stylistPad.current?.isEmpty() !== false) return toast('The stylist needs to sign in the box.', true);
@@ -164,6 +167,7 @@ export function Step09({ s, set, next, back }: StepProps) {
         esignConsent: s.esignConsentAccepted,
         photoConsent: photosSharedWithAi(s),
         consentVersion: `${CONSENT_VERSION}${consentSuffix(s.language)}`,
+        performerConfirmed: s.performedByStudent ? performerConfirmed : undefined,
       });
       const signedAt = parseServer(result?.signedAt ?? null)?.toISOString() ?? new Date().toISOString();
       set((x) => ({ ...x, clientSignerName: name, isSignedAndLocked: true, signedAt, signatureHash: result?.contentHash ?? null, signedRecord: record }));
@@ -172,7 +176,7 @@ export function Step09({ s, set, next, back }: StepProps) {
       next();
     } catch (e) {
       const msg = e instanceof ApiError
-        ? e.status === 403 ? 'Only a licensed stylist or the salon manager can sign as the professional.'
+        ? e.status === 403 ? (s.performedByStudent ? e.message : 'Only a licensed stylist or the salon manager can sign as the professional.')
           : e.status === 0 ? 'Signing needs an internet connection. Nothing was signed; please try again.' : e.message
         : errorText(e);
       toast(msg, true);
@@ -223,6 +227,17 @@ export function Step09({ s, set, next, back }: StepProps) {
               <span className="small muted" style={{ display: 'block' }}>{t(ESIGN_TEXT)}</span>
             </span>
           </label>
+          {s.performedByStudent && !locked && (
+            <label className="check" id="performer-tick">
+              <input type="checkbox" checked={performerConfirmed} onChange={(e) => setPerformerConfirmed(e.target.checked)} />
+              <span>
+                <span className="bold">{t('I went through the approved plan with the client')}</span>
+                <span className="small muted" style={{ display: 'block' }}>
+                  {t('Approved by')} {s.supervisorName ?? t('your supervisor')}. {t('Your name is saved on the signed record with theirs and the client’s.')}
+                </span>
+              </span>
+            </label>
+          )}
           {risky && (
             <label className="check" id="risk-tick">
               <input type="checkbox" checked={s.riskClientAgreed} disabled={locked} required aria-required="true"

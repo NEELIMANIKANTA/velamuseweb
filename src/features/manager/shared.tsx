@@ -255,7 +255,7 @@ export function SupervisionQueue({ showEmpty }: { showEmpty?: boolean }) {
       <div className="row between">
         <div className="row">
           <GraduationCap size={20} style={{ color: 'var(--info)' }} aria-hidden="true" />
-          <p className="bold">Student consultations waiting for you ({items.length})</p>
+          <p className="bold">Consultations waiting for your approval ({items.length})</p>
         </div>
         <button className="icon-btn" style={{ width: 36, height: 36 }} aria-label="Refresh" onClick={() => q.refetch()}>
           <RefreshCw size={16} />

@@ -4,6 +4,7 @@ import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { ArrowLeft, FlaskConical, Layers, Lock, X } from 'lucide-react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '@/lib/auth';
+import { useSupervised } from '@/lib/features';
 import { Confirm, Empty, Modal, Spinner, useToast } from '@/components/ui';
 import { consultApi, loadDraft, saveDraft, useDraft } from './data';
 import { applyApprovedResults, applySupervision, fromRecord, unconfirmedConflicts, unconfirmedMessage } from './model';
@@ -37,7 +38,7 @@ export default function ConsultFlow() {
   const [missing, setMissing] = useState<string | null>(null);
   const [exitOpen, setExitOpen] = useState(false);
   const [jumpOpen, setJumpOpen] = useState(false);
-  const isStudent = user?.activeRole === 'ROLE_STUDENT';
+  const isStudent = useSupervised(); // students, and stylists whose work needs approval
   const qc = useQueryClient();
   const salonForLines = s?.salonId ?? null;
 

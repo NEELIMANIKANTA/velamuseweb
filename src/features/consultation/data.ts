@@ -22,6 +22,10 @@ export interface SignatureRecord {
   stylistSignature?: string | null;
   signedIp?: string | null;
   signedDevice?: string | null;
+  /** Set when a student (or a stylist whose work needs approval) did the consultation. */
+  performerName?: string | null;
+  performerConfirmedAt?: string | null;
+  approvedByName?: string | null;
 }
 
 export interface Amendment {

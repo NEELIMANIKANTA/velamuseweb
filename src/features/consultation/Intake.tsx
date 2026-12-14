@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { ArrowLeft, Search, Sparkles, UserPlus } from 'lucide-react';
 import { useAuth } from '@/lib/auth';
+import { useSupervised } from '@/lib/features';
 import { usd } from '@/lib/format';
 import { Avatar, Banner, Card, Field, PageHeader, useToast } from '@/components/ui';
 import { consultApi, saveDraft } from './data';
@@ -19,6 +20,7 @@ interface FoundClient {
 /** Walk-in client intake (WalkInClientIntakeDialog): find or register the client, pick focus and service, launch the flow. */
 export default function ConsultIntake() {
   const { user } = useAuth();
+  const supervised = useSupervised();
   const nav = useNavigate();
   const toast = useToast();
   const billing = useBillingMe();
@@ -104,7 +106,7 @@ export default function ConsultIntake() {
       service: selected,
       salonName,
       gender,
-      student: user.activeRole === 'ROLE_STUDENT',
+      student: supervised,
     });
     saveDraft(s);
     nav(`/app/consult/${encodeURIComponent(s.caseId)}/edit`, { replace: true });

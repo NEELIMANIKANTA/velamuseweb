@@ -5,6 +5,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Armchair, ArrowLeft, ClipboardCheck, FilePlus2, FlaskConical, Pencil, ShieldCheck, Sparkles, User as UserIcon, Verified } from 'lucide-react';
 import { errorText } from '@/lib/api';
 import { hasRole, useAuth } from '@/lib/auth';
+import { useSupervised } from '@/lib/features';
 import { dateTime, usd } from '@/lib/format';
 import { Banner, Card, Empty, ErrorState, Field, Modal, PageHeader, Pill, Section, Spinner, useToast } from '@/components/ui';
 import { consultApi, loadDraft } from './data';
@@ -27,6 +28,7 @@ export default function ConsultRecord() {
   const { id = '' } = useParams();
   const caseId = decodeURIComponent(id);
   const { user } = useAuth();
+  const supervised = useSupervised();
   const nav = useNavigate();
   const salonId = user?.salonId ?? null;
   const list = useQuery({ queryKey: ['consult', 'list', salonId], queryFn: () => consultApi.list(salonId) });
@@ -44,8 +46,7 @@ export default function ConsultRecord() {
     );
   }
 
-  const isStudent = user?.activeRole === 'ROLE_STUDENT';
-  const canSupervise = !isStudent && user?.activeRole !== 'ROLE_CLIENT';
+  const canSupervise = !supervised && user?.activeRole !== 'ROLE_CLIENT';
   const professional = hasRole(user, 'ROLE_STYLIST', 'ROLE_MANAGER') && user?.activeRole !== 'ROLE_STUDENT';
   const name = displayClientName(c.clientName, c.clientPhone);
   const clarity = c.clarityScore ?? 0;
@@ -224,7 +225,8 @@ function SignedRecord({ c, canAmend }: { c: CaseRecord; canAmend: boolean }) {
               <dl className="cs-kv">
                 <dt>Signed</dt><dd>{sig.data.signedAt ? dateTime(sig.data.signedAt) : '-'}</dd>
                 <dt>Client</dt><dd>{sig.data.clientSignerName ?? '-'}</dd>
-                <dt>Professional</dt><dd>{sig.data.signedByName ?? '-'}</dd>
+                {sig.data.performerName && <><dt>Done by</dt><dd>{sig.data.performerName} (confirmed the approved plan{sig.data.performerConfirmedAt ? ` ${dateTime(sig.data.performerConfirmedAt)}` : ''})</dd></>}
+                <dt>{sig.data.performerName ? 'Approved and signed by' : 'Professional'}</dt><dd>{sig.data.signedByName ?? '-'}</dd>
                 <dt>Photos shared with AI</dt><dd>{sig.data.photoConsent ? 'Yes' : 'No'}</dd>
                 <dt>Consent wording</dt><dd>{sig.data.consentVersion ?? '-'}</dd>
                 <dt>Record fingerprint</dt><dd className="tiny" style={{ fontFamily: 'ui-monospace, monospace' }}>{sig.data.contentHash ?? '-'}</dd>

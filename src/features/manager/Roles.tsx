@@ -53,9 +53,10 @@ export const BASE_HINT: Record<BaseRole, string> = {
 /** Ready-made starting points; the person can change anything before saving. */
 const TEMPLATES: { name: string; description: string; baseRole: BaseRole; permissions: Permission[] }[] = [
   {
-    name: 'Director', baseRole: 'ROLE_MANAGER', description: 'Runs the school and approves all leave.',
-    permissions: ['LEAVE_VIEW', 'LEAVE_APPROVE_STAFF', 'LEAVE_APPROVE_STUDENTS', 'MENTORS_ASSIGN', 'CONSULT_APPROVE', 'TEAM_MANAGE',
-      'ROLES_MANAGE', 'ANALYTICS_VIEW', 'SALON_SETTINGS', 'CONTENT_MANAGE', 'MEMBERSHIPS_MANAGE'],
+    // Same as the server's standard "School Director" (everything a manager may do).
+    name: 'School Director', baseRole: 'ROLE_MANAGER', description: 'Runs the school: approves all leave, manages the team and roles, and sees analytics and settings.',
+    permissions: ['LEAVE_VIEW', 'LEAVE_APPROVE_STAFF', 'LEAVE_APPROVE_STUDENTS', 'MENTORS_ASSIGN', 'CONSULT_APPROVE', 'LESSONS_MANAGE',
+      'PRACTICE_GRADE', 'TEAM_MANAGE', 'ROLES_MANAGE', 'ANALYTICS_VIEW', 'SALON_SETTINGS', 'CONTENT_MANAGE', 'MEMBERSHIPS_MANAGE'],
   },
   {
     name: 'Instructor', baseRole: 'ROLE_STYLIST', description: 'Teaches students and approves their consultations. Does not approve leave.',
@@ -82,7 +83,7 @@ export function useRoleList(salonId: number | null | undefined, enabled = true) 
   });
 }
 
-/** Create roles like Director or Instructor, choose what each can do, and see how many people hold them. */
+/** Create roles like School Director or Instructor, choose what each can do, and see how many people hold them. */
 export default function Roles() {
   const { user } = useAuth();
   const { admin, salonId, picker, salons } = useSalonChoice(user, true);
@@ -115,7 +116,7 @@ export default function Roles() {
   return (
     <>
       <PageHeader title="Roles"
-        sub="Make roles like Director or Instructor and choose what each one can do. Give a role to someone from their page in Team."
+        sub="Make roles like School Director or Instructor and choose what each one can do. Give a role to someone from their page in Team."
         actions={<>
           {picker}
           {canEdit && <button className="btn btn-primary" onClick={() => setEditing({ baseRole: bases[0], permissions: [] })}><Plus size={16} /> New role</button>}

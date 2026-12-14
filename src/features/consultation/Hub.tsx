@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Armchair, CalendarDays, CheckCircle2, ClipboardList, FlaskConical, RefreshCw, Sparkles, UserPlus, Verified } from 'lucide-react';
-import { useFeatures } from '@/lib/features';
+import { useFeatures, useSupervised } from '@/lib/features';
 import { errorText } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { usd } from '@/lib/format';
@@ -32,6 +32,7 @@ export default function ConsultHub() {
   const toast = useToast();
   const salonId = user?.salonId ?? null;
   const isStudent = user?.activeRole === 'ROLE_STUDENT';
+  const supervised = useSupervised();
   const features = useFeatures();
   const canPractice = features.practiceMode && (isStudent || user?.activeRole === 'ROLE_STYLIST');
   const [practiceBusy, setPracticeBusy] = useState<string | null>(null);
@@ -48,7 +49,7 @@ export default function ConsultHub() {
     const st = practiceState(c, {
       stylist: { userId: user.userId, fullName: user.fullName, salonId: user.salonId, salonName: user.salonName },
       services,
-      student: isStudent,
+      student: supervised,
     });
     saveDraft(st);
     setPracticeBusy(null);
@@ -130,7 +131,7 @@ export default function ConsultHub() {
       />
       <PlanBanner />
       <div className="stack-lg">
-        {!isStudent && <SupervisionQueue />}
+        {!supervised && <SupervisionQueue />}
 
         <div className="grid-2" style={{ alignItems: 'stretch' }}>
           <Card className="hero">
@@ -185,7 +186,7 @@ export default function ConsultHub() {
         {canPractice && (
           <Section title="Practice with a sample client">
             <p className="small muted" style={{ marginBottom: 10 }}>
-              Go through the whole consultation with a made-up client. It works like a real one{isStudent ? ' (your supervisor reviews it)' : ''}, but it is marked Practice and left out of salon numbers.
+              Go through the whole consultation with a made-up client. It works like a real one{supervised ? ' (your supervisor reviews it)' : ''}, but it is marked Practice and left out of salon numbers.
             </p>
             <div className="grid-2">
               {PRACTICE_CASES.map((c) => (

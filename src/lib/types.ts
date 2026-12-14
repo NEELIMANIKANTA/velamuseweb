@@ -21,6 +21,8 @@ export interface User {
   /** NONE, PENDING, VERIFIED or EXPIRED */
   licenseStatus?: string;
   licenseVerifiedAt?: string | null;
+  /** Stylist whose consultations must be approved before signing (set by the manager). */
+  needsApproval?: boolean;
   active?: boolean;
   createdAt?: string;
 }

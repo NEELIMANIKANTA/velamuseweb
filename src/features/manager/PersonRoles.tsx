@@ -64,7 +64,7 @@ export function CustomRoleCard({ u }: { u: User }) {
         <Link to="/app/roles" className="btn btn-text btn-sm">Manage roles</Link>
       </div>
       <p className="small muted" style={{ marginTop: 6 }}>
-        A role like Director or Instructor decides what {u.fullName} can do. Without one, they get what the built-in role allows.
+        A role like School Director or Instructor decides what {u.fullName} can do. Without one, they get what the built-in role allows.
       </p>
       {error && <div style={{ marginTop: 10 }}><Banner tone="danger">{error}</Banner></div>}
       {!salonId && !admin ? null : (

@@ -1,8 +1,8 @@
-// Student: My lessons (progress, watch) and Practice (send a video for grading, read feedback).
+// Student: My lessons (progress, watch, lesson files) and Practice (send a video or photos for grading, read feedback).
 import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
-import { Film, MonitorPlay, PlayCircle, Video } from 'lucide-react';
+import { Camera, Film, Image as ImageIcon, MonitorPlay, PlayCircle, Video, X } from 'lucide-react';
 import { api, errorText } from '@/lib/api';
 import { shortDate, today, ymd, addDays } from '@/lib/format';
 import { PlanBanner } from '@/features/billing/shared';
@@ -11,6 +11,7 @@ import {
   durationLabel, monthDay, sizeLabel, uploadVideo, UploadProgress, useVideoPicker, VideoPlayer, VideoTile,
   type Assignment, type PlayRequest, type Practice,
 } from './shared';
+import { FileList, MAX_PRACTICE_PHOTOS, PhotoGrid, uploadAcademyFile, useActivities, useFilesPicker } from './academyFiles';
 
 function fromLine(a: Assignment): string {
   return [a.assignedByName ? `From ${a.assignedByName}` : null, a.dueDate ? `due ${monthDay(a.dueDate)}` : null].filter(Boolean).join(' · ');
@@ -28,7 +29,7 @@ export function StudentLessons() {
   const open = (a: Assignment) => {
     const v = a.lesson?.video;
     if (!v?.streamPath) {
-      toast('This lesson has no video yet', true);
+      toast(a.lesson?.files?.length ? 'This lesson is files only. Open them below the title.' : 'This lesson has no video yet', true);
       return;
     }
     setPlay({
@@ -40,6 +41,13 @@ export function StudentLessons() {
       resumeSeconds: a.watchedSeconds ?? 0,
       alreadyCompleted: !!a.completed,
     });
+  };
+
+  // A lesson with files only counts as done once the student opens one of its files.
+  const markOpened = (a: Assignment) => {
+    api.post(`/academy/my/assignments/${a.id}/progress`, { watchedSeconds: 0, completed: true })
+      .then(() => qc.invalidateQueries({ queryKey: ['staff', 'my-assignments'] }))
+      .catch(() => { /* a convenience only */ });
   };
 
   return (
@@ -93,16 +101,21 @@ export function StudentLessons() {
                 <div className="grid-2" style={{ alignItems: 'start' }}>
                   {shown.map((a) => {
                     const isNew = !a.completed && (a.watchedSeconds ?? 0) === 0;
+                    const filesOnly = !a.lesson?.video && !!a.lesson?.files?.length;
                     return (
-                      <VideoTile
-                        key={a.id}
-                        title={a.lesson?.title ?? 'Lesson'}
-                        subtitle={fromLine(a)}
-                        duration={durationLabel(a.lesson?.video?.durationSeconds)}
-                        badge={isNew ? 'New' : null}
-                        onPlay={() => open(a)}
-                        trailing={a.completed ? <Pill tone="ok">Watched</Pill> : a.requirePractice ? <Pill>Practice</Pill> : undefined}
-                      />
+                      <div key={a.id}>
+                        <VideoTile
+                          title={a.lesson?.title ?? 'Lesson'}
+                          filesOnly={filesOnly}
+                          subtitle={fromLine(a)}
+                          duration={durationLabel(a.lesson?.video?.durationSeconds)}
+                          badge={isNew ? 'New' : null}
+                          onPlay={filesOnly ? undefined : () => open(a)}
+                          trailing={a.completed ? <Pill tone="ok">{filesOnly ? 'Opened' : 'Watched'}</Pill> : a.requirePractice ? <Pill>Practice</Pill> : undefined}
+                        />
+                        {filesOnly && a.lesson?.description && <p className="small" style={{ marginTop: 6 }}>{a.lesson.description}</p>}
+                        <FileList files={a.lesson?.files} onOpened={filesOnly && !a.completed ? () => markOpened(a) : undefined} />
+                      </div>
                     );
                   })}
                 </div>
@@ -134,14 +147,28 @@ export function StudentPractice() {
   const assignments = useQuery({ queryKey: ['staff', 'my-assignments'], queryFn: () => api.get<Assignment[]>('/academy/my/assignments') });
   const practice = useQuery({ queryKey: ['staff', 'my-practice'], queryFn: () => api.get<Practice[]>('/academy/my/practice') });
 
-  async function send(assignment: Assignment | null, title: string, file: File) {
+  async function send(assignment: Assignment | null, title: string, activity: string, media: { video: File } | { photos: File[] }) {
     setNaming(null);
     setUpload({ stage: 'Uploading…', progress: 0 });
     try {
-      const video = await uploadVideo(file, 'PRACTICE', (p) => setUpload({ stage: 'Uploading…', progress: p }));
+      let body: Record<string, unknown>;
+      let what: string;
+      if ('video' in media) {
+        const video = await uploadVideo(media.video, 'PRACTICE', (p) => setUpload({ stage: 'Uploading…', progress: p }));
+        body = { videoId: video.id };
+        what = sizeLabel(video.sizeBytes);
+      } else {
+        const ids: string[] = [];
+        for (let i = 0; i < media.photos.length; i++) {
+          setUpload({ stage: `Uploading photo ${i + 1} of ${media.photos.length}…`, progress: i / media.photos.length });
+          ids.push((await uploadAcademyFile(media.photos[i], 'PHOTO')).id);
+        }
+        body = { photoIds: ids };
+        what = `${media.photos.length} photo${media.photos.length === 1 ? '' : 's'}`;
+      }
       setUpload({ stage: 'Sending for grading…', progress: 1 });
-      await api.post('/academy/my/practice', { assignmentId: assignment?.id ?? null, title, videoId: video.id });
-      toast(`Sent for grading (${sizeLabel(video.sizeBytes)})`);
+      await api.post('/academy/my/practice', { assignmentId: assignment?.id ?? null, title, activity: activity || null, ...body });
+      toast(`Sent for grading (${what})`);
       await qc.invalidateQueries({ queryKey: ['staff', 'my-practice'] });
     } catch (e) {
       toast(errorText(e), true);
@@ -167,7 +194,7 @@ export function StudentPractice() {
       <PageHeader eyebrow="Vela Academy" title="Practice" />
       {upload && (
         <div style={{ marginBottom: 16 }}>
-          <UploadProgress stage={upload.stage} progress={upload.progress} note="Max 100 MB. Keep this page open until it finishes." />
+          <UploadProgress stage={upload.stage} progress={upload.progress} note="Videos up to 100 MB, photos up to 15 MB. Keep this page open until it finishes." />
         </div>
       )}
       <Load q={loading}>
@@ -181,9 +208,9 @@ export function StudentPractice() {
             <div className="stack-lg">
               {open.length === 0 ? (
                 <Card>
-                  <h3 style={{ fontSize: 20 }}>Send a practice video</h3>
+                  <h3 style={{ fontSize: 20 }}>Send practice</h3>
                   <p className="small muted" style={{ margin: '6px 0 14px' }}>No practice is due right now. You can still send one for feedback.</p>
-                  <button className="btn btn-primary" disabled={!!upload} onClick={() => setNaming({ assignment: null })}><Video size={18} /> Send practice video</button>
+                  <button className="btn btn-primary" disabled={!!upload} onClick={() => setNaming({ assignment: null })}><Video size={18} /> Send practice</button>
                 </Card>
               ) : (
                 <div className="grid-2" style={{ alignItems: 'start' }}>
@@ -193,7 +220,7 @@ export function StudentPractice() {
                       <p className="small muted" style={{ margin: '4px 0 14px' }}>
                         {[`For: ${x.lesson?.title ?? 'lesson'}`, x.dueDate ? `due ${monthDay(x.dueDate)}` : null].filter(Boolean).join(' · ')}
                       </p>
-                      <button className="btn btn-primary" disabled={!!upload} onClick={() => setNaming({ assignment: x })}><Video size={18} /> Send practice video</button>
+                      <button className="btn btn-primary" disabled={!!upload} onClick={() => setNaming({ assignment: x })}><Video size={18} /> Send practice</button>
                     </Card>
                   ))}
                 </div>
@@ -208,7 +235,9 @@ export function StudentPractice() {
                           <p className="bold">{s.title ?? 'Practice'}</p>
                           <Pill tone="ok">Grade {s.grade} / 5</Pill>
                         </div>
+                        {s.activity && s.activity !== s.title && <p className="tiny muted">{s.activity}</p>}
                         {s.feedback && <p style={{ marginTop: 10, lineHeight: 1.5 }}>“{s.feedback}”</p>}
+                        <PhotoGrid photos={s.photos} label={s.title ?? 'Practice'} />
                         <p className="tiny muted" style={{ marginTop: 8 }}>{[s.gradedByName, monthDay(s.gradedAt)].filter(Boolean).join(' · ')}</p>
                       </Card>
                     ))}
@@ -225,13 +254,13 @@ export function StudentPractice() {
                           key={s.id}
                           type="button"
                           className="list-row"
-                          onClick={() => watch(s)}
+                          onClick={() => (s.video ? watch(s) : undefined)}
                           style={{ width: '100%', background: 'none', border: 0, textAlign: 'left', cursor: 'pointer', color: 'inherit' }}
                         >
-                          <PlayCircle size={22} color="var(--bronze)" aria-hidden="true" />
+                          {s.video ? <PlayCircle size={22} color="var(--bronze)" aria-hidden="true" /> : <ImageIcon size={22} color="var(--bronze)" aria-hidden="true" />}
                           <span className="grow" style={{ minWidth: 0 }}>
                             <span className="bold small" style={{ display: 'block' }}>{s.title ?? 'Practice'}</span>
-                            <span className="tiny muted">{[s.submittedAt ? `Sent ${monthDay(s.submittedAt)}` : '', durationLabel(s.video?.durationSeconds)].filter(Boolean).join(' · ')}</span>
+                            <span className="tiny muted">{[s.submittedAt ? `Sent ${monthDay(s.submittedAt)}` : '', s.photos?.length ? `${s.photos.length} photo${s.photos.length === 1 ? '' : 's'}` : durationLabel(s.video?.durationSeconds)].filter(Boolean).join(' · ')}</span>
                           </span>
                           <Pill tone="warn">In review</Pill>
                         </button>
@@ -248,7 +277,7 @@ export function StudentPractice() {
         <NamePracticeModal
           lessonTitle={naming.assignment?.lesson?.title ?? null}
           onClose={() => setNaming(null)}
-          onPicked={(title, file) => send(naming.assignment, title, file)}
+          onSend={(title, activity, media) => send(naming.assignment, title, activity, media)}
         />
       )}
       <VideoPlayer play={play} onClose={() => setPlay(null)} />
@@ -256,30 +285,70 @@ export function StudentPractice() {
   );
 }
 
-function NamePracticeModal({ lessonTitle, onClose, onPicked }: { lessonTitle: string | null; onClose: () => void; onPicked: (title: string, file: File) => void }) {
+function NamePracticeModal({ lessonTitle, onClose, onSend }: {
+  lessonTitle: string | null;
+  onClose: () => void;
+  onSend: (title: string, activity: string, media: { video: File } | { photos: File[] }) => void;
+}) {
   const toast = useToast();
+  const acts = useActivities();
   const [title, setTitle] = useState(lessonTitle ? `${lessonTitle} practice` : '');
-  const picker = useVideoPicker((f) => onPicked(title.trim(), f));
-  const go = (record: boolean) => {
-    if (!title.trim()) {
-      toast('Name this practice first', true);
-      return;
+  const [activity, setActivity] = useState('');
+  const [photos, setPhotos] = useState<File[]>([]);
+  const label = () => title.trim() || activity;
+  const picker = useVideoPicker((f) => onSend(label(), activity, { video: f }));
+  const photoPicker = useFilesPicker('image/*', (fs) =>
+    setPhotos((cur) => {
+      const all = [...cur, ...fs.filter((f) => f.type.startsWith('image/') || /\.(jpe?g|png|webp|heic|heif)$/i.test(f.name))];
+      if (all.length > MAX_PRACTICE_PHOTOS) toast(`Send at most ${MAX_PRACTICE_PHOTOS} photos`, true);
+      return all.slice(0, MAX_PRACTICE_PHOTOS);
+    }), true);
+  const ready = () => {
+    if (!label()) {
+      toast('Pick what you practised or name it first', true);
+      return false;
     }
-    if (record) picker.openRecord();
-    else picker.openChoose();
+    return true;
   };
   return (
-    <Modal open onClose={onClose} title="Name this practice" actions={<button className="btn btn-ghost" onClick={onClose}>Cancel</button>}>
+    <Modal open onClose={onClose} title="Send practice" actions={
+      <>
+        <button className="btn btn-ghost" onClick={onClose}>Cancel</button>
+        {photos.length > 0 && <button className="btn btn-primary" onClick={() => ready() && onSend(label(), activity, { photos })}>Send {photos.length} photo{photos.length === 1 ? '' : 's'}</button>}
+      </>
+    }>
       <div className="stack">
-        <Field label="Title" htmlFor="pr-title">
+        <Field label="What did you practise?" htmlFor="pr-act">
+          <select id="pr-act" className="input" value={activity} onChange={(e) => setActivity(e.target.value)}>
+            <option value="">Choose…</option>
+            {(acts.data?.activities ?? []).map((a) => <option key={a} value={a}>{a}</option>)}
+          </select>
+        </Field>
+        <Field label="Title (optional)" htmlFor="pr-title">
           <input id="pr-title" className="input" placeholder="e.g. Balayage on mannequin" value={title} onChange={(e) => setTitle(e.target.value)} />
         </Field>
+        <p className="eyebrow">Video</p>
         <div className="grid-2" style={{ gap: 10 }}>
-          <button className="btn btn-primary" onClick={() => go(true)}><Video size={18} /> Record video</button>
-          <button className="btn btn-ghost" onClick={() => go(false)}><Film size={18} /> Choose file</button>
+          <button className="btn btn-primary" onClick={() => ready() && picker.openRecord()}><Video size={18} /> Record video</button>
+          <button className="btn btn-ghost" onClick={() => ready() && picker.openChoose()}><Film size={18} /> Choose video</button>
         </div>
-        <p className="tiny muted">On a phone, Record opens the camera. MP4, MOV or WebM, max 100 MB.</p>
+        <p className="eyebrow">Or photos (up to {MAX_PRACTICE_PHOTOS})</p>
+        {photos.map((f, i) => (
+          <div key={`${f.name}-${i}`} className="list-row">
+            <ImageIcon size={18} aria-hidden="true" />
+            <span className="grow ellipsis small">{f.name} · {sizeLabel(f.size)}</span>
+            <button className="icon-btn" aria-label={`Remove ${f.name}`} onClick={() => setPhotos((cur) => cur.filter((_, k) => k !== i))}><X size={16} /></button>
+          </div>
+        ))}
+        {photos.length < MAX_PRACTICE_PHOTOS && (
+          <div className="grid-2" style={{ gap: 10 }}>
+            <button className="btn btn-ghost" onClick={photoPicker.openCamera}><Camera size={18} /> Take photo</button>
+            <button className="btn btn-ghost" onClick={photoPicker.openChoose}><ImageIcon size={18} /> Choose photos</button>
+          </div>
+        )}
+        <p className="tiny muted">Video: MP4, MOV or WebM, max 100 MB. Photos: JPG, PNG or HEIC, max 15 MB each.</p>
         {picker.inputs}
+        {photoPicker.inputs}
       </div>
     </Modal>
   );

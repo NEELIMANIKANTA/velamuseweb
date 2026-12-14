@@ -194,6 +194,7 @@ function UserCard({ u, me, held, onOpen, onToggle }: { u: User; me: User | null;
       </div>
       <div className="row wrap" style={{ gap: 6 }}>
         {u.roles.map((r) => <Pill key={r} tone={r === 'ROLE_ADMIN' ? 'dark' : r === 'ROLE_MANAGER' ? 'warn' : r === 'ROLE_STUDENT' ? 'info' : 'neutral'}>{customName(r) ?? ROLE_SHORT[r] ?? r}</Pill>)}
+        {u.needsApproval && u.roles.includes('ROLE_STYLIST') && <Pill tone="warn">Needs approval</Pill>}
         {u.roles.includes('ROLE_STYLIST') && <Pill tone={licTone}>{licText}</Pill>}
       </div>
     </Card>

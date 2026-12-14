@@ -1,6 +1,6 @@
 // Shared pieces for the staff feature: types, labels, a small menu, video upload and playback.
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { ChevronDown, Play } from 'lucide-react';
+import { ChevronDown, Paperclip, Play } from 'lucide-react';
 import { api, API_ROOT, ApiError, deviceInfo, errorText, serverUrl, tokenStore } from '@/lib/api';
 import type { User } from '@/lib/types';
 import { Modal, Pill, useToast } from '@/components/ui';
@@ -10,10 +10,13 @@ import './staff.css';
 
 export interface VideoAsset {
   id: string;
-  kind: 'LESSON' | 'PRACTICE';
+  /** FILE = a lesson document or picture, PHOTO = a practice photo. */
+  kind: 'LESSON' | 'PRACTICE' | 'FILE' | 'PHOTO';
   sizeBytes?: number | null;
   durationSeconds?: number | null;
   streamPath?: string | null;
+  fileName?: string | null;
+  contentType?: string | null;
 }
 
 export interface Lesson {
@@ -25,6 +28,8 @@ export interface Lesson {
   createdAt?: string;
   assignedCount?: number;
   video?: VideoAsset | null;
+  /** PDFs, pictures, slides, documents. */
+  files?: VideoAsset[];
 }
 
 export interface Assignment {
@@ -52,6 +57,9 @@ export interface Practice {
   gradedAt?: string | null;
   submittedAt?: string | null;
   video?: VideoAsset | null;
+  photos?: VideoAsset[];
+  /** From the school's practice activity list, e.g. "Roller set". */
+  activity?: string | null;
 }
 
 export interface Student {
@@ -100,7 +108,7 @@ export function monthDay(d: Date | string | null | undefined): string {
 export function sizeLabel(bytes?: number | null): string {
   if (bytes == null) return '';
   const mb = bytes / (1024 * 1024);
-  return mb >= 1 ? `${mb.toFixed(mb >= 10 ? 0 : 1)} MB` : `${(bytes / 1024).toFixed(0)} KB`;
+  return mb >= 1 ? `${mb.toFixed(mb >= 10 ? 0 : 1)} MB` : bytes < 1024 ? "under 1 KB" : `${(bytes / 1024).toFixed(0)} KB`;
 }
 
 export function durationLabel(seconds?: number | null): string {
@@ -290,12 +298,12 @@ export function useVideoPicker(onPick: (f: File) => void) {
 // ------------------------------------------------------------------ video tile
 
 export function VideoTile({
-  title, subtitle, duration, badge, onPlay, trailing,
-}: { title: string; subtitle?: string; duration?: string; badge?: string | null; onPlay?: () => void; trailing?: ReactNode }) {
+  title, subtitle, duration, badge, onPlay, trailing, filesOnly,
+}: { title: string; subtitle?: string; duration?: string; badge?: string | null; onPlay?: () => void; trailing?: ReactNode; filesOnly?: boolean }) {
   return (
     <div className="card staff-video">
-      <button type="button" className="staff-video-thumb" onClick={onPlay} aria-label={`Play ${title}`} disabled={!onPlay}>
-        <Play size={22} aria-hidden="true" />
+      <button type="button" className="staff-video-thumb" onClick={onPlay} aria-label={filesOnly ? `${title}: files only` : `Play ${title}`} disabled={!onPlay}>
+        {filesOnly ? <Paperclip size={22} aria-hidden="true" /> : <Play size={22} aria-hidden="true" />}
         {duration && <span className="staff-video-dur num">{duration}</span>}
       </button>
       <div className="grow" style={{ minWidth: 0 }}>
