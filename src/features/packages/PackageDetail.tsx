@@ -18,7 +18,7 @@ export default function PackageDetail() {
   const pkgId = Number(id) > 0 ? Number(id) : null;
   const navigate = useNavigate();
   const toast = useToast();
-  const features = useFeatures();
+  const features = useFeatures(savedSalonId());
   const { user } = useAuth();
   const client = user?.activeRole === 'ROLE_CLIENT';
   const q = usePackage(pkgId);

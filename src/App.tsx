@@ -10,6 +10,7 @@ const Guest = lazy(() => import('@/pages/Guest'));
 const PaymentReturn = lazy(() => import('@/features/billing/PaymentReturn'));
 const ResetPassword = lazy(() => import('@/pages/ResetPassword'));
 const PublicSummary = lazy(() => import('@/features/consultation/Summary').then((m) => ({ default: m.PublicSummary })));
+const PublicPortfolio = lazy(() => import('@/features/growth/portfolio').then((m) => ({ default: m.PublicPortfolio })));
 
 export default function App() {
   const { user, ready } = useAuth();
@@ -26,6 +27,8 @@ export default function App() {
         <Route path="/reset-password" element={<ResetPassword />} />
         {/* The client's consultation summary from an emailed or texted link (the token is the key). */}
         <Route path="/s/:token" element={<PublicSummary />} />
+        {/* A student's or stylist's shared portfolio (the token is the key; turned off or renewed by its owner). */}
+        <Route path="/p/:token" element={<PublicPortfolio />} />
         <Route path="/app/*" element={<AppShell />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>

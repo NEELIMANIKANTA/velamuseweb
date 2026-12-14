@@ -1,19 +1,20 @@
 // Admin: platform feature switches (PUT /features). Clients and guests see the change right away.
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { CalendarCheck, FlaskConical, MapPinned, Star } from 'lucide-react';
+import { CalendarCheck, FlaskConical, Images, MapPinned, Star } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { api, errorText } from '@/lib/api';
 import { dateTime } from '@/lib/format';
 import { FEATURES_KEY, fetchFeatures, type Features as FeatureSet } from '@/lib/features';
 import { Card, ErrorState, PageHeader, Spinner, Switch, useToast } from '@/components/ui';
 
-type Key = 'studioDiscovery' | 'booking' | 'reviews' | 'practiceMode';
+type Key = 'studioDiscovery' | 'booking' | 'reviews' | 'practiceMode' | 'portfolios';
 
 const ITEMS: { key: Key; title: string; text: string; icon: LucideIcon }[] = [
   { key: 'studioDiscovery', title: 'Studio discovery', text: 'Guests can browse studios and clients can change studio and see distances.', icon: MapPinned },
   { key: 'booking', title: 'Online booking', text: 'Clients can book and reschedule visits in the app.', icon: CalendarCheck },
   { key: 'reviews', title: 'Reviews', text: 'Clients can rate visits and everyone can read reviews.', icon: Star },
   { key: 'practiceMode', title: 'Practice mode', text: 'Students and stylists can practise consultations with sample clients.', icon: FlaskConical },
+  { key: 'portfolios', title: 'Portfolio sharing', text: 'Students and stylists can share a link to their portfolio, and clients see shared work. Each business can also turn it off.', icon: Images },
 ];
 
 export default function Features() {
@@ -34,7 +35,7 @@ export default function Features() {
 
   return (
     <div style={{ maxWidth: 760 }}>
-      <PageHeader eyebrow="Admin" title="Features" sub="Turn parts of the app on or off for everyone." />
+      <PageHeader eyebrow="Admin" title="Features" sub="Turn parts of the app on or off for everyone. Each business can also turn its own off." />
       {q.isLoading ? <Spinner /> : q.error ? <ErrorState error={errorText(q.error)} onRetry={() => q.refetch()} /> : q.data && (
         <div className="stack">
           {ITEMS.map(({ key, title, text, icon: Icon }) => {

@@ -35,6 +35,8 @@ const TARGETS: Record<string, string[]> = {
   // school records: missed days to confirm (instructors), hours and roadmap moves (students)
   attendance: ['attendance'],
   hours: ['hours'],
+  'photo-consent': ['photo-requests'],
+  portfolio: ['portfolio'],
 };
 
 export default function NotificationsPage() {

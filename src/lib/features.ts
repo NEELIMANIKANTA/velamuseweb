@@ -1,4 +1,5 @@
-// Platform feature switches (GET /public/features, set by the admin) and the salon's "Mentor" / "Instructor" wording.
+// Feature switches (GET /public/features): the admin's platform switches, or with a business what works there
+// (its own switches and the platform's together), and the salon's "Mentor" / "Instructor" wording.
 import { useQuery } from '@tanstack/react-query';
 import { api } from './api';
 import { useAuth } from './auth';
@@ -9,20 +10,31 @@ export interface Features {
   booking: boolean;
   reviews: boolean;
   practiceMode: boolean;
+  portfolios: boolean;
   updatedAt?: string | null;
   updatedBy?: string | null;
 }
 
 /** Everything on until the server answers (or when it can't be reached), so nothing flickers away. */
-const ALL_ON: Features = { studioDiscovery: true, booking: true, reviews: true, practiceMode: true };
+const ALL_ON: Features = { studioDiscovery: true, booking: true, reviews: true, practiceMode: true, portfolios: true };
 
 export const FEATURES_KEY = ['features'] as const;
 
 export const fetchFeatures = () => api.get<Features>('/public/features', { auth: false });
 
-/** The switches, loaded once and kept for a while. */
-export function useFeatures(): Features {
-  const q = useQuery({ queryKey: FEATURES_KEY, queryFn: fetchFeatures, staleTime: 15 * 60_000, gcTime: 60 * 60_000, retry: 1 });
+const fetchFor = (salonId: number) => api.get<Features>(`/public/features?salonId=${salonId}`, { auth: false });
+
+/**
+ * The switches, loaded once and kept for a while. Without a business: the platform's (for example whether
+ * clients can browse studios). With one: what works at that business (booking, reviews, practice, portfolios).
+ */
+export function useFeatures(salonId?: number | null): Features {
+  const sid = salonId != null && salonId > 0 ? salonId : null;
+  const q = useQuery({
+    queryKey: sid == null ? FEATURES_KEY : [...FEATURES_KEY, sid],
+    queryFn: () => (sid == null ? fetchFeatures() : fetchFor(sid)),
+    staleTime: 15 * 60_000, gcTime: 60 * 60_000, retry: 1,
+  });
   return { ...ALL_ON, ...(q.data ?? {}) };
 }
 

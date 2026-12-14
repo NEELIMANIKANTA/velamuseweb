@@ -2,7 +2,8 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { BadgeCheck, CheckCircle2, Film, ListChecks, Paperclip, Pencil, Plus, Star, Trash2, Upload, Users, Video, X } from 'lucide-react';
+import { BadgeCheck, CheckCircle2, Film, FolderUp, ListChecks, Paperclip, Pencil, Plus, Star, Trash2, Upload, Users, Video, X } from 'lucide-react';
+import { BulkLessons } from '@/features/growth/imports';
 import { api, errorText } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { useAccess } from '@/lib/access';
@@ -30,6 +31,7 @@ export function StaffAcademy() {
   const canGrade = mayGrade && canGradeFor(user);
   const canTeach = access.can('LESSONS_MANAGE');
   const [newLesson, setNewLesson] = useState(false);
+  const [bulk, setBulk] = useState(false);
   const [upload, setUpload] = useState<{ stage: string; progress: number } | null>(null);
   const [assigning, setAssigning] = useState<Lesson | null>(null);
   const [grading, setGrading] = useState<Practice | null>(null);
@@ -179,10 +181,12 @@ export function StaffAcademy() {
         actions={
           <>
             <Link to="/app/tracker" className="btn btn-ghost"><ListChecks size={18} /> Student tracker</Link>
+            {canTeach && <button className="btn btn-ghost" disabled={!!upload} onClick={() => setBulk(true)}><FolderUp size={18} /> Import lessons</button>}
             {canTeach && <button className="btn btn-primary" disabled={!!upload} onClick={() => setNewLesson(true)}><Upload size={18} /> New lesson</button>}
           </>
         }
       />
+      <BulkLessons open={bulk} onClose={() => setBulk(false)} />
       {upload && (
         <div style={{ marginBottom: 16 }}>
           <UploadProgress stage={upload.stage} progress={upload.progress} note="Videos up to 100 MB, files up to 25 MB. Keep this page open until it finishes." />

@@ -65,7 +65,6 @@ export default function BookVisit() {
   const qc = useQueryClient();
   const toast = useToast();
   const { user } = useAuth();
-  const features = useFeatures();
 
   const [paramPackageId] = useState(() => num(params.get('packageId')));
   const [paramServiceId] = useState(() => (paramPackageId != null ? null : num(params.get('serviceId'))));
@@ -87,6 +86,8 @@ export default function BookVisit() {
 
   const [service, setService] = useState<Service | null>(null);
   const [salonId, setSalonId] = useState<number | null>(() => num(params.get('salonId')) ?? user?.salonId ?? null);
+  /** Whether this business takes online bookings (its own switch and the platform's). */
+  const here = useFeatures(salonId);
   const [stylistId, setStylistId] = useState<number | null>(null);
   const [date, setDate] = useState(initialDate);
   const [pick, setPick] = useState<{ key: string; time: string } | null>(null);
@@ -271,7 +272,7 @@ export default function BookVisit() {
   const fixedStylist = s?.stylistId != null;
   const title = rescheduleId ? 'Reschedule' : packageMode ? 'Book a package' : 'Book a visit';
 
-  if (!features.booking && !redirecting && !done) {
+  if (!here.booking && !redirecting && !done) {
     return (
       <>
         <BackLink to="/app/bookings" />

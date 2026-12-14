@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient, type QueryKey } from '@tanstack/react-query';
-import { ArrowLeft, Check, ClipboardList, Pencil, Plus, Scissors, Trash2, Users } from 'lucide-react';
+import { ArrowLeft, Check, ClipboardList, GalleryVerticalEnd, Pencil, Plus, Scissors, Trash2, Users } from 'lucide-react';
 import { api, errorText } from '@/lib/api';
 import { useAccess } from '@/lib/access';
 import {
@@ -225,7 +225,8 @@ export function StudentProgress() {
         <>
           {back}
           <PageHeader eyebrow="Student" title={d.student.fullName}
-            sub={[d.student.email, d.student.classes.length ? `Class: ${d.student.classes.join(', ')}` : ''].filter(Boolean).join(' · ')} />
+            sub={[d.student.email, d.student.classes.length ? `Class: ${d.student.classes.join(', ')}` : ''].filter(Boolean).join(' · ')}
+            actions={<Link to={`/app/portfolio/${d.student.userId}`} className="btn btn-ghost"><GalleryVerticalEnd size={18} /> Portfolio</Link>} />
           <div className="stack-lg">
             <ServicesPanel data={d.services} queryKey={key} staff />
             <Section title="Assignments" count={d.assignments.length}>

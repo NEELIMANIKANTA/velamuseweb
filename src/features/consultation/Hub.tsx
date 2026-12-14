@@ -33,7 +33,7 @@ export default function ConsultHub() {
   const salonId = user?.salonId ?? null;
   const isStudent = user?.activeRole === 'ROLE_STUDENT';
   const supervised = useSupervised();
-  const features = useFeatures();
+  const features = useFeatures(user?.salonId);
   const canPractice = features.practiceMode && (isStudent || user?.activeRole === 'ROLE_STYLIST');
   const [practiceBusy, setPracticeBusy] = useState<string | null>(null);
 

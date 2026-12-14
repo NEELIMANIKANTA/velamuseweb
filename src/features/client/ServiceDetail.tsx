@@ -9,7 +9,7 @@ import { ago, longDate, minutesLabel, usd } from '@/lib/format';
 import type { Review } from '@/lib/types';
 import { Avatar, Banner, Card, Empty, ErrorState, Pill, Section, Spinner, useToast } from '@/components/ui';
 import { ReviewSheet } from './ClientBookings';
-import { BackLink, QK, Stars, bookLink, fetchMyBookings, photoSrc, priceOf, useService } from './shared';
+import { BackLink, QK, Stars, bookLink, fetchMyBookings, photoSrc, priceOf, savedSalonId, useService } from './shared';
 
 /** Reviews summary: average, count, % who'd recommend (4+ stars), and how many of each star. */
 function summarize(reviews: Review[]) {
@@ -36,7 +36,7 @@ export default function ServiceDetail() {
   const serviceId = Number(id) > 0 ? Number(id) : null;
   const salonId = Number(params.get('salonId')) > 0 ? Number(params.get('salonId')) : null;
   const isClient = user?.activeRole === 'ROLE_CLIENT';
-  const features = useFeatures();
+  const features = useFeatures(salonId ?? savedSalonId());
 
   const svcQ = useService(serviceId);
   const reviewsQ = useQuery({

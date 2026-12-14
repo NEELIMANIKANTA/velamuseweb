@@ -81,7 +81,7 @@ export default function ClientBookings() {
     onError: (e) => toast(errorText(e), true),
   });
 
-  const features = useFeatures();
+  const features = useFeatures(savedSalonId());
   const newBooking = () => navigate(bookLink({ salonId: savedSalonId() }));
   const counts: [Tab, number][] = [['Upcoming', upcoming.length], ['Past', past.length], ['Cancelled', cancelled.length]];
 
