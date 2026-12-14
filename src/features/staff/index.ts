@@ -1,5 +1,6 @@
 import type { FeatureRoute } from '../routes';
 import { StudentProgress } from './tracking';
+import { SchoolRules, StudentAttendance } from './school';
 
 export { StaffBookings, StaffCalendar } from './bookings';
 export { StylistToday } from './today';
@@ -9,5 +10,11 @@ export { StaffLeave } from './leave';
 export { StudentLessons, StudentPractice } from './student';
 export { StaffTracker, StudentServices } from './tracking';
 export { HelpTimers, FloorDashboard } from './floor';
+export { MyHours, StaffAttendance } from './school';
 
-export const routes: FeatureRoute[] = [{ path: 'tracker/:studentId', Component: StudentProgress }];
+export const routes: FeatureRoute[] = [
+  { path: 'tracker/:studentId', Component: StudentProgress },
+  // 'rules' comes first so it isn't read as a student id
+  { path: 'attendance/rules', Component: SchoolRules },
+  { path: 'attendance/:studentId', Component: StudentAttendance },
+];

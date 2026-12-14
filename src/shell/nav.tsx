@@ -2,7 +2,7 @@ import type { LucideIcon } from 'lucide-react';
 import {
   BarChart3, BookOpen, CalendarDays, ClipboardCheck, Cog, FileClock, GraduationCap, Home, LayoutDashboard, ListChecks,
   Plane, Scissors, ShieldCheck, Sparkles, Store, Sun, User as UserIcon, Users, Video, Wrench, Armchair, Eye, Building2, Bot, ListTree,
-  CreditCard, Gauge, Mail, BadgeDollarSign, BadgePercent, Package, ToggleRight, TrendingUp, GalleryHorizontalEnd, Images, KeyRound, School, LifeBuoy, AlarmClock,
+  CreditCard, Gauge, Mail, BadgeDollarSign, BadgePercent, Package, ToggleRight, TrendingUp, GalleryHorizontalEnd, Images, KeyRound, School, LifeBuoy, AlarmClock, Clock,
 } from 'lucide-react';
 import type { Role } from '@/lib/types';
 import type { Permission } from '@/lib/access';
@@ -38,6 +38,7 @@ export const NAV: Record<Role, NavItem[]> = {
     { id: 'student.lessons', path: 'lessons', label: 'Lessons', icon: BookOpen, primary: true },
     { id: 'student.practice', path: 'practice', label: 'Practice', icon: Video, primary: true },
     { id: 'student.services', path: 'my-services', label: 'My services', icon: Scissors },
+    { id: 'student.hours', path: 'hours', label: 'My hours', icon: Clock, primary: true },
     { id: 'floor.help', path: 'help', label: 'Help & timers', icon: LifeBuoy },
     { id: 'consult.hub', path: 'consult', label: 'Consult', icon: Sparkles, primary: true },
     { id: 'staff.leave', path: 'leave', label: 'My leave', icon: Plane },
@@ -49,6 +50,7 @@ export const NAV: Record<Role, NavItem[]> = {
     { id: 'staff.academy', path: 'academy', label: 'Academy', icon: GraduationCap, primary: true, students: true },
     { id: 'staff.tracker', path: 'tracker', label: 'Student tracker', icon: ListChecks, students: true, perm: ['PRACTICE_GRADE', 'LESSONS_MANAGE'] },
     { id: 'floor.dashboard', path: 'floor', label: 'Floor', icon: AlarmClock, perm: ['FLOOR_HELP'] },
+    { id: 'staff.attendance', path: 'attendance', label: 'Attendance & hours', icon: Clock, students: true, perm: ['ATTENDANCE_CONFIRM'] },
     { id: 'floor.help', path: 'help', label: 'Help & timers', icon: LifeBuoy },
     { id: 'staff.calendar', path: 'calendar', label: 'My calendar', icon: CalendarDays },
     { id: 'staff.services', path: 'services', label: 'My services', icon: Scissors },
@@ -63,6 +65,7 @@ export const NAV: Record<Role, NavItem[]> = {
     { id: 'manager.analytics', path: 'analytics', label: 'Analytics', icon: BarChart3, primary: true, perm: ['ANALYTICS_VIEW'] },
     { id: 'manager.school', path: 'school', label: 'School dashboard', icon: School, perm: ['ANALYTICS_VIEW'], students: true },
     { id: 'staff.tracker', path: 'tracker', label: 'Student tracker', icon: ListChecks, students: true },
+    { id: 'staff.attendance', path: 'attendance', label: 'Attendance & hours', icon: Clock, students: true, perm: ['ATTENDANCE_CONFIRM', 'ANALYTICS_VIEW'] },
     { id: 'floor.dashboard', path: 'floor', label: 'Floor', icon: AlarmClock, perm: ['FLOOR_HELP'] },
     { id: 'manager.roster', path: 'roster', label: 'Roster', icon: Armchair },
     { id: 'manager.team', path: 'team', label: 'Team', icon: Users },

@@ -32,6 +32,9 @@ const TARGETS: Record<string, string[]> = {
   floor: ['floor', 'help'],
   help: ['help', 'floor'],
   timers: ['help', 'floor'],
+  // school records: missed days to confirm (instructors), hours and roadmap moves (students)
+  attendance: ['attendance'],
+  hours: ['hours'],
 };
 
 export default function NotificationsPage() {

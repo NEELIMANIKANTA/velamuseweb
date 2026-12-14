@@ -113,3 +113,25 @@
 .floor-clock.due { color: var(--danger-text); }
 .floor-timer-actions { flex-wrap: wrap; gap: 6px; margin-top: 8px; }
 .floor-help.urgent { box-shadow: inset 3px 0 0 var(--danger); padding-left: 10px; }
+
+/* ---- school records: hours, roadmap, school rules ---- */
+.sch-clock { border-color: var(--line-strong); }
+.sch-note { display: flex; gap: 8px; align-items: center; color: var(--muted); }
+.sch-roadmap { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.sch-stage { display: flex; gap: 12px; align-items: flex-start; padding: 10px 0; position: relative; }
+.sch-stage + .sch-stage { border-top: 1px solid var(--line); }
+.sch-dot {
+  flex: none; width: 28px; height: 28px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center;
+  font-size: 13px; font-weight: 600; border: 1.5px solid var(--line-strong); color: var(--muted); background: var(--card);
+}
+.sch-stage.done .sch-dot { background: var(--bronze); border-color: var(--bronze); color: var(--on-accent); }
+.sch-stage.current .sch-dot { background: var(--strong); border-color: var(--strong); color: var(--on-strong); }
+.sch-stage.next { opacity: 0.8; }
+.sch-week { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 8px; }
+.sch-stage-edit { display: flex; gap: 10px; align-items: flex-start; }
+.sch-hours { width: 92px; flex: none; }
+@media (max-width: 640px) {
+  .sch-week { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .sch-stage-edit { flex-wrap: wrap; }
+  .sch-stage-edit .grow { flex-basis: calc(100% - 40px); }
+}
