@@ -8,6 +8,8 @@ import { useAuth } from '@/lib/auth';
 import type { Role, User } from '@/lib/types';
 import { Banner, Field, Modal, Switch, useToast } from '@/components/ui';
 import { isManager, useSalons, type StylistLite } from './shared';
+import { useAccess } from '@/lib/access';
+import { ROLES_KEY, useRoleList, type BaseRole } from './Roles';
 
 export const COUNTRY_CODES = [
   ['+1', 'US/CA (+1)'], ['+44', 'UK (+44)'], ['+91', 'IN (+91)'], ['+61', 'AU (+61)'], ['+971', 'UAE (+971)'], ['+33', 'FR (+33)'],
@@ -86,6 +88,16 @@ export function PersonModal({ open, onClose, user, onSaved }: { open: boolean; o
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
 
+  const access = useAccess();
+  // New people can start with a custom role straight away, e.g. "Instructor" instead of plain Stylist.
+  const [custom, setCustom] = useState<Partial<Record<BaseRole, number>>>({});
+  useEffect(() => { if (open) setCustom({}); }, [open]);
+  const canGiveRoles = access.can('ROLES_MANAGE');
+  const roleList = useRoleList(f.salonId, open && !editing && canGiveRoles && f.salonId != null);
+  const choices = (base: BaseRole) =>
+    (roleList.data?.roles ?? [])
+      .filter((r) => r.baseRole === base)
+      .sort((a, b) => Number(!!b.standard) - Number(!!a.standard) || a.name.localeCompare(b.name));
   const salons = useSalons(open && !manager);
   const student = f.roles.includes('ROLE_STUDENT');
   const w = useMentorWords(f.salonId);
@@ -133,6 +145,16 @@ export function PersonModal({ open, onClose, user, onSaved }: { open: boolean; o
         roles: f.roles,
         ...(f.salonId != null ? { salonId: f.salonId } : {}),
       });
+      for (const base of ['ROLE_MANAGER', 'ROLE_STYLIST', 'ROLE_STUDENT'] as BaseRole[]) {
+        const id = custom[base];
+        if (id == null || !f.roles.includes(base)) continue;
+        try {
+          await api.put(`/roles/assignments/${created.userId}`, { baseRole: base, customRoleId: id });
+        } catch (e) {
+          toast(`${created.fullName} was created, but their role was not saved. Set it on their page. (${errorText(e)})`, true);
+        }
+      }
+      if (Object.keys(custom).length) qc.invalidateQueries({ queryKey: ROLES_KEY });
       if (student && f.mentorId != null) {
         try {
           await api.put(`/leave/mentors/${created.userId}`, { mentorUserId: f.mentorId });
@@ -274,6 +296,21 @@ export function PersonModal({ open, onClose, user, onSaved }: { open: boolean; o
             ))}
           </div>
         </fieldset>
+
+        {!editing && canGiveRoles && (['ROLE_MANAGER', 'ROLE_STYLIST', 'ROLE_STUDENT'] as BaseRole[])
+          .filter((base) => f.roles.includes(base) && choices(base).length > 0)
+          .map((base) => (
+            <Field key={base} htmlFor={`custom-role-${base}`} label={`Role as ${base === 'ROLE_MANAGER' ? 'manager' : base === 'ROLE_STYLIST' ? 'stylist' : 'student'}`}
+              hint="What they can do at this salon. You can change it later on their page.">
+              {(
+                <select id={`custom-role-${base}`} className="select" value={custom[base] ?? ''}
+                  onChange={(e) => setCustom((c) => ({ ...c, [base]: e.target.value ? Number(e.target.value) : undefined }))}>
+                  <option value="">{base === 'ROLE_MANAGER' ? 'Salon Manager' : base === 'ROLE_STYLIST' ? 'Stylist' : 'Student'} (standard)</option>
+                  {choices(base).map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}
+                </select>
+              )}
+            </Field>
+          ))}
       </div>
     </Modal>
   );

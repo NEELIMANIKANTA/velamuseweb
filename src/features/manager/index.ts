@@ -7,8 +7,9 @@ import Approvals from './Approvals';
 import SalonSettings from './SalonSettings';
 import Analytics from './Analytics';
 import ClientView from './ClientView';
+import Roles from './Roles';
 
-export { ManagerHome, Roster, Team, Approvals, SalonSettings, Analytics, ClientView };
+export { ManagerHome, Roster, Team, Approvals, SalonSettings, Analytics, ClientView, Roles };
 
 export const routes: FeatureRoute[] = [
   { path: 'team/:userId', Component: Person },

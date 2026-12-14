@@ -4,10 +4,11 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Bell, ChevronDown, LogOut, Repeat } from 'lucide-react';
 import { useAuth } from '@/lib/auth';
 import { api, setPaymentRequiredHandler } from '@/lib/api';
-import { ROLE_LABEL } from '@/lib/format';
+import { useAccess } from '@/lib/access';
+import { useStudentFeatures } from '@/lib/features';
 import type { Role } from '@/lib/types';
 import { Avatar, Modal, Spinner, useToast } from '@/components/ui';
-import { navFor, homePath, ROLE_ICON } from './nav';
+import { navFor, homePath, visibleNav, ROLE_ICON } from './nav';
 import { PAGES, preloadPages } from './pages';
 import { FeatureRouter } from './FeatureRouter';
 import ProfilePage from '@/pages/Profile';
@@ -34,6 +35,8 @@ export default function AppShell() {
   const qc = useQueryClient();
   const toast = useToast();
   const student = user?.activeRole === 'ROLE_STUDENT';
+  const access = useAccess();
+  const students = useStudentFeatures(user?.salonId);
 
   useEffect(() => {
     window.scrollTo(0, 0);
@@ -53,7 +56,7 @@ export default function AppShell() {
   }, [qc, toast, navigate, student]);
 
   if (!user) return <Navigate to="/login" replace state={{ from: loc.pathname }} />;
-  const nav = navFor(user.activeRole);
+  const nav = visibleNav(user.activeRole, access.canAny, students);
   const current = nav.find((n) => loc.pathname === `/app/${n.path}` || loc.pathname.startsWith(`/app/${n.path}/`));
   const primary = nav.filter((n) => n.primary);
   const bell = (
@@ -83,7 +86,7 @@ export default function AppShell() {
           <Avatar name={user.fullName} url={user.avatarUrl} size={36} />
           <span className="grow">
             <span className="name ellipsis" style={{ display: 'block' }}>{user.fullName}</span>
-            {(user.activeRole !== 'ROLE_CLIENT' || user.roles.length > 1) && <span className="role">{ROLE_LABEL[user.activeRole]}</span>}
+            {(user.activeRole !== 'ROLE_CLIENT' || user.roles.length > 1) && <span className="role">{access.roleName(user.activeRole)}</span>}
           </span>
           {user.roles.length > 1 && <ChevronDown size={16} color="#CDBFAE" />}
         </button>
@@ -101,7 +104,7 @@ export default function AppShell() {
           {user.roles.length > 1 && (
             <button className="btn btn-ghost btn-sm" onClick={() => setSwitching(true)} aria-label="Switch role">
               <Repeat size={16} />
-              <span className="hide-sm">{ROLE_LABEL[user.activeRole]}</span>
+              <span className="hide-sm">{access.roleName(user.activeRole)}</span>
             </button>
           )}
           {bell}
@@ -141,6 +144,7 @@ export function RoleSwitcher({ open, onClose }: { open: boolean; onClose: () => 
   const toast = useToast();
   const navigate = useNavigate();
   const [busy, setBusy] = useState<Role | null>(null);
+  const access = useAccess();
   if (!user) return null;
   return (
     <Modal open={open} onClose={onClose} title="Switch role">
@@ -161,7 +165,7 @@ export function RoleSwitcher({ open, onClose }: { open: boolean; onClose: () => 
                   const u = await switchRole(r);
                   onClose();
                   navigate(homePath(u.activeRole));
-                  toast(`Now using Vela Muse as ${ROLE_LABEL[r]}`);
+                  toast(`Now using Vela Muse as ${access.roleName(r)}`);
                 } catch (e) {
                   toast((e as Error).message, true);
                 } finally {
@@ -170,7 +174,7 @@ export function RoleSwitcher({ open, onClose }: { open: boolean; onClose: () => 
               }}
             >
               <span className="avatar"><Icon size={18} /></span>
-              <span className="grow bold">{ROLE_LABEL[r]}</span>
+              <span className="grow bold">{access.roleName(r)}</span>
               {active ? <span className="pill ok">Current</span> : busy === r ? <span className="spinner" style={{ width: 18, height: 18 }} /> : null}
             </button>
           );

@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react';
+import { useAccess } from '@/lib/access';
 import { useLocation } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { CalendarX, CheckCircle2, GraduationCap } from 'lucide-react';
 import { api, errorText } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
-import { useMentorWords } from '@/lib/features';
+import { useMentorWords, useStudentFeatures } from '@/lib/features';
 import { ymd, addDays, today } from '@/lib/format';
 import { Avatar, Card, Confirm, Empty, ErrorState, Field, Load, Modal, PageHeader, Pill, Section, useToast } from '@/components/ui';
 import {
@@ -17,6 +18,8 @@ export default function Approvals() {
   const { salonId, picker } = useSalonChoice(user);
   const w = useMentorWords(salonId ?? user?.salonId);
   const location = useLocation();
+  const access = useAccess();
+  const hasStudents = useStudentFeatures(salonId ?? user?.salonId);
   useEffect(() => {
     if (location.hash === '#mentors') {
       const t = setTimeout(() => document.getElementById('mentors')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 300);
@@ -30,16 +33,22 @@ export default function Approvals() {
         sub={`Stylists' leave and students' leave for your salon, student consultations waiting for approval, and student ${w.mentor}s.`}
         actions={picker} />
       <div className="grid-2" style={{ alignItems: 'start' }}>
-        <div>
-          <LeaveReview salonId={salonId} />
-        </div>
-        <div>
-          <Section title="Student consultations">
-            <SupervisionQueue showEmpty />
-          </Section>
-          <div id="mentors" style={{ scrollMarginTop: 80 }}>
-            <MentorsBoard salonId={salonId} />
+        {access.canAny(['LEAVE_APPROVE_STAFF', 'LEAVE_APPROVE_STUDENTS']) && (
+          <div>
+            <LeaveReview salonId={salonId} />
           </div>
+        )}
+        <div>
+          {access.can('CONSULT_APPROVE') && (
+            <Section title="Student consultations">
+              <SupervisionQueue showEmpty />
+            </Section>
+          )}
+          {access.can('MENTORS_ASSIGN') && hasStudents && (
+            <div id="mentors" style={{ scrollMarginTop: 80 }}>
+              <MentorsBoard salonId={salonId} />
+            </div>
+          )}
         </div>
       </div>
     </>
@@ -186,7 +195,7 @@ function MentorsBoard({ salonId }: { salonId: number | null | undefined }) {
 
   return (
     <Section title={`Student ${w.mentor}s`}>
-      <p className="small muted" style={{ marginBottom: 10 }}>Each student's {w.mentorStylist} approves their leave (the manager can too).</p>
+      <p className="small muted" style={{ marginBottom: 10 }}>Each student's {w.mentorStylist} can approve their leave if their role allows it. {w.school ? 'The school director' : 'The manager'} can too.</p>
       {salonId === null ? (
         <ErrorState error="You are not assigned to a salon yet." />
       ) : (

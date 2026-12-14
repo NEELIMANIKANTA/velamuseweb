@@ -1,5 +1,6 @@
 // Stylist: Today (license, start a consultation, supervision, grading, today's appointments, shortcuts).
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useAccess } from '@/lib/access';
 import { Link } from 'react-router-dom';
 import { ArrowRight, BadgeCheck, CalendarDays, ChevronRight, GraduationCap, Info, Armchair, PlayCircle, Plane, Scissors, School } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
@@ -59,10 +60,11 @@ export function StylistToday() {
     queryFn: () => api.get<Practice[]>('/academy/practice/to-grade'),
     enabled: licensed,
   });
+  const mayApprove = useAccess().can('CONSULT_APPROVE');
   const supervision = useQuery({
     queryKey: ['staff', 'today', 'supervision'],
     queryFn: () => api.get<unknown[]>('/consultations/supervision/pending'),
-    enabled: licensed,
+    enabled: licensed && mayApprove,
   });
   const leave = useQuery({
     queryKey: ['staff', 'leave', 'to-review'],

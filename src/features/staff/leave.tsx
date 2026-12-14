@@ -1,5 +1,6 @@
 // Leave: stylists and students ask for time off; a mentor stylist reviews their students' leave.
 import { useState } from 'react';
+import { useAccess } from '@/lib/access';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useSearchParams } from 'react-router-dom';
 import { CalendarX2, CheckCircle2, Plane, Plus } from 'lucide-react';
@@ -33,7 +34,9 @@ function StatusPill({ status }: { status?: string }) {
 export function StaffLeave() {
   const { user } = useAuth();
   const [params, setParams] = useSearchParams();
-  const isStylist = user?.activeRole === 'ROLE_STYLIST';
+  const access = useAccess();
+  // Stylists whose role lets them approve students' leave (their own students, or everyone's) get a second tab.
+  const isStylist = user?.activeRole === 'ROLE_STYLIST' && access.canAny(['LEAVE_APPROVE_MENTEES', 'LEAVE_APPROVE_STUDENTS']);
   const review = useQuery({
     queryKey: ['staff', 'leave', 'to-review'],
     queryFn: () => api.get<Leave[]>('/leave/to-review'),
@@ -101,7 +104,7 @@ function MyLeave() {
           {l.decisionNote ? `: ${l.decisionNote}` : ''}
         </p>
       ) : l.status === 'PENDING' && isStudent && l.mentorName ? (
-        <p className="small muted" style={{ marginTop: 6 }}>Waiting for {l.mentorName} or the salon manager</p>
+        <p className="small muted" style={{ marginTop: 6 }}>{w.school ? 'Waiting for approval' : `Waiting for ${l.mentorName} or the salon manager`}</p>
       ) : null}
       {canCancel && (
         <div className="row" style={{ justifyContent: 'flex-end', marginTop: 6 }}>
@@ -117,7 +120,7 @@ function MyLeave() {
         eyebrow={isStudent ? 'Student' : 'Stylist'}
         title="My leave"
         sub={isStudent
-          ? `Your ${w.mentorStylist} or the salon manager approves your leave.`
+          ? (w.school ? 'Your leave request goes to the people at your school who approve leave.' : `Your ${w.mentorStylist} or the salon manager approves your leave.`)
           : "Your salon manager approves your leave. While you are on approved leave, clients can't book you."}
         actions={<button className="btn btn-primary" onClick={() => setAsking(true)}><Plus size={18} /> Request leave</button>}
       />
@@ -146,7 +149,7 @@ function MyLeave() {
           onClose={() => setAsking(false)}
           onSent={() => {
             setAsking(false);
-            toast(isStudent ? `Sent to your ${w.mentorStylist} and the salon manager` : 'Sent to your salon manager');
+            toast(isStudent ? (w.school ? 'Leave request sent' : `Sent to your ${w.mentorStylist} and the salon manager`) : 'Sent to your salon manager');
             qc.invalidateQueries({ queryKey: ['staff', 'leave'] });
           }}
         />
@@ -227,6 +230,7 @@ function StudentLeaveReview() {
   const [approving, setApproving] = useState<Leave | null>(null);
   const isManager = user?.activeRole === 'ROLE_MANAGER' || user?.activeRole === 'ROLE_ADMIN';
   const w = useMentorWords(user?.salonId);
+  const everyStudent = useAccess().can('LEAVE_APPROVE_STUDENTS');
 
   const pending = useQuery({ queryKey: ['staff', 'leave', 'to-review'], queryFn: () => api.get<Leave[]>('/leave/to-review') });
   const off = useQuery({
@@ -251,9 +255,9 @@ function StudentLeaveReview() {
   return (
     <>
       <PageHeader
-        eyebrow={w.school ? 'Your students' : 'Students you mentor'}
+        eyebrow={everyStudent ? 'All students' : w.school ? 'Your students' : 'Students you mentor'}
         title="Student leave"
-        sub={isManager ? "Stylists' leave and students' leave for your salon." : w.school ? 'Leave requests from your students.' : 'Leave requests from the students you mentor.'}
+        sub={isManager ? "Stylists' leave and students' leave for your salon." : everyStudent ? 'Leave requests from every student at your salon.' : w.school ? 'Leave requests from your students.' : 'Leave requests from the students you mentor.'}
       />
       <div className="stack-lg">
         <Section title="Waiting for you" count={pending.data?.length}>

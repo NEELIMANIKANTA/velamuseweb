@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useAccess } from '@/lib/access';
 import { Link, useNavigate } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { BadgeCheck, GraduationCap, RefreshCw } from 'lucide-react';
@@ -44,7 +45,8 @@ export function SupervisionQueue() {
   const toast = useToast();
   const nav = useNavigate();
   const [sendBack, setSendBack] = useState<Supervision | null>(null);
-  const q = useQuery({ queryKey: ['consult', 'pending'], queryFn: consultApi.pending, retry: false });
+  const mayApprove = useAccess().can('CONSULT_APPROVE');
+  const q = useQuery({ queryKey: ['consult', 'pending'], queryFn: consultApi.pending, retry: false, enabled: mayApprove });
   const decide = useMutation({
     mutationFn: ({ id, note }: { id: string; note: string }) => consultApi.decide(id, false, note),
     onSuccess: () => {
@@ -55,7 +57,7 @@ export function SupervisionQueue() {
     onError: (e) => toast(errorText(e), true),
   });
 
-  if (q.isLoading) return null;
+  if (!mayApprove || q.isLoading) return null;
   if (q.error) {
     const e = q.error;
     if (e instanceof ApiError && e.status === 403 && hasRole(user, 'ROLE_STYLIST')) {

@@ -19,6 +19,10 @@ const TARGETS: Record<string, string[]> = {
   book: ['home', 'bookings'],
   calendar: ['calendar', 'bookings', 'today', 'salon'],
   practice: ['practice', 'academy'],
+  // students: a new lesson; instructors: practice to grade, consultations waiting for approval
+  lessons: ['lessons', 'academy'],
+  'practice-review': ['academy'],
+  supervision: ['today', 'salon', 'consult'],
   consultations: ['consult'],
   leave: ['leave', 'approvals', 'profile'],
   // after a consultation: the check-in, "time for your refresh" and weekly tips (clients)

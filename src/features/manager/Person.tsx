@@ -10,6 +10,7 @@ import type { Device, User } from '@/lib/types';
 import { Avatar, Banner, Card, Confirm, ErrorState, Load, PageHeader, Pill, Section, Spinner, useToast } from '@/components/ui';
 import { isAdmin, licenseLabel, teamPath, type MentorBoard } from './shared';
 import { PersonModal } from './personForm';
+import { CustomRoleCard } from './PersonRoles';
 
 /** One person: details, edit, roles, account on/off, license verification, mentor and devices. */
 export default function Person() {
@@ -78,6 +79,7 @@ export default function Person() {
           </Card>
           {u.roles.includes('ROLE_STYLIST') && <LicenseCard u={u} />}
           {u.roles.includes('ROLE_STUDENT') && <MentorCard u={u} />}
+          <CustomRoleCard u={u} />
         </div>
         <div className="stack-lg">
           <Devices userId={u.userId} />

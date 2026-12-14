@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useAssignments, type RoleAssignment } from './PersonRoles';
 import { useNavigate } from 'react-router-dom';
 import { keepPreviousData, useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Globe, MapPinOff, Phone, Search, Store, UserPlus, Users, X } from 'lucide-react';
@@ -30,6 +31,8 @@ function usersUrl(page: number, size: number, search: string, role: string) {
 /** Team (manager: their salon) / Users (admin: everyone): search, role filters, add, turn accounts on/off. */
 export default function Team() {
   const { user: me } = useAuth();
+  // Custom role names (e.g. Instructor) for the manager's salon.
+  const held = useAssignments(me?.activeRole === 'ROLE_ADMIN' ? null : me?.salonId).data ?? [];
   const navigate = useNavigate();
   const qc = useQueryClient();
   const toast = useToast();
@@ -139,7 +142,7 @@ export default function Team() {
       ) : (
         <div className="grid-2" style={{ opacity: list.isFetching && list.isPlaceholderData ? 0.6 : 1 }}>
           {users.map((u) => (
-            <UserCard key={u.userId} u={u} me={me} onOpen={() => navigate(`/app/team/${u.userId}`)} onToggle={() => setToggling(u)} />
+            <UserCard key={u.userId} u={u} me={me} held={held} onOpen={() => navigate(`/app/team/${u.userId}`)} onToggle={() => setToggling(u)} />
           ))}
         </div>
       )}
@@ -162,7 +165,8 @@ export default function Team() {
   );
 }
 
-function UserCard({ u, me, onOpen, onToggle }: { u: User; me: User | null; onOpen: () => void; onToggle: () => void }) {
+function UserCard({ u, me, held, onOpen, onToggle }: { u: User; me: User | null; held: RoleAssignment[]; onOpen: () => void; onToggle: () => void }) {
+  const customName = (r: string) => held.find((h) => h.userId === u.userId && h.baseRole === r)?.name;
   const self = u.userId === me?.userId;
   const onlyClient = u.roles.length === 1 && u.roles[0] === 'ROLE_CLIENT';
   const [licText, licTone] = licenseLabel(u.licenseStatus);
@@ -189,7 +193,7 @@ function UserCard({ u, me, onOpen, onToggle }: { u: User; me: User | null; onOpe
         </span>
       </div>
       <div className="row wrap" style={{ gap: 6 }}>
-        {u.roles.map((r) => <Pill key={r} tone={r === 'ROLE_ADMIN' ? 'dark' : r === 'ROLE_MANAGER' ? 'warn' : r === 'ROLE_STUDENT' ? 'info' : 'neutral'}>{ROLE_SHORT[r] ?? r}</Pill>)}
+        {u.roles.map((r) => <Pill key={r} tone={r === 'ROLE_ADMIN' ? 'dark' : r === 'ROLE_MANAGER' ? 'warn' : r === 'ROLE_STUDENT' ? 'info' : 'neutral'}>{customName(r) ?? ROLE_SHORT[r] ?? r}</Pill>)}
         {u.roles.includes('ROLE_STYLIST') && <Pill tone={licTone}>{licText}</Pill>}
       </div>
     </Card>

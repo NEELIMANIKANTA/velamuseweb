@@ -61,6 +61,7 @@ export const PAGES: Record<string, C> = {
   'manager.roster': pick(manager, 'Roster'),
   'manager.team': pick(manager, 'Team'),
   'manager.approvals': pick(manager, 'Approvals'),
+  'manager.roles': pick(manager, 'Roles'),
   'manager.settings': pick(manager, 'SalonSettings'),
   'manager.analytics': pick(manager, 'Analytics'),
   'manager.clientview': pick(manager, 'ClientView'),

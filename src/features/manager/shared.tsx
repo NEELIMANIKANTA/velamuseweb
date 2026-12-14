@@ -1,5 +1,6 @@
 // Shared pieces for the manager / admin screens.
 import { useState } from 'react';
+import { useAccess } from '@/lib/access';
 import { Link } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { GraduationCap, RefreshCw } from 'lucide-react';
@@ -219,10 +220,12 @@ export function SalonPicker({
 // ------------------------------------------------------------------ supervision queue
 
 export function useSupervisionQueue() {
+  const mayApprove = useAccess().can('CONSULT_APPROVE');
   return useQuery({
     queryKey: ['manager', 'supervision'],
     queryFn: () => api.get<SupervisionItem[]>('/consultations/supervision/pending'),
     retry: false,
+    enabled: mayApprove,
   });
 }
 
@@ -243,7 +246,7 @@ export function SupervisionQueue({ showEmpty }: { showEmpty?: boolean }) {
     onError: (e) => toast(errorText(e), true),
   });
   const items = q.data ?? [];
-  if (q.isLoading || q.isError) return null;
+  if (q.isLoading || q.isError || q.fetchStatus === 'idle' && !q.data) return null;
   if (!items.length) {
     return showEmpty ? <p className="small muted">No student consultations are waiting for approval.</p> : null;
   }

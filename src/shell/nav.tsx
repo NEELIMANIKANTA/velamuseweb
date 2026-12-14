@@ -2,9 +2,10 @@ import type { LucideIcon } from 'lucide-react';
 import {
   BarChart3, BookOpen, CalendarDays, ClipboardCheck, Cog, FileClock, GraduationCap, Home, LayoutDashboard, ListChecks,
   Plane, Scissors, ShieldCheck, Sparkles, Store, Sun, User as UserIcon, Users, Video, Wrench, Armchair, Eye, Building2, Bot, ListTree,
-  CreditCard, Gauge, Mail, BadgeDollarSign, BadgePercent, Package, ToggleRight, TrendingUp, GalleryHorizontalEnd, Images,
+  CreditCard, Gauge, Mail, BadgeDollarSign, BadgePercent, Package, ToggleRight, TrendingUp, GalleryHorizontalEnd, Images, KeyRound,
 } from 'lucide-react';
 import type { Role } from '@/lib/types';
+import type { Permission } from '@/lib/access';
 
 /** One place in the app. `primary` items appear in the phone's bottom bar (max 4 + Profile). */
 export interface NavItem {
@@ -13,7 +14,13 @@ export interface NavItem {
   label: string;
   icon: LucideIcon;
   primary?: boolean;
+  /** Shown only to people whose role has at least one of these permissions (admins see everything). */
+  perm?: Permission[];
+  /** Student and academy places: hidden at a salon (not a school) that has no students. */
+  students?: boolean;
 }
+
+const APPROVALS: Permission[] = ['LEAVE_APPROVE_STAFF', 'LEAVE_APPROVE_STUDENTS', 'MENTORS_ASSIGN', 'CONSULT_APPROVE'];
 
 const profile: NavItem = { id: 'profile', path: 'profile', label: 'Profile', icon: UserIcon, primary: true };
 
@@ -37,7 +44,7 @@ export const NAV: Record<Role, NavItem[]> = {
   ROLE_STYLIST: [
     { id: 'stylist.today', path: 'today', label: 'Today', icon: Sun, primary: true },
     { id: 'consult.hub', path: 'consult', label: 'Clients', icon: Users, primary: true },
-    { id: 'staff.academy', path: 'academy', label: 'Academy', icon: GraduationCap, primary: true },
+    { id: 'staff.academy', path: 'academy', label: 'Academy', icon: GraduationCap, primary: true, students: true },
     { id: 'staff.calendar', path: 'calendar', label: 'My calendar', icon: CalendarDays },
     { id: 'staff.services', path: 'services', label: 'My services', icon: Scissors },
     { id: 'staff.leave', path: 'leave', label: 'Leave', icon: Plane },
@@ -47,18 +54,19 @@ export const NAV: Record<Role, NavItem[]> = {
   ROLE_MANAGER: [
     { id: 'manager.home', path: 'salon', label: 'Salon', icon: Store, primary: true },
     { id: 'staff.bookings', path: 'bookings', label: 'Bookings', icon: CalendarDays, primary: true },
-    { id: 'staff.academy', path: 'academy', label: 'Academy', icon: GraduationCap, primary: true },
-    { id: 'manager.analytics', path: 'analytics', label: 'Analytics', icon: BarChart3, primary: true },
+    { id: 'staff.academy', path: 'academy', label: 'Academy', icon: GraduationCap, primary: true, students: true },
+    { id: 'manager.analytics', path: 'analytics', label: 'Analytics', icon: BarChart3, primary: true, perm: ['ANALYTICS_VIEW'] },
     { id: 'manager.roster', path: 'roster', label: 'Roster', icon: Armchair },
     { id: 'manager.team', path: 'team', label: 'Team', icon: Users },
-    { id: 'manager.approvals', path: 'approvals', label: 'Approvals', icon: ClipboardCheck },
+    { id: 'manager.roles', path: 'roles', label: 'Roles', icon: KeyRound, perm: ['ROLES_MANAGE'] },
+    { id: 'manager.approvals', path: 'approvals', label: 'Approvals', icon: ClipboardCheck, perm: APPROVALS },
     { id: 'consult.hub', path: 'consult', label: 'Consultations', icon: Sparkles },
     { id: 'staff.services', path: 'services', label: 'Services', icon: Scissors },
     { id: 'consult.productlines', path: 'product-lines', label: 'Product lines', icon: Package },
-    { id: 'manager.settings', path: 'hours', label: 'Hours & chairs', icon: Cog },
+    { id: 'manager.settings', path: 'hours', label: 'Hours & chairs', icon: Cog, perm: ['SALON_SETTINGS'] },
     { id: 'manager.clientview', path: 'client-view', label: 'Client view', icon: Eye },
-    { id: 'billing.studiomemberships', path: 'memberships', label: 'Memberships', icon: BadgePercent },
-    { id: 'content.home', path: 'home-content', label: 'Home & packages', icon: GalleryHorizontalEnd },
+    { id: 'billing.studiomemberships', path: 'memberships', label: 'Memberships', icon: BadgePercent, perm: ['MEMBERSHIPS_MANAGE'] },
+    { id: 'content.home', path: 'home-content', label: 'Home & packages', icon: GalleryHorizontalEnd, perm: ['CONTENT_MANAGE'] },
     { id: 'billing.plan', path: 'plan', label: 'Your plan', icon: CreditCard },
     profile,
   ],
@@ -66,6 +74,7 @@ export const NAV: Record<Role, NavItem[]> = {
     { id: 'admin.home', path: 'platform', label: 'Platform', icon: LayoutDashboard, primary: true },
     { id: 'admin.features', path: 'features', label: 'Features', icon: ToggleRight },
     { id: 'manager.team', path: 'users', label: 'Users', icon: Users, primary: true },
+    { id: 'manager.roles', path: 'roles', label: 'Roles', icon: KeyRound },
     { id: 'manager.analytics', path: 'analytics', label: 'Analytics', icon: BarChart3, primary: true },
     { id: 'admin.salons', path: 'salons', label: 'Salons', icon: Building2 },
     { id: 'staff.bookings', path: 'bookings', label: 'Bookings', icon: CalendarDays },
@@ -99,6 +108,11 @@ export const ROLE_ICON: Record<Role, LucideIcon> = {
 
 export function navFor(role: Role | undefined): NavItem[] {
   return NAV[role ?? 'ROLE_CLIENT'] ?? NAV.ROLE_CLIENT;
+}
+
+/** The nav for this role, without places the person's custom role doesn't allow. */
+export function visibleNav(role: Role | undefined, canAny: (p: Permission[]) => boolean, students = true): NavItem[] {
+  return navFor(role).filter((n) => (!n.perm || canAny(n.perm)) && (students || !n.students || role === 'ROLE_ADMIN'));
 }
 
 export function homePath(role: Role | undefined): string {

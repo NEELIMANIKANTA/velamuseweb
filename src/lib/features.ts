@@ -41,6 +41,23 @@ export function useSalonType(salonId: number | null | undefined): string | null 
 
 export const isSchool = (type: string | null | undefined) => type === 'ACADEMY' || type === 'HYBRID';
 
+/**
+ * Whether the academy and student menus make sense here: always at schools, and at a salon only when
+ * it has students (apprentices). Until the salon type is known everything stays shown, so nothing flickers.
+ */
+export function useStudentFeatures(salonId: number | null | undefined): boolean {
+  const type = useSalonType(salonId);
+  const salon = type != null && !isSchool(type);
+  const students = useQuery({
+    queryKey: ['academy', 'has-students', salonId],
+    queryFn: () => api.get<unknown[]>('/academy/students').catch(() => [] as unknown[]),
+    enabled: salon,
+    staleTime: 10 * 60_000,
+  });
+  if (!salon) return true;
+  return students.data == null || students.data.length > 0;
+}
+
 /** Academies and hybrid studios call a student's guide an "Instructor"; salons say "Mentor". */
 export function useMentorWords(salonId: number | null | undefined) {
   const school = isSchool(useSalonType(salonId));

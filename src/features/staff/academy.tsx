@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { BadgeCheck, CheckCircle2, Film, Star, Trash2, Upload, Video } from 'lucide-react';
 import { api, errorText } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
+import { useAccess } from '@/lib/access';
 import { addDays, shortDate, today, ymd } from '@/lib/format';
 import type { User } from '@/lib/types';
 import { Avatar, Card, Confirm, Empty, Field, Load, Modal, PageHeader, Section, Spinner, Switch, useToast } from '@/components/ui';
@@ -18,7 +19,10 @@ export function StaffAcademy() {
   const { user } = useAuth();
   const qc = useQueryClient();
   const toast = useToast();
-  const canGrade = canGradeFor(user);
+  const access = useAccess();
+  const mayGrade = access.can('PRACTICE_GRADE');
+  const canGrade = mayGrade && canGradeFor(user);
+  const canTeach = access.can('LESSONS_MANAGE');
   const [newLesson, setNewLesson] = useState(false);
   const [upload, setUpload] = useState<{ stage: string; progress: number } | null>(null);
   const [assigning, setAssigning] = useState<Lesson | null>(null);
@@ -74,15 +78,15 @@ export function StaffAcademy() {
             <Empty
               icon={<Film size={40} />}
               title="No lessons yet"
-              message="Upload a short technique video, then assign it to your students."
-              action={<button className="btn btn-primary btn-sm" disabled={!!upload} onClick={() => setNewLesson(true)}>Upload lesson</button>}
+              message={canTeach ? 'Upload a short technique video, then assign it to your students.' : 'Lessons your school adds will appear here.'}
+              action={canTeach ? <button className="btn btn-primary btn-sm" disabled={!!upload} onClick={() => setNewLesson(true)}>Upload lesson</button> : undefined}
             />
           ) : (
             <div className="stack">
               {list.map((l) => {
                 const count = l.assignedCount ?? 0;
                 const mine = l.createdByName === user.fullName;
-                const canDelete = mine || user.activeRole !== 'ROLE_STYLIST';
+                const canDelete = canTeach && (mine || user.activeRole !== 'ROLE_STYLIST');
                 return (
                   <VideoTile
                     key={l.id}
@@ -92,7 +96,7 @@ export function StaffAcademy() {
                     onPlay={l.video?.streamPath ? () => playVideo(l.title || 'Lesson', l.video, `By ${l.createdByName ?? 'an educator'}`, l.description) : undefined}
                     trailing={
                       <>
-                        <button className="btn btn-ghost btn-sm" onClick={() => setAssigning(l)}>Assign</button>
+                        {canTeach && <button className="btn btn-ghost btn-sm" onClick={() => setAssigning(l)}>Assign</button>}
                         {canDelete && (
                           <button className="icon-btn" aria-label={`Delete lesson ${l.title}`} onClick={() => setDeleting(l)}>
                             <Trash2 size={18} />
@@ -112,7 +116,9 @@ export function StaffAcademy() {
 
   const grading_ = (
     <Section title="Practice to grade" count={canGrade ? queue.data?.length : undefined}>
-      {!canGrade ? (
+      {!mayGrade ? (
+        <Empty icon={<BadgeCheck size={40} />} title="Grading isn't part of your role" message="Ask your school director if you should grade student practice." />
+      ) : !canGrade ? (
         <Empty icon={<BadgeCheck size={40} />} title="Grading needs a verified license" message="Once your manager verifies your license you can grade student practice." />
       ) : (
         <Load q={queue}>
@@ -152,7 +158,7 @@ export function StaffAcademy() {
       <PageHeader
         eyebrow="Academy"
         title="Lessons & practice"
-        actions={<button className="btn btn-primary" disabled={!!upload} onClick={() => setNewLesson(true)}><Upload size={18} /> Upload lesson</button>}
+        actions={canTeach ? <button className="btn btn-primary" disabled={!!upload} onClick={() => setNewLesson(true)}><Upload size={18} /> Upload lesson</button> : undefined}
       />
       {upload && (
         <div style={{ marginBottom: 16 }}>
