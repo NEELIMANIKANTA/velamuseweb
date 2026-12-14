@@ -5,6 +5,7 @@ import ConsultFlow from './Flow';
 import ConsultRecord from './Record';
 import ConsultReview from './Review';
 import ProductLinesPage from './ProductLinesPage';
+import ConsultSummaryPage from './Summary';
 
 /** Stylist "Clients", student "Consult" and manager "Consultations" tab. */
 export const ConsultHub = Hub;
@@ -16,4 +17,5 @@ export const routes: FeatureRoute[] = [
   { path: 'consult/:id', Component: ConsultRecord },
   { path: 'consult/:id/edit', Component: ConsultFlow },
   { path: 'consult/:id/review', Component: ConsultReview },
+  { path: 'consult/:id/summary', Component: ConsultSummaryPage },
 ];

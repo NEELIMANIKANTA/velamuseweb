@@ -180,8 +180,12 @@ Analyze the following client consultation intake data and physical diagnostic fi
 CLIENT PROFILE:
 - Client Name: ${s.clientName}
 - Gender Profile: ${s.clientGender}
-- Target Service: ${s.serviceCategory}
-- Consultation Language: ${language}
+- Target Service${s.services.length > 1 ? 's (one visit, in this order)' : ''}: ${s.services.length > 1 ? s.services.map((p, i) => `${i + 1}. ${p.name}`).join('; ') : s.serviceCategory}
+${s.services.length > 1 ? `
+COMBINED VISIT (${s.services.length} services, about ${s.estimatedDurationMinutes} minutes in total):
+- Treat these services as one plan. Check how they affect each other (for example colour or chemical work before the final cut, fresh colour and heat styling, how long the client sits in the chair) and flag any conflict between them in detectedConflicts.
+- Say the order and timing of the services in whatToDoToday, and cover every service in sixBuckets.serviceToday, agreedFormula (formula for the colour or chemical service only), prescribedProducts and maintenanceCycle.
+` : ''}- Consultation Language: ${language}
 - Liked Inspiration Tags: ${s.likedFeatures.join(', ')}
 - Disliked Inspiration Tags: ${s.dislikedFeatures.join(', ')}
 - Inspiration Photo Finish: ${s.inspirationFinish || 'Not specified'}

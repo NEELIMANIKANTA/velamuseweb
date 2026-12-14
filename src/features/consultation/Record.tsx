@@ -2,7 +2,7 @@
 import { useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Armchair, ArrowLeft, ClipboardCheck, FilePlus2, FlaskConical, Pencil, ShieldCheck, Sparkles, User as UserIcon, Verified } from 'lucide-react';
+import { Armchair, ArrowLeft, ClipboardCheck, FilePlus2, FileText, FlaskConical, Pencil, ShieldCheck, Sparkles, User as UserIcon, Verified } from 'lucide-react';
 import { errorText } from '@/lib/api';
 import { hasRole, useAuth } from '@/lib/auth';
 import { useSupervised } from '@/lib/features';
@@ -201,6 +201,7 @@ export default function ConsultRecord() {
 
 function SignedRecord({ c, canAmend }: { c: CaseRecord; canAmend: boolean }) {
   const qc = useQueryClient();
+  const navigate = useNavigate();
   const toast = useToast();
   const [open, setOpen] = useState(false);
   const [reason, setReason] = useState('');
@@ -218,7 +219,9 @@ function SignedRecord({ c, canAmend }: { c: CaseRecord; canAmend: boolean }) {
   });
   return (
     <>
-      <Section title="Signed consultation record">
+      <Section title="Signed consultation record" action={
+        <button className="btn btn-primary btn-sm" onClick={() => navigate(`/app/consult/${encodeURIComponent(c.id)}/summary`)}><FileText size={16} /> Client summary</button>
+      }>
         <Card>
           {sig.isLoading ? <Spinner /> : sig.error ? <p className="small muted">{errorText(sig.error)}</p> : sig.data && (
             <div className="stack">
@@ -260,7 +263,7 @@ function SignedRecord({ c, canAmend }: { c: CaseRecord; canAmend: boolean }) {
             ))}
           </div>
         )}
-        <p className="tiny muted" style={{ marginTop: 10 }}>The client can ask the salon for a paper or PDF copy of this record at any time.</p>
+        <p className="tiny muted" style={{ marginTop: 10 }}>The client can ask the salon for a paper or PDF copy of this record at any time. Open Client summary to print it, save it as a PDF, email it or text a secure link.</p>
       </Section>
       <Modal open={open} onClose={() => setOpen(false)} title="Add amendment" actions={
         <>

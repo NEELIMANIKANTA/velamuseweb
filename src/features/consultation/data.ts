@@ -102,7 +102,62 @@ export const consultApi = {
     api.post<Record<string, unknown>>('/ai/consultation/evaluate', body),
   services: (salonId?: number | null) => api.get<ServiceLite[]>(`/catalog/services${salonId && salonId > 0 ? `?salonId=${salonId}` : ''}`),
   searchUsers: (q: string) => api.get<{ users: User[] }>(`/users?page=0&size=10&search=${enc(q)}`),
+  // the client's summary of a signed consultation (print / PDF, email, text link)
+  summary: (id: string) => api.get<ConsultSummary>(`/consultations/${enc(id)}/summary`),
+  summaryLink: (id: string) => api.post<SummaryLink>(`/consultations/${enc(id)}/summary/link`),
+  emailSummary: (id: string, to?: string) => api.post<SummaryLink>(`/consultations/${enc(id)}/summary/email`, to ? { to } : {}),
+  textSummary: (id: string, phone?: string) => api.post<SummaryLink>(`/consultations/${enc(id)}/summary/text`, phone ? { phone } : {}),
+  summarySent: (id: string) => api.get<SummarySent[]>(`/consultations/${enc(id)}/summary/sent`),
+  revokeSummaryLinks: (id: string) => api.del<{ revoked: number }>(`/consultations/${enc(id)}/summary/links`),
+  publicSummary: (token: string) => api.get<ConsultSummary>(`/public/consultation-summary/${enc(token)}`, { auth: false }),
 };
+
+/** What the client sees: the services, the agreed plan, colour formula, aftercare and who signed. Never the internal formula or photo notes. */
+export interface ConsultSummary {
+  id: string;
+  salon: { name?: string | null; address?: string | null; phone?: string | null };
+  clientName?: string | null;
+  date?: string | null;
+  signedOn?: string | null;
+  services: { name: string; price?: number | null; durationMinutes?: number | null }[];
+  totalPrice?: number | null;
+  totalMinutes?: number | null;
+  stylistName?: string | null;
+  approvedBy?: string | null;
+  clientSummary?: string | null;
+  plan: { title: string; text: string }[];
+  agreedFormula?: string | null;
+  color?: { targetLevel?: number | null; zones: { name?: string | null; formula?: string | null; developer?: string | null; minutes?: number | null }[]; applicationOrder?: string | null } | null;
+  menCut: { label: string; value: string }[];
+  rollerSet?: string | null;
+  whatToDoToday?: string | null;
+  products: string[];
+  treatments: string[];
+  nutrition: string[];
+  maintenanceCycle?: string | null;
+  /** The stylist's notes for the client after the service. */
+  stylistNotes?: string | null;
+  risks: { severity: string; title: string; action?: string }[];
+  signed: { clientSignerName?: string | null; professionalName?: string | null; at?: string | null; fingerprint?: string | null };
+  linkExpiresAt?: string | null;
+}
+
+export interface SummaryLink {
+  url: string;
+  expiresAt: string;
+  days: number;
+  sentTo?: string;
+}
+
+export interface SummarySent {
+  channel: 'LINK' | 'EMAIL' | 'TEXT';
+  sentTo?: string | null;
+  createdByName?: string | null;
+  createdAt: string;
+  expiresAt: string;
+  active: boolean;
+  views: number;
+}
 
 /** Empty chair, as the mobile app writes it when a service ends. */
 export function openChair(n: number): ChairStation {

@@ -1,7 +1,7 @@
 import { useMemo, type ReactNode } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { ChevronRight, FileText, Lock, NotebookPen, Sparkles } from 'lucide-react';
+import { ChevronRight, FileText, Lock, NotebookPen, Printer, Sparkles } from 'lucide-react';
 import { api, errorText } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { addDays, dateTime, longDate, monthShort, parseYmd } from '@/lib/format';
@@ -228,6 +228,7 @@ function Block({ title, children }: { title: string; children: ReactNode }) {
 /** One consultation (the client's copy): the plan, aftercare, and the signed record. */
 export function JourneyRecord() {
   const { id } = useParams();
+  const navigate = useNavigate();
   const q = useJourney();
   const c = (q.data ?? []).find((x) => x.id === id);
 
@@ -283,7 +284,12 @@ export function JourneyRecord() {
         eyebrow="Consultation"
         title={c.service || 'Hair service'}
         sub={[longDate(c.date), c.salonName, c.signedByName || c.stylistName ? `with ${c.signedByName ?? c.stylistName}` : null].filter(Boolean).join(' • ')}
-        actions={<SignedBadge c={c} />}
+        actions={
+          <div className="row" style={{ gap: 8 }}>
+            {c.locked && <button className="btn btn-ghost btn-sm" onClick={() => navigate(`/app/consult/${encodeURIComponent(c.id)}/summary`)}><Printer size={16} /> Print or PDF</button>}
+            <SignedBadge c={c} />
+          </div>
+        }
       />
       <div className="grid-2" style={{ alignItems: 'start' }}>
         <Card>

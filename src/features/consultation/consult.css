@@ -157,3 +157,8 @@
 .cs-plant-note { display: flex; gap: 8px; align-items: flex-start; margin: 8px 0 0; padding: 8px 10px; border-radius: 10px;
   background: color-mix(in srgb, #2f7d4f 10%, transparent); border: 1px solid color-mix(in srgb, #2f7d4f 35%, transparent); }
 .cs-plant-note svg { color: #2f7d4f; flex: none; margin-top: 2px; }
+
+/* Step 01: the order of several services in one visit */
+.cs-svc-order { list-style: decimal; margin: 8px 0 8px 20px; padding: 0; display: grid; gap: 4px; }
+.cs-svc-order li { display: flex; align-items: center; gap: 8px; }
+.cs-svc-order .icon-btn { width: 30px; height: 30px; }

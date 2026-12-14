@@ -1,7 +1,7 @@
 // Steps 01–06: start, vision, inspiration photos, lifestyle, hair history, hands-on assessment.
 import { useQuery } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
-import { AlertTriangle, BadgeCheck, Camera, CheckCircle2, Circle, Copy, FlaskConical, Image as ImageIcon, Pencil, RefreshCw, ShieldAlert, ThumbsDown, ThumbsUp, Trash2, X } from 'lucide-react';
+import { AlertTriangle, BadgeCheck, Camera, CheckCircle2, ChevronDown, ChevronUp, Circle, Copy, FlaskConical, Image as ImageIcon, Pencil, RefreshCw, ShieldAlert, ThumbsDown, ThumbsUp, Trash2, X } from 'lucide-react';
 import { errorText } from '@/lib/api';
 import { usd } from '@/lib/format';
 import { Avatar, Field, Modal, Pill, Switch, useToast } from '@/components/ui';
@@ -9,7 +9,7 @@ import { consultApi, type Updater } from './data';
 import {
   allergyConflicts, audienceMatches, chemicalService, colorAuto, colorLift, colorPlanned, displayClientName, displayClientSubtitle, effectivePrice, emptyTestPiece, FOAM_DECLINED_STATEMENT,
   HAIR_INTEGRITY_ACK, HAIR_INTEGRITY_FRAGILE_ACTION, HAIR_INTEGRITY_OVER_ACTION, HAIR_INTEGRITY_SIGNS, hairIntegrityOf, zonesText,
-  heatOnDamagedHair, isMen, normalizeZones, rollerSetAuto, rollerSetPlanned, ROLLER_EXPECTATIONS, servicesFor, setGender, testPieceOf, uploadedImageCount,
+  heatOnDamagedHair, isMen, MAX_SERVICES, moveService, normalizeZones, toggleService, toPick, withServices, rollerSetAuto, rollerSetPlanned, ROLLER_EXPECTATIONS, servicesFor, setGender, testPieceOf, uploadedImageCount,
   type AllergyStatus, type ColorZone, type ConsultState, type PatchTest, type Gender, type MenCutDetails, type Photo, type ServiceLite, type TestPieceInput, type TextureProfile,
 } from './model';
 import { jpegSrc, Label, ManyOf, NextBar, OneOf, Range, StepHead, toggle } from './parts';
@@ -25,14 +25,7 @@ export interface StepProps {
   back: () => void;
 }
 
-const pickService = (s: ConsultState, svc: ServiceLite): ConsultState => ({
-  ...s,
-  selectedServiceId: svc.id,
-  serviceCategory: svc.name,
-  serviceGroup: svc.category ?? '',
-  servicePrice: effectivePrice(svc),
-  estimatedDurationMinutes: svc.durationMinutes,
-});
+const pickService = (s: ConsultState, svc: ServiceLite): ConsultState => withServices(s, [toPick(svc)]);
 
 // ------------------------------------------------------------------ 01
 
@@ -41,6 +34,12 @@ export function Step01({ s, set, next, back }: StepProps) {
   const [editing, setEditing] = useState(false);
   const list = services.data ?? [];
   const shown = servicesFor(list, s.clientGender);
+  // Older drafts and records have one service and no list: start the list from it.
+  useEffect(() => {
+    if (s.services.length || !list.length || s.isSignedAndLocked) return;
+    const match = list.find((svc) => svc.id === s.selectedServiceId) ?? list.find((svc) => svc.name === s.serviceCategory);
+    if (match) set((x) => (x.services.length ? x : withServices(x, [toPick(match)])));
+  }, [list, s.services.length, s.selectedServiceId, s.serviceCategory, s.isSignedAndLocked, set]);
   const languages = withChosen(useConsultOptions().labels('intake.languages'), s.language);
   return (
     <div className="cs-step">
@@ -73,7 +72,9 @@ export function Step01({ s, set, next, back }: StepProps) {
             <button key={g} type="button" aria-pressed={s.clientGender === g} disabled={s.isSignedAndLocked} onClick={() => set((x) => {
               let n = setGender(x, g);
               const f = list.filter((svc) => audienceMatches(svc, g));
-              if (f.length && !f.some((svc) => svc.id === n.selectedServiceId)) n = pickService(n, f[0]);
+              const kept = n.services.filter((p) => f.some((svc) => svc.id === p.id));
+              if (kept.length && kept.length !== n.services.length) n = withServices(n, kept);
+              else if (f.length && !kept.length) n = pickService(n, f[0]);
               return n;
             })}>{g}</button>
           ))}
@@ -81,7 +82,8 @@ export function Step01({ s, set, next, back }: StepProps) {
       </div>
 
       <div>
-        <div className="row between"><Label>Select service scope</Label><span className="tiny muted">{s.clientGender} Catalog</span></div>
+        <div className="row between"><Label>Services for this visit</Label><span className="tiny muted">{s.clientGender} Catalog</span></div>
+        <p className="small muted" style={{ marginBottom: 8 }}>Pick every service the client is having today (up to {MAX_SERVICES}). The questions and the AI plan adjust to the mix.</p>
         {services.isLoading ? (
           <div className="progress" aria-label="Loading services"><span style={{ width: '40%' }} /></div>
         ) : services.error ? (
@@ -89,12 +91,14 @@ export function Step01({ s, set, next, back }: StepProps) {
         ) : !list.length ? (
           <div className="card warm tight small">No services configured for this salon.</div>
         ) : (
-          <div className="cs-options" role="radiogroup" aria-label="Service">
+          <div className="cs-options" role="group" aria-label="Services">
             {shown.map((svc) => {
-              const on = s.selectedServiceId === svc.id || (s.selectedServiceId == null && s.serviceCategory === svc.name);
+              const on = s.services.length ? s.services.some((p) => p.id === svc.id)
+                : s.selectedServiceId === svc.id || (s.selectedServiceId == null && s.serviceCategory === svc.name);
+              const full = !on && s.services.length >= MAX_SERVICES;
               return (
-                <button key={svc.id} type="button" role="radio" aria-checked={on} className="cs-option" disabled={s.isSignedAndLocked}
-                  onClick={() => set((x) => pickService(x, svc))}>
+                <button key={svc.id} type="button" role="checkbox" aria-checked={on} className="cs-option" disabled={s.isSignedAndLocked || full}
+                  onClick={() => set((x) => toggleService(x.services.length ? x : pickService(x, svc), svc))}>
                   {on ? <CheckCircle2 size={20} color="var(--bronze)" /> : <Circle size={20} color="var(--soft)" />}
                   <div className="grow">
                     <p className="bold">{svc.name}</p>
@@ -104,6 +108,22 @@ export function Step01({ s, set, next, back }: StepProps) {
                 </button>
               );
             })}
+          </div>
+        )}
+        {s.services.length > 1 && (
+          <div className="card warm tight" style={{ marginTop: 10 }}>
+            <p className="cs-label" style={{ margin: 0 }}>Order today</p>
+            <ol className="cs-svc-order">
+              {s.services.map((p, i) => (
+                <li key={`${p.id}-${p.name}`}>
+                  <span className="grow">{p.name}</span>
+                  <span className="tiny muted">{p.durationMinutes} mins</span>
+                  <button type="button" className="icon-btn" aria-label={`Move ${p.name} earlier`} disabled={i === 0 || s.isSignedAndLocked} onClick={() => set((x) => moveService(x, i, -1))}><ChevronUp size={16} /></button>
+                  <button type="button" className="icon-btn" aria-label={`Move ${p.name} later`} disabled={i === s.services.length - 1 || s.isSignedAndLocked} onClick={() => set((x) => moveService(x, i, 1))}><ChevronDown size={16} /></button>
+                </li>
+              ))}
+            </ol>
+            <p className="small bold">{s.services.length} services • {s.estimatedDurationMinutes} mins • {usd(s.servicePrice)}</p>
           </div>
         )}
       </div>

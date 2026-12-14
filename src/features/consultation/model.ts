@@ -187,6 +187,8 @@ export interface CaseRecord {
   practice?: boolean;
   /** The catalog service the visit was booked as (used to book the next visit). */
   serviceId?: number | null;
+  /** Every service of the visit, in the order they're done (cut + colour + blow-dry). "service" holds the names joined. */
+  services?: ServicePick[];
   // read-only facts from the server
   locked?: boolean;
   signedAt?: string | null;
@@ -245,6 +247,8 @@ export interface ConsultState {
   clientPhone: string;
   clientGender: Gender;
   selectedServiceId: number | null;
+  /** The services picked for this visit, in order. serviceCategory/Group, price and minutes are built from them. */
+  services: ServicePick[];
   serviceCategory: string;
   /** The service's catalog category (e.g. "Color & Highlights"); empty when not known. */
   serviceGroup: string;
@@ -402,6 +406,7 @@ export function emptyState(): ConsultState {
     clientPhone: '',
     clientGender: 'Women',
     selectedServiceId: null,
+    services: [],
     serviceCategory: 'Cut & Color Transformation',
     serviceGroup: '',
     servicePrice: 120,
@@ -525,6 +530,56 @@ export interface ServiceLite {
 
 export const effectivePrice = (s: ServiceLite) => s.discountPrice ?? s.price;
 
+/** One service of a visit, as saved with the consultation. */
+export interface ServicePick {
+  id: number | null;
+  name: string;
+  price: number;
+  durationMinutes: number;
+  category?: string;
+}
+
+export const MAX_SERVICES = 6;
+
+export const toPick = (s: ServiceLite): ServicePick => ({
+  id: s.id, name: s.name, price: effectivePrice(s), durationMinutes: s.durationMinutes, ...(s.category ? { category: s.category } : {}),
+});
+
+/**
+ * Puts the visit's services on the state: the names joined ("Haircut + Colour + Blow-dry") are what the
+ * colour, chemical and roller checks, the AI and the summary read, so any service in the mix switches its
+ * questions on. Price and chair time are the totals.
+ */
+export function withServices(s: ConsultState, picks: ServicePick[]): ConsultState {
+  if (!picks.length) return { ...s, services: [] };
+  return {
+    ...s,
+    services: picks,
+    selectedServiceId: picks[0].id,
+    serviceCategory: picks.map((p) => p.name).join(' + '),
+    serviceGroup: [...new Set(picks.map((p) => p.category).filter(Boolean))].join(' / '),
+    servicePrice: picks.reduce((t, p) => t + (p.price || 0), 0),
+    estimatedDurationMinutes: picks.reduce((t, p) => t + (p.durationMinutes || 0), 0),
+  };
+}
+
+/** Adds or removes a catalog service; the last one can't be removed. */
+export function toggleService(s: ConsultState, svc: ServiceLite): ConsultState {
+  const has = s.services.some((p) => p.id === svc.id);
+  if (has) return s.services.length > 1 ? withServices(s, s.services.filter((p) => p.id !== svc.id)) : s;
+  if (s.services.length >= MAX_SERVICES) return s;
+  return withServices(s, [...s.services, toPick(svc)]);
+}
+
+/** Moves a service earlier (-1) or later (+1) in the visit. */
+export function moveService(s: ConsultState, index: number, by: -1 | 1): ConsultState {
+  const j = index + by;
+  if (j < 0 || j >= s.services.length) return s;
+  const next = [...s.services];
+  [next[index], next[j]] = [next[j], next[index]];
+  return withServices(s, next);
+}
+
 /** ConsultationState.fromModels + setGender + performedByStudent, as the walk-in intake does. */
 export function startState(opts: {
   client: { fullName: string; email: string; phone?: string | null };
@@ -548,6 +603,7 @@ export function startState(opts: {
     stylistId: stylist.userId,
     assignedStylist: stylist.fullName,
     selectedServiceId: service?.id ?? null,
+    services: service ? [toPick(service)] : [],
     serviceCategory: service?.name ?? (g === 'Men' ? 'Precision Haircut & Beard Sculpt' : 'Cut & Color Transformation'),
     serviceGroup: service?.category ?? '',
     servicePrice: service ? effectivePrice(service) : g === 'Men' ? 55 : 120,
@@ -1517,6 +1573,7 @@ export function toCaseRecord(s: ConsultState): CaseRecord {
     ...(s.inspirationRefs.length ? { inspirationRefs: cleanRefs(s.inspirationRefs) } : {}),
     ...(s.practice ? { practice: true } : {}),
     ...(s.selectedServiceId != null ? { serviceId: s.selectedServiceId } : {}),
+    ...(s.services.length ? { services: s.services } : {}),
     ...(allergyOf(s) ? { allergy: allergyOf(s) } : {}),
     ...(s.riskClientAgreed && criticalConflicts(s).length ? { riskClientAgreed: true } : {}),
   };
@@ -1549,6 +1606,21 @@ export function afterSigningRecord(s: ConsultState): CaseRecord {
 const asSource = (v: unknown): AnalysisSource | null => (v === 'AI' || v === 'AI_EDITED' || v === 'MANUAL' ? v : null);
 
 /** Rebuild a flow state from a server record (other device / after reload). Step answers not stored on the server start empty. */
+/** The saved services, or the single service of a consultation made before several were allowed. */
+export function readServices(r: CaseRecord): ServicePick[] {
+  if (Array.isArray(r.services) && r.services.length) {
+    return r.services
+      .filter((p) => p && typeof p.name === 'string' && p.name.trim())
+      .map((p) => ({
+        id: typeof p.id === 'number' ? p.id : null, name: p.name, price: Number(p.price) || 0,
+        durationMinutes: Number(p.durationMinutes) || 0, ...(p.category ? { category: p.category } : {}),
+      }));
+  }
+  return r.service
+    ? [{ id: typeof r.serviceId === 'number' ? r.serviceId : null, name: r.service, price: r.servicePrice ?? 0, durationMinutes: r.durationMinutes ?? 0 }]
+    : [];
+}
+
 export function fromRecord(r: CaseRecord, opts: { student: boolean }): ConsultState {
   const base = emptyState();
   const created = r.date ? new Date(`${r.date}T${r.time || '00:00'}:00`) : new Date();
@@ -1613,6 +1685,7 @@ export function fromRecord(r: CaseRecord, opts: { student: boolean }): ConsultSt
     inspirationRefs: readInspirationRefs(r.inspirationRefs),
     practice: r.practice === true,
     ...(typeof r.serviceId === 'number' ? { selectedServiceId: r.serviceId } : {}),
+    services: readServices(r),
     ...readAllergy(r.allergy),
     riskClientAgreed: r.riskClientAgreed === true,
     signedRecord: r.locked ? storedPayload(r) : null,

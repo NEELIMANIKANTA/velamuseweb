@@ -9,6 +9,7 @@ const AppShell = lazy(() => import('@/shell/AppShell'));
 const Guest = lazy(() => import('@/pages/Guest'));
 const PaymentReturn = lazy(() => import('@/features/billing/PaymentReturn'));
 const ResetPassword = lazy(() => import('@/pages/ResetPassword'));
+const PublicSummary = lazy(() => import('@/features/consultation/Summary').then((m) => ({ default: m.PublicSummary })));
 
 export default function App() {
   const { user, ready } = useAuth();
@@ -23,6 +24,8 @@ export default function App() {
         <Route path="/payment/return" element={<PaymentReturn />} />
         {/* Public, and open to signed-in people too (the emailed link may be opened in a signed-in browser). */}
         <Route path="/reset-password" element={<ResetPassword />} />
+        {/* The client's consultation summary from an emailed or texted link (the token is the key). */}
+        <Route path="/s/:token" element={<PublicSummary />} />
         <Route path="/app/*" element={<AppShell />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>

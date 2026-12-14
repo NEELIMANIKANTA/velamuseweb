@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
-  Armchair, CalendarDays, Camera, CameraOff, CheckCircle2, Clock, Lock, Pause, Play, Scissors, Sparkles, Sun, Timer, TrendingUp, Verified,
+  Armchair, CalendarDays, Camera, CameraOff, CheckCircle2, Clock, FileText, Lock, Pause, Play, Scissors, Sparkles, Sun, Timer, TrendingUp, Verified,
 } from 'lucide-react';
 import { ApiError, errorText } from '@/lib/api';
 import { Banner, Card, Field, Pill, Spinner, Stat, useToast } from '@/components/ui';
@@ -438,6 +438,17 @@ export function Step10({ s, set, back, onFinish }: StepProps & { onFinish: () =>
       )}
       <StepHead badge="Screen 10 • Salon chair operations & audit" title="Chair Station Management"
         sub="Live stopwatch and chair station tracker recording on-chair duration and formula execution." />
+
+      {s.isSignedAndLocked && (
+        <div className="card warm row" style={{ gap: 12 }}>
+          <FileText size={22} color="var(--bronze)" />
+          <div className="grow">
+            <p className="bold">Client summary</p>
+            <p className="small muted">Print it, save it as a PDF, email it or text the client a secure link.</p>
+          </div>
+          <a className="btn btn-ghost btn-sm" href={`/app/consult/${encodeURIComponent(s.caseId)}/summary`} target="_blank" rel="noopener">Open summary</a>
+        </div>
+      )}
 
       <Card className="hero">
         <div className="row between wrap">
