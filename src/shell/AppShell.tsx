@@ -1,7 +1,7 @@
 import { Suspense, useEffect, useState } from 'react';
 import { NavLink, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Bell, ChevronDown, LogOut, Repeat } from 'lucide-react';
+import { Bell, ChevronDown, LifeBuoy, LogOut, Repeat } from 'lucide-react';
 import { useAuth } from '@/lib/auth';
 import { api, setPaymentRequiredHandler } from '@/lib/api';
 import { useAccess } from '@/lib/access';
@@ -105,6 +105,11 @@ export default function AppShell() {
             <button className="btn btn-ghost btn-sm" onClick={() => setSwitching(true)} aria-label="Switch role">
               <Repeat size={16} />
               <span className="hide-sm">{access.roleName(user.activeRole)}</span>
+            </button>
+          )}
+          {(user.activeRole === 'ROLE_STUDENT' || user.activeRole === 'ROLE_STYLIST') && loc.pathname !== '/app/help' && (
+            <button className="icon-btn" aria-label="Ask for help" title="Ask for help" onClick={() => navigate('/app/help')}>
+              <LifeBuoy size={20} />
             </button>
           )}
           {bell}

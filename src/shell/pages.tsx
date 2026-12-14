@@ -60,6 +60,8 @@ export const PAGES: Record<string, C> = {
   'student.services': pick(staff, 'StudentServices'),
   'staff.tracker': pick(staff, 'StaffTracker'),
   'manager.school': pick(manager, 'SchoolDashboard'),
+  'floor.help': pick(staff, 'HelpTimers'),
+  'floor.dashboard': pick(staff, 'FloorDashboard'),
   'manager.home': pick(manager, 'ManagerHome'),
   'manager.roster': pick(manager, 'Roster'),
   'manager.team': pick(manager, 'Team'),

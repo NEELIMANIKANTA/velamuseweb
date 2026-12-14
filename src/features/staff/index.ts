@@ -8,5 +8,6 @@ export { StaffServices } from './services';
 export { StaffLeave } from './leave';
 export { StudentLessons, StudentPractice } from './student';
 export { StaffTracker, StudentServices } from './tracking';
+export { HelpTimers, FloorDashboard } from './floor';
 
 export const routes: FeatureRoute[] = [{ path: 'tracker/:studentId', Component: StudentProgress }];

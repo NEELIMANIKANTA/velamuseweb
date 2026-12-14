@@ -99,3 +99,17 @@
 .act-rows { display: flex; flex-direction: column; gap: 8px; max-height: 52vh; overflow-y: auto; padding-right: 4px; }
 .act-row { display: grid; grid-template-columns: minmax(0, 1fr) 110px 36px; gap: 8px; align-items: center; }
 .act-head { font-weight: 800; text-transform: uppercase; letter-spacing: .04em; }
+
+/* clinic floor: help request progress, timers */
+.floor-steps { list-style: none; margin: 0; padding: 0; display: flex; gap: 8px; flex-wrap: wrap; }
+.floor-steps li { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--muted); }
+.floor-steps li + li::before { content: ''; width: 18px; height: 1px; background: var(--line-strong); margin-right: 2px; }
+.floor-steps .dot { width: 20px; height: 20px; border-radius: 50%; border: 1px solid var(--line-strong); display: inline-grid; place-items: center; }
+.floor-steps li.done { color: var(--ink, inherit); font-weight: 600; }
+.floor-steps li.done .dot { background: var(--strong); color: var(--on-strong); border-color: var(--strong); }
+.floor-timer .progress { margin-top: 6px; }
+.floor-timer.due .progress > span { background: var(--danger); }
+.floor-clock { font-variant-numeric: tabular-nums; font-size: 20px; font-weight: 600; line-height: 1.1; white-space: nowrap; }
+.floor-clock.due { color: var(--danger-text); }
+.floor-timer-actions { flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.floor-help.urgent { box-shadow: inset 3px 0 0 var(--danger); padding-left: 10px; }
