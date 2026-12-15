@@ -2,7 +2,7 @@
 // portfolios), on top of the admin's platform switches.
 import './growth.css';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { CalendarCheck, FlaskConical, Images, MapPinned, Star } from 'lucide-react';
+import { CalendarCheck, FlaskConical, Images, MapPinned, Send, Star } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { api, errorText } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
@@ -10,7 +10,7 @@ import { dateTime } from '@/lib/format';
 import { FEATURES_KEY } from '@/lib/features';
 import { Banner, Card, Load, PageHeader, Switch, useToast } from '@/components/ui';
 
-type Key = 'booking' | 'studioDiscovery' | 'reviews' | 'practiceMode' | 'portfolios';
+type Key = 'booking' | 'studioDiscovery' | 'reviews' | 'practiceMode' | 'portfolios' | 'marketing';
 
 interface SalonFeatures {
   salonId: number;
@@ -29,6 +29,7 @@ const ITEMS: { key: Key; title: string; text: string; icon: LucideIcon; school?:
   { key: 'reviews', title: 'Reviews', text: 'Clients rate their visits and read reviews.', icon: Star },
   { key: 'practiceMode', title: 'Practice consultations', text: 'Students and stylists practise consultations with sample clients.', icon: FlaskConical },
   { key: 'portfolios', title: 'Portfolio sharing', text: 'Students and stylists can share a link to their portfolio. Off: portfolios stay inside your business.', icon: Images },
+  { key: 'marketing', title: 'Marketing', text: 'Send offers and news to your clients by app, email, text or WhatsApp, and automatic messages like Happy birthday.', icon: Send },
 ];
 
 export function BusinessFeatures() {

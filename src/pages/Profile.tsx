@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
-  BadgeCheck, Camera, Download, FileText, LogOut, Monitor, Moon, Palette, Repeat, Shield, Smartphone, Sun, Trash2, MessageSquare, Plane, ChevronRight, CreditCard, BadgePercent, Images, ShieldCheck,
+  BadgeCheck, Camera, Download, FileText, LogOut, Monitor, Moon, Palette, Repeat, Shield, Smartphone, Sun, Trash2, MessageSquare, Plane, ChevronRight, CreditCard, BadgePercent, Images, ShieldCheck, Tag,
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { api, errorText, serverUrl } from '@/lib/api';
@@ -69,6 +69,12 @@ export default function ProfilePage() {
                 <ShieldCheck size={20} />
                 <span className="grow"><span className="bold" style={{ display: 'block' }}>Photo permissions</span>
                   <span className="small muted">Say yes or no when a stylist asks to show photos of your hair</span></span>
+                <ChevronRight size={18} />
+              </Link>
+              <Link to="/app/offers" className="list-row" style={{ color: 'inherit', textDecoration: 'none' }}>
+                <Tag size={20} />
+                <span className="grow"><span className="bold" style={{ display: 'block' }}>Offers from businesses</span>
+                  <span className="small muted">Email, text and WhatsApp offers, and your birthday</span></span>
                 <ChevronRight size={18} />
               </Link>
             </Card>

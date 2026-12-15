@@ -13,6 +13,7 @@ const admin = () => import('@/features/admin');
 const billing = () => import('@/features/billing');
 const packages = () => import('@/features/packages');
 const growth = () => import('@/features/growth');
+const marketing = () => import('@/features/marketing');
 
 const LOADERS = new Map<C, () => Promise<unknown>>();
 const pick = <M,>(load: () => Promise<M>, key: keyof M): C => {
@@ -94,8 +95,10 @@ export const PAGES: Record<string, C> = {
   'growth.import': pick(growth, 'ImportData'),
   'growth.features': pick(growth, 'BusinessFeatures'),
   'client.pros': pick(growth, 'FindPro'),
+  'marketing.home': pick(marketing, 'Marketing'),
+  'admin.texting': pick(marketing, 'TextingDefaults'),
 };
 
 /** Extra routes (detail pages, flows) each feature adds under /app. */
 export const loadFeatureRoutes = () =>
-  Promise.all([client(), consult(), staff(), manager(), admin(), billing(), packages(), growth()]).then((mods) => mods.flatMap((m) => m.routes));
+  Promise.all([client(), consult(), staff(), manager(), admin(), billing(), packages(), growth(), marketing()]).then((mods) => mods.flatMap((m) => m.routes));

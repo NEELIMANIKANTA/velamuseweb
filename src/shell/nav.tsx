@@ -3,10 +3,11 @@ import {
   BarChart3, BookOpen, CalendarDays, ClipboardCheck, Cog, FileClock, GraduationCap, Home, LayoutDashboard, ListChecks,
   Plane, Scissors, ShieldCheck, Sparkles, Store, Sun, User as UserIcon, Users, Video, Wrench, Armchair, Eye, Building2, Bot, ListTree,
   CreditCard, Gauge, Mail, BadgeDollarSign, BadgePercent, Package, ToggleRight, TrendingUp, GalleryHorizontalEnd, Images, KeyRound, School, LifeBuoy, AlarmClock, Clock,
-  Search, GalleryVerticalEnd, Megaphone, FileUp,
+  Search, GalleryVerticalEnd, Megaphone, FileUp, Send, MessageSquare,
 } from 'lucide-react';
 import type { Role } from '@/lib/types';
 import type { Permission } from '@/lib/access';
+import type { Features } from '@/lib/features';
 
 /** One place in the app. `primary` items appear in the phone's bottom bar (max 4 + Profile). */
 export interface NavItem {
@@ -19,7 +20,11 @@ export interface NavItem {
   perm?: Permission[];
   /** Student and academy places: hidden at a salon (not a school) that has no students. */
   students?: boolean;
+  /** Hidden when this feature switch is off for the person's business (admins always see it). */
+  feature?: 'marketing';
 }
+
+const marketing: NavItem = { id: 'marketing.home', path: 'marketing', label: 'Marketing', icon: Send, perm: ['MARKETING_MANAGE'], feature: 'marketing' };
 
 const APPROVALS: Permission[] = ['LEAVE_APPROVE_STAFF', 'LEAVE_APPROVE_STUDENTS', 'MENTORS_ASSIGN', 'CONSULT_APPROVE'];
 
@@ -60,6 +65,7 @@ export const NAV: Record<Role, NavItem[]> = {
     { id: 'staff.leave', path: 'leave', label: 'Leave', icon: Plane },
     { id: 'growth.portfolio', path: 'portfolio', label: 'My portfolio', icon: GalleryVerticalEnd },
     { id: 'growth.messages', path: 'messages', label: 'Announcements', icon: Megaphone, perm: ['MESSAGES_SEND'] },
+    marketing,
     { id: 'billing.plan', path: 'plan', label: 'Your plan', icon: CreditCard },
     profile,
   ],
@@ -75,6 +81,7 @@ export const NAV: Record<Role, NavItem[]> = {
     { id: 'manager.roster', path: 'roster', label: 'Roster', icon: Armchair },
     { id: 'manager.team', path: 'team', label: 'Team', icon: Users },
     { id: 'growth.messages', path: 'messages', label: 'Announcements', icon: Megaphone, perm: ['MESSAGES_SEND'] },
+    marketing,
     { id: 'growth.import', path: 'import', label: 'Import', icon: FileUp, perm: ['TEAM_MANAGE'] },
     { id: 'manager.roles', path: 'roles', label: 'Roles', icon: KeyRound, perm: ['ROLES_MANAGE'] },
     { id: 'manager.approvals', path: 'approvals', label: 'Approvals', icon: ClipboardCheck, perm: APPROVALS },
@@ -106,9 +113,11 @@ export const NAV: Record<Role, NavItem[]> = {
     { id: 'admin.aiusage', path: 'ai-usage', label: 'AI usage', icon: Gauge },
     { id: 'admin.consultopts', path: 'consult-options', label: 'Consultation questions', icon: ListTree },
     { id: 'consult.productlines', path: 'product-lines', label: 'Product lines', icon: Package },
+    marketing,
     { id: 'admin.business', path: 'business', label: 'Business', icon: TrendingUp },
     { id: 'admin.payments', path: 'payments', label: 'Payments', icon: CreditCard },
     { id: 'admin.email', path: 'email', label: 'Email', icon: Mail },
+    { id: 'admin.texting', path: 'texting', label: 'Text & WhatsApp', icon: MessageSquare },
     { id: 'admin.plans', path: 'plans', label: 'Plans & subscriptions', icon: BadgeDollarSign },
     { id: 'content.home', path: 'home-content', label: 'Home & packages', icon: GalleryHorizontalEnd },
     { id: 'admin.audit', path: 'audit', label: 'Audit log', icon: FileClock },
@@ -131,8 +140,9 @@ export function navFor(role: Role | undefined): NavItem[] {
 }
 
 /** The nav for this role, without places the person's custom role doesn't allow. */
-export function visibleNav(role: Role | undefined, canAny: (p: Permission[]) => boolean, students = true): NavItem[] {
-  return navFor(role).filter((n) => (!n.perm || canAny(n.perm)) && (students || !n.students || role === 'ROLE_ADMIN'));
+export function visibleNav(role: Role | undefined, canAny: (p: Permission[]) => boolean, students = true, features?: Partial<Features>): NavItem[] {
+  return navFor(role).filter((n) => (!n.perm || canAny(n.perm)) && (students || !n.students || role === 'ROLE_ADMIN')
+    && (!n.feature || role === 'ROLE_ADMIN' || features?.[n.feature] !== false));
 }
 
 export function homePath(role: Role | undefined): string {

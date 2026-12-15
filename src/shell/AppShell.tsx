@@ -5,7 +5,7 @@ import { Bell, ChevronDown, LifeBuoy, LogOut, Repeat } from 'lucide-react';
 import { useAuth } from '@/lib/auth';
 import { api, setPaymentRequiredHandler } from '@/lib/api';
 import { useAccess } from '@/lib/access';
-import { useStudentFeatures } from '@/lib/features';
+import { useFeatures, useStudentFeatures } from '@/lib/features';
 import type { Role } from '@/lib/types';
 import { Avatar, Modal, Spinner, useToast } from '@/components/ui';
 import { navFor, homePath, visibleNav, ROLE_ICON } from './nav';
@@ -37,6 +37,7 @@ export default function AppShell() {
   const student = user?.activeRole === 'ROLE_STUDENT';
   const access = useAccess();
   const students = useStudentFeatures(user?.salonId);
+  const features = useFeatures(user?.activeRole === 'ROLE_ADMIN' ? null : user?.salonId);
 
   useEffect(() => {
     window.scrollTo(0, 0);
@@ -56,7 +57,7 @@ export default function AppShell() {
   }, [qc, toast, navigate, student]);
 
   if (!user) return <Navigate to="/login" replace state={{ from: loc.pathname }} />;
-  const nav = visibleNav(user.activeRole, access.canAny, students);
+  const nav = visibleNav(user.activeRole, access.canAny, students, features);
   const current = nav.find((n) => loc.pathname === `/app/${n.path}` || loc.pathname.startsWith(`/app/${n.path}/`));
   const primary = nav.filter((n) => n.primary);
   const bell = (

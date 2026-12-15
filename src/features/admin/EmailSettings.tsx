@@ -11,7 +11,7 @@ import './admin.css';
 type Security = 'STARTTLS' | 'SSL' | 'NONE';
 
 /** GET /admin/email/settings. The password is write-only: only whether one is saved, and a hint. */
-interface MailSettings {
+export interface MailSettings {
   enabled: boolean;
   host: string | null;
   port: number | null;
@@ -48,13 +48,19 @@ const QK = ['admin', 'email', 'settings'] as const;
 const STUDIOS_QK = ['admin', 'email', 'studios'] as const;
 
 /** Where a settings form reads, saves and tests: the Vela Muse default or one studio. */
-interface Target {
+export interface Target {
   path: string;
   testPath: string;
   queryKey: readonly unknown[];
   id: string;
   /** Wording for the on/off switch. */
   who: string;
+  /** What the on/off switch does, when not the Vela Muse default or a studio's own email. */
+  note?: string;
+  /** Turning it off: the message shown. */
+  offToast?: string;
+  /** When the save answer holds more than these settings (it is cached whole): the settings part of it. */
+  pick?: (r: unknown) => MailSettings;
 }
 
 const DEFAULT_TARGET: Target = { path: '/admin/email/settings', testPath: '/admin/email/test', queryKey: QK, id: 'em', who: 'Vela Muse' };
@@ -159,7 +165,7 @@ function StatusPill({ s }: { s: MailSettings }) {
   return <Pill tone="warn">Not set up</Pill>;
 }
 
-function ServerCard({ s, target, onSaved }: { s: MailSettings; target: Target; onSaved?: () => void }) {
+export function ServerCard({ s, target, onSaved }: { s: MailSettings; target: Target; onSaved?: () => void }) {
   const qc = useQueryClient();
   const toast = useToast();
   const [d, setD] = useState<Draft>(() => draftFrom(s));
@@ -173,20 +179,21 @@ function ServerCard({ s, target, onSaved }: { s: MailSettings; target: Target; o
 
   const toggle = useMutation({
     mutationFn: (on: boolean) => api.put<MailSettings>(target.path, { enabled: on }),
-    onSuccess: (r, on) => {
-      qc.setQueryData(target.queryKey, r);
+    onSuccess: (res, on) => {
+      qc.setQueryData(target.queryKey, res);
       onSaved?.();
-      toast(!on ? "Emails are off. Password reset links won't be sent." : r.ready ? 'Emails are on.' : "Emails are on, but the server details aren't complete yet.");
+      const r = target.pick ? target.pick(res) : res;
+      toast(!on ? target.offToast ?? "Emails are off. Password reset links won't be sent." : r.ready ? 'Emails are on.' : "Emails are on, but the server details aren't complete yet.");
     },
     onError: (e) => toast(errorText(e), true),
   });
 
   const save = useMutation({
     mutationFn: () => api.put<MailSettings>(target.path, changes),
-    onSuccess: (r) => {
-      qc.setQueryData(target.queryKey, r);
+    onSuccess: (res) => {
+      qc.setQueryData(target.queryKey, res);
       onSaved?.();
-      setD(draftFrom(r));
+      setD(draftFrom(target.pick ? target.pick(res) : res));
       toast('Email settings saved.');
     },
     onError: (e) => toast(errorText(e), true),
@@ -218,9 +225,9 @@ function ServerCard({ s, target, onSaved }: { s: MailSettings; target: Target; o
             <StatusPill s={s} />
           </div>
           <p className="small muted" style={{ marginTop: 2 }}>
-            {target === DEFAULT_TARGET
+            {target.note ?? (target === DEFAULT_TARGET
               ? 'When on, people who forget their password can get a reset link by email. Studios without their own email use this one.'
-              : "When on, this studio's people get their emails from this account. When off, they get them from the Vela Muse email."}
+              : "When on, this studio's people get their emails from this account. When off, they get them from the Vela Muse email.")}
           </p>
         </div>
         <Switch label="Send emails" checked={s.enabled} disabled={toggle.isPending} onChange={(v) => toggle.mutate(v)} />
@@ -346,7 +353,7 @@ function PasswordField({ s, d, set, idPrefix }: { s: MailSettings; d: Draft; set
   );
 }
 
-function TestCard({ s, target, defaultTo }: { s: MailSettings; target: Target; defaultTo: string }) {
+export function TestCard({ s, target, defaultTo }: { s: MailSettings; target: Target; defaultTo: string }) {
   const [to, setTo] = useState(defaultTo);
   const [err, setErr] = useState<string | null>(null);
   const [result, setResult] = useState<{ sent: boolean; message: string } | null>(null);

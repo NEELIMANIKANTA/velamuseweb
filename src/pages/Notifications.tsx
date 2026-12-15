@@ -1,6 +1,6 @@
 import { useNavigate } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { AlarmClock, Bell, CalendarCheck, CalendarDays, CalendarPlus, Clock, HeartHandshake, LifeBuoy, Lightbulb, Plane, RotateCcw, ShieldCheck, Star } from 'lucide-react';
+import { AlarmClock, Bell, CalendarCheck, CalendarDays, CalendarPlus, Clock, HeartHandshake, LifeBuoy, Lightbulb, Plane, RotateCcw, ShieldCheck, Star, Tag } from 'lucide-react';
 import { api } from '@/lib/api';
 import { ago } from '@/lib/format';
 import { useAuth } from '@/lib/auth';
@@ -10,13 +10,14 @@ import { Empty, Load, PageHeader } from '@/components/ui';
 
 const ICON: Record<string, typeof Bell> = {
   REMINDER: Clock, WAITLIST: CalendarCheck, REBOOK: RotateCcw, PRACTICE: Star, CONSULTATION: ShieldCheck, LEAVE: Plane, BOOKING: CalendarDays,
-  CHECKIN: HeartHandshake, REFRESH: CalendarPlus, TIP: Lightbulb, HELP: LifeBuoy, TIMER: AlarmClock,
+  CHECKIN: HeartHandshake, REFRESH: CalendarPlus, TIP: Lightbulb, HELP: LifeBuoy, TIMER: AlarmClock, OFFER: Tag,
 };
 
 /** Where a notification's link goes, for the current role (first tab that exists). */
 const TARGETS: Record<string, string[]> = {
   bookings: ['bookings', 'calendar', 'today'],
-  book: ['home', 'bookings'],
+  // offers from a business (marketing): clients open the booking screen
+  book: ['book', 'home', 'bookings'],
   calendar: ['calendar', 'bookings', 'today', 'salon'],
   practice: ['practice', 'academy'],
   // students: a new lesson; instructors: practice to grade, consultations waiting for approval
@@ -59,7 +60,8 @@ export default function NotificationsPage() {
       }
       refresh();
     }
-    const paths = navFor(user?.activeRole).map((x) => x.path);
+    // nav tabs, plus the booking screen for clients (not a tab of its own)
+    const paths = [...navFor(user?.activeRole).map((x) => x.path), ...(user?.activeRole === 'ROLE_CLIENT' ? ['book'] : [])];
     const target = (TARGETS[n.link ?? ''] ?? []).find((p) => paths.includes(p));
     if (target) navigate(`/app/${target}`);
   }

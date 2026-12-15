@@ -1,13 +1,13 @@
 // Admin: platform feature switches (PUT /features). Clients and guests see the change right away.
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { CalendarCheck, FlaskConical, Images, MapPinned, Star } from 'lucide-react';
+import { CalendarCheck, FlaskConical, Images, MapPinned, Send, Star } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { api, errorText } from '@/lib/api';
 import { dateTime } from '@/lib/format';
 import { FEATURES_KEY, fetchFeatures, type Features as FeatureSet } from '@/lib/features';
 import { Card, ErrorState, PageHeader, Spinner, Switch, useToast } from '@/components/ui';
 
-type Key = 'studioDiscovery' | 'booking' | 'reviews' | 'practiceMode' | 'portfolios';
+type Key = 'studioDiscovery' | 'booking' | 'reviews' | 'practiceMode' | 'portfolios' | 'marketing';
 
 const ITEMS: { key: Key; title: string; text: string; icon: LucideIcon }[] = [
   { key: 'studioDiscovery', title: 'Studio discovery', text: 'Guests can browse studios and clients can change studio and see distances.', icon: MapPinned },
@@ -15,6 +15,7 @@ const ITEMS: { key: Key; title: string; text: string; icon: LucideIcon }[] = [
   { key: 'reviews', title: 'Reviews', text: 'Clients can rate visits and everyone can read reviews.', icon: Star },
   { key: 'practiceMode', title: 'Practice mode', text: 'Students and stylists can practise consultations with sample clients.', icon: FlaskConical },
   { key: 'portfolios', title: 'Portfolio sharing', text: 'Students and stylists can share a link to their portfolio, and clients see shared work. Each business can also turn it off.', icon: Images },
+  { key: 'marketing', title: 'Marketing', text: 'Businesses can send offers and news to their clients by app, email, text or WhatsApp, and automatic messages. Each business can also turn it off.', icon: Send },
 ];
 
 export default function Features() {

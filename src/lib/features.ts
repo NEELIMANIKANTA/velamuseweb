@@ -11,12 +11,14 @@ export interface Features {
   reviews: boolean;
   practiceMode: boolean;
   portfolios: boolean;
+  /** Campaigns and automatic messages to clients (app, email, text, WhatsApp). */
+  marketing: boolean;
   updatedAt?: string | null;
   updatedBy?: string | null;
 }
 
 /** Everything on until the server answers (or when it can't be reached), so nothing flickers away. */
-const ALL_ON: Features = { studioDiscovery: true, booking: true, reviews: true, practiceMode: true, portfolios: true };
+const ALL_ON: Features = { studioDiscovery: true, booking: true, reviews: true, practiceMode: true, portfolios: true, marketing: true };
 
 export const FEATURES_KEY = ['features'] as const;
 
