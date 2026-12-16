@@ -326,3 +326,6 @@ hr.sep { border: 0; border-top: 1px solid var(--line); margin: 16px 0; }
   padding: 14px 16px; border-radius: 12px; background: var(--warm); }
 .confirm-rows dt { color: var(--muted); font-size: 13px; }
 .confirm-rows dd { margin: 0; font-weight: 600; word-break: break-word; }
+
+/* Edge adds its own show-password eye; ours is already there. */
+input::-ms-reveal, input::-ms-clear { display: none; }

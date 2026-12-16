@@ -20,19 +20,21 @@ const MIN = 6;
 const EXPIRED = 'This link has expired or was already used. Ask for a new one.';
 
 /** Reads the token once, then takes it out of the address bar so it doesn't stay in history. It only ever goes to the API. */
-function useTokenFromLink(): string {
+function useTokenFromLink(): { token: string; welcome: boolean } {
   const loc = useLocation();
   const navigate = useNavigate();
   const [token] = useState(() => new URLSearchParams(loc.search).get('token')?.trim() ?? '');
+  // welcome=1: a school added this person and they choose their first password.
+  const [welcome] = useState(() => new URLSearchParams(loc.search).get('welcome') === '1');
   useEffect(() => {
     if (loc.search) navigate(loc.pathname, { replace: true });
   }, [loc.search, loc.pathname, navigate]);
-  return token;
+  return { token, welcome };
 }
 
 /** /reset-password?token=…: the page the reset email links to. Public, and works when someone is signed in too. */
 export default function ResetPassword() {
-  const token = useTokenFromLink();
+  const { token, welcome } = useTokenFromLink();
   const { user, logout } = useAuth();
   const navigate = useNavigate();
   const [state, setState] = useState<State>(() => (token ? { kind: 'checking' } : { kind: 'missing' }));
@@ -102,7 +104,7 @@ export default function ResetPassword() {
     <AuthLayout>
       {state.kind === 'checking' && (
         <>
-          <h1 style={{ fontSize: 34 }}>Reset password</h1>
+          <h1 style={{ fontSize: 34 }}>{welcome ? 'Welcome' : 'Reset password'}</h1>
           <p className="muted" style={{ margin: '4px 0 18px' }}>Checking your link…</p>
           <Spinner />
         </>
@@ -110,9 +112,11 @@ export default function ResetPassword() {
 
       {state.kind === 'ready' && (
         <>
-          <h1 style={{ fontSize: 34 }}>Choose a new password</h1>
+          <h1 style={{ fontSize: 34 }}>{welcome ? 'Choose your password' : 'Choose a new password'}</h1>
           <p className="muted" style={{ margin: '4px 0 18px', overflowWrap: 'anywhere' }}>
-            For <strong style={{ color: 'var(--ink)' }}>{state.email}</strong>. You'll be signed out everywhere else, then you can sign in with the new one.
+            {welcome
+              ? <>For <strong style={{ color: 'var(--ink)' }}>{state.email}</strong>. You'll sign in with this email and the password you choose.</>
+              : <>For <strong style={{ color: 'var(--ink)' }}>{state.email}</strong>. You'll be signed out everywhere else, then you can sign in with the new one.</>}
           </p>
           <form className="stack" onSubmit={submit} noValidate>
             {error && (
@@ -133,7 +137,7 @@ export default function ResetPassword() {
                 onChange={(e) => setConfirm(e.target.value)} aria-invalid={!!fieldErr.confirm} required />
             </Field>
             <button className="btn btn-primary btn-block" disabled={busy}>
-              {busy ? 'Saving…' : 'Save new password'}
+              {busy ? 'Saving…' : welcome ? 'Save my password' : 'Save new password'}
             </button>
           </form>
           <p className="center small muted" style={{ marginTop: 20 }}>
@@ -146,9 +150,9 @@ export default function ResetPassword() {
       {state.kind === 'done' && (
         <div className="stack" style={{ justifyItems: 'start' }}>
           <span className="auth-state ok" aria-hidden="true"><CheckCircle2 size={30} /></span>
-          <h1 style={{ fontSize: 34 }} tabIndex={-1} ref={headRef}>Password changed</h1>
-          <p className="muted" style={{ overflowWrap: 'anywhere' }}>{state.message}</p>
-          <p className="small muted">For your safety, you've been signed out on your other devices.</p>
+          <h1 style={{ fontSize: 34 }} tabIndex={-1} ref={headRef}>{welcome ? "You're all set" : 'Password changed'}</h1>
+          <p className="muted" style={{ overflowWrap: 'anywhere' }}>{welcome ? 'Your password is saved. Sign in to get started.' : state.message}</p>
+          {!welcome && <p className="small muted">For your safety, you've been signed out on your other devices.</p>}
           <button type="button" className="btn btn-primary btn-block" style={{ marginTop: 8 }} onClick={goSignIn}>Sign in</button>
         </div>
       )}
@@ -160,7 +164,7 @@ export default function ResetPassword() {
           <p className="muted" style={{ overflowWrap: 'anywhere' }}>
             {state.kind === 'invalid' ? state.message : "This link is missing its code. Open the newest reset email and tap the button again, or ask for a new link."}
           </p>
-          <p className="small muted">Reset links work once, for 30 minutes.</p>
+          <p className="small muted">{welcome ? 'Welcome links work once, for 7 days. Ask your school to send a new one, or send yourself a reset link.' : 'Reset links work once, for 30 minutes.'}</p>
           <button type="button" className="btn btn-primary btn-block" style={{ marginTop: 8 }} onClick={() => setForgot(true)}>Send a new link</button>
           <Link to="/login" className="btn btn-ghost btn-block">Back to sign in</Link>
         </div>

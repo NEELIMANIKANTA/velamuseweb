@@ -12,6 +12,7 @@ import { useAccess } from '@/lib/access';
 import { isAdmin, licenseLabel, teamPath, type MentorBoard } from './shared';
 import { PersonModal } from './personForm';
 import { CustomRoleCard } from './PersonRoles';
+import { EnrolmentCard } from '../staff/students';
 
 /** One person: details, edit, roles, account on/off, license verification, mentor and devices. */
 export default function Person() {
@@ -42,6 +43,8 @@ export default function Person() {
   const u = q.data;
   const self = u.userId === me?.userId;
   const onlyClient = u.roles.length === 1 && u.roles[0] === 'ROLE_CLIENT';
+  // A student's account goes off and on with their place at the school (Withdraw / Restore below).
+  const onlyStudent = u.roles.length === 1 && u.roles[0] === 'ROLE_STUDENT' && !!u.salonId;
 
   return (
     <>
@@ -49,7 +52,7 @@ export default function Person() {
       <PageHeader eyebrow={u.roles.map((r) => ROLE_LABEL[r] ?? r).join(' · ')} title={u.fullName}
         actions={<>
           <button className="btn btn-ghost" onClick={() => setEditing(true)}><Pencil size={16} /> Edit</button>
-          {!self && (
+          {!self && !onlyStudent && (
             <button className={`btn ${u.active === false ? 'btn-primary' : 'btn-ghost'}`} onClick={() => setToggling(true)}
               style={u.active === false ? undefined : { color: 'var(--danger-text)', borderColor: 'var(--danger)' }}>
               <Power size={16} /> {u.active === false ? 'Turn account on' : 'Turn account off'}
@@ -80,6 +83,7 @@ export default function Person() {
           </Card>
           {u.roles.includes('ROLE_STYLIST') && <LicenseCard u={u} />}
           {u.roles.includes('ROLE_STYLIST') && !self && <ApprovalCard u={u} />}
+          {u.roles.includes('ROLE_STUDENT') && u.salonId != null && <EnrolmentCard userId={u.userId} />}
           {u.roles.includes('ROLE_STUDENT') && <MentorCard u={u} />}
           <CustomRoleCard u={u} />
         </div>

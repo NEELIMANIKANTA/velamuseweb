@@ -8,8 +8,9 @@ import {
   ArrowDown, ArrowLeft, ArrowUp, Check, Clock, Download, Flag, LogIn, LogOut, Pencil, Plus, Settings2, Sparkles, Trash2, Users, X,
 } from 'lucide-react';
 import { API_ROOT, api, errorText, tokenStore } from '@/lib/api';
-import { Avatar, Card, Chips, Confirm, Empty, Field, Load, Modal, PageHeader, Pill, Section, Stat, useToast, type Tone } from '@/components/ui';
+import { Avatar, Banner, Card, Chips, Confirm, Empty, Field, Load, Modal, PageHeader, Pill, Section, Stat, useToast, type Tone } from '@/components/ui';
 import { monthDay } from './shared';
+import { EnrolmentCard, type Enrolment } from './students';
 
 // ------------------------------------------------------------------ types
 
@@ -73,6 +74,8 @@ interface Settings {
   weeklyTargetHours: number;
   backfillDays: number;
   schedule: Record<string, number>;
+  programmeWord: string;
+  finishWord: string;
   updatedAt: string | null;
   updatedByName: string | null;
 }
@@ -86,7 +89,9 @@ interface StudentPage {
   todayHours: number;
   canClockIn: boolean;
   canCheckIn: boolean;
+  canAddHours: boolean;
   hours: Hours;
+  enrolment: Enrolment;
   roadmap: Roadmap;
   suggestions: Suggestion[];
   entries: AttEntry[];
@@ -314,6 +319,13 @@ export function MyHours() {
       <Load q={q}>
         {(d) => (
           <div className="stack-lg">
+            {d.enrolment.status !== 'ACTIVE' && (
+              <Banner tone="warn">
+                {d.enrolment.status === 'ON_HOLD'
+                  ? `Your place at the school is on hold${d.enrolment.statusReason ? ` (${d.enrolment.statusReason})` : ''}. You can see your hours, but can't add new ones until your school makes you active again.`
+                  : `You're ${d.enrolment.label.toLowerCase()}. Your hours and records stay here.`}
+              </Banner>
+            )}
             <Card className="sch-clock">
               <div className="row" style={{ gap: 14, flexWrap: 'wrap' }}>
                 <Clock size={26} aria-hidden />
@@ -351,7 +363,7 @@ export function MyHours() {
               <Card><Suggestions list={d.suggestions} /></Card>
             </Section>
             <Section title="Attendance" count={d.entries.length}
-              action={<button className="btn btn-ghost btn-sm" onClick={() => setAdding(true)}><Plus size={16} /> Add a missed day</button>}>
+              action={d.canAddHours ? <button className="btn btn-ghost btn-sm" onClick={() => setAdding(true)}><Plus size={16} /> Add a missed day</button> : undefined}>
               <EntryList entries={d.entries} onRemove={setRemoving} />
             </Section>
             <EntryModal open={adding} onClose={() => setAdding(false)} title="Add a missed day" today={d.today} backfillDays={d.settings.backfillDays}
@@ -665,12 +677,13 @@ export function StudentAttendance() {
         <>
           <Link to="/app/attendance" className="btn btn-text btn-sm" style={{ paddingLeft: 0 }}><ArrowLeft size={16} /> Attendance & hours</Link>
           <PageHeader eyebrow="Student" title={d.student.fullName}
-            sub={[d.student.email, d.progress.startDate ? `Started ${longDate(d.progress.startDate)}` : ''].filter(Boolean).join(' · ')}
+            sub={[d.student.email, d.enrolment.programme ?? '', d.progress.startDate ? `Started ${longDate(d.progress.startDate)}` : ''].filter(Boolean).join(' · ')}
             actions={d.canConfirm ? <div className="row" style={{ gap: 8 }}>
-              <button className="btn btn-ghost btn-sm" onClick={() => setProgressOpen(true)}><Pencil size={16} /> Start date & transfer hours</button>
+              <button className="btn btn-ghost btn-sm" onClick={() => setProgressOpen(true)}><Pencil size={16} /> {d.enrolment.programmeWord}, start & transfer hours</button>
               <button className="btn btn-primary btn-sm" onClick={() => setAdding(true)}><Plus size={16} /> Add hours</button>
             </div> : undefined} />
           <div className="stack-lg">
+            <EnrolmentCard userId={d.student.userId} />
             <Section title="Hours"><HoursStats h={d.hours} /></Section>
             <Section title="Learning roadmap">
               <Card><RoadmapView r={d.roadmap} onMove={d.canConfirm ? (id) => move.mutate(id) : undefined} busy={move.isPending} /></Card>
@@ -701,23 +714,28 @@ function ProgressModal({ open, onClose, data, onSaved }: { open: boolean; onClos
   const toast = useToast();
   const [start, setStart] = useState('');
   const [transfer, setTransfer] = useState('0');
+  const [programme, setProgramme] = useState('');
   useEffect(() => {
     if (!open) return;
+    setProgramme(data.enrolment.programme ?? '');
     setStart(data.progress.startDate ?? '');
     setTransfer(String(data.progress.transferHours ?? 0));
   }, [open, data]);
   const m = useMutation({
-    mutationFn: () => api.put<StudentPage>(`/school/students/${data.student.userId}/progress`, { startDate: start || null, transferHours: Number(transfer) || 0 }),
+    mutationFn: () => api.put<StudentPage>(`/school/students/${data.student.userId}/progress`, { startDate: start || null, transferHours: Number(transfer) || 0, programme: programme.trim() }),
     onSuccess: (d) => { toast('Saved'); onSaved(d); onClose(); },
     onError: (e) => toast(errorText(e), true),
   });
   return (
-    <Modal open={open} onClose={onClose} title="Start date & transfer hours"
+    <Modal open={open} onClose={onClose} title={`${data.enrolment.programmeWord}, start date & transfer hours`}
       actions={<>
         <button className="btn btn-ghost" onClick={onClose}>Cancel</button>
         <button className="btn btn-primary" disabled={m.isPending} onClick={() => m.mutate()}>Save</button>
       </>}>
       <div className="stack">
+        <Field label={data.enrolment.programmeWord} htmlFor="pr-programme" hint="Optional, e.g. Cosmetology, Barbering or Nails.">
+          <input id="pr-programme" className="input" maxLength={80} value={programme} onChange={(e) => setProgramme(e.target.value)} />
+        </Field>
         <Field label="Start date" htmlFor="pr-start" hint="The day the student started at your school.">
           <input id="pr-start" className="input" type="date" value={start} onChange={(e) => setStart(e.target.value)} />
         </Field>
@@ -810,6 +828,20 @@ export function SchoolRules() {
                       </div>
                     </div>
                   )}
+                  <div className="grid-2">
+                    <Field label="What you call your course" htmlFor="sr-prog" hint="Shown to staff and students, e.g. Internship or Apprenticeship">
+                      <input id="sr-prog" className="input" list="sr-prog-list" maxLength={40} value={s.programmeWord} disabled={!d.canChange}
+                        onChange={(e) => setS({ ...s, programmeWord: e.target.value })} />
+                      <datalist id="sr-prog-list">
+                        {['Programme', 'Course', 'Internship', 'Apprenticeship', 'Training'].map((w) => <option key={w} value={w} />)}
+                      </datalist>
+                    </Field>
+                    <div>
+                      <p className="small bold" style={{ marginBottom: 6 }}>When a student finishes, call them</p>
+                      <Chips label="Finish word" value={s.finishWord} onChange={(v) => d.canChange && setS({ ...s, finishWord: v })}
+                        options={[{ value: 'Completed', label: 'Completed' }, { value: 'Graduated', label: 'Graduated' }]} />
+                    </div>
+                  </div>
                   {s.updatedByName && <p className="tiny muted">Last changed by {s.updatedByName}</p>}
                   {d.canChange && (
                     <div><button className="btn btn-primary" disabled={saveRules.isPending} onClick={() => saveRules.mutate()}>Save rules</button></div>

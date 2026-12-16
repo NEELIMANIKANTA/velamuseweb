@@ -11,6 +11,7 @@ export { StudentLessons, StudentPractice } from './student';
 export { StaffTracker, StudentServices } from './tracking';
 export { HelpTimers, FloorDashboard } from './floor';
 export { MyHours, StaffAttendance } from './school';
+export { Students } from './students';
 
 export const routes: FeatureRoute[] = [
   { path: 'tracker/:studentId', Component: StudentProgress },
