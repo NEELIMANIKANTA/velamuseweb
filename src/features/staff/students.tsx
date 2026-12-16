@@ -6,6 +6,7 @@ import { useNavigate } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { FileSpreadsheet, GraduationCap, History, Mail, PauseCircle, PlayCircle, QrCode, RotateCcw, Search, UserMinus, UserPlus, Users } from 'lucide-react';
 import { api, errorText } from '@/lib/api';
+import { useAccess } from '@/lib/access';
 import { useAuth } from '@/lib/auth';
 import { longDate } from '@/lib/format';
 import { Avatar, Banner, Card, Chips, Empty, Field, Load, Modal, PageHeader, Pill, Section, Spinner, useToast, type Tone } from '@/components/ui';
@@ -126,8 +127,9 @@ export function Students() {
   const joinLink = useJoinLink(pick, manage);
   const waiting = joinLink.data?.pending ?? 0;
   const finish = q.data?.finishWord ?? 'Completed';
-  // Managers and admins open the full person page; instructors open the student's hours.
-  const open = (id: number) => navigate(q.data?.canChange ? `${teamPath(user)}/${id}` : `/app/attendance/${id}`);
+  // People who manage the team open the full person page; everyone else opens the student's hours.
+  const access = useAccess();
+  const open = (id: number) => navigate(admin || access.can('TEAM_MANAGE') ? `${teamPath(user)}/${id}` : `/app/attendance/${id}`);
 
   return (
     <>

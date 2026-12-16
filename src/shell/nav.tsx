@@ -59,7 +59,9 @@ export const NAV: Record<Role, NavItem[]> = {
     { id: 'staff.tracker', path: 'tracker', label: 'Student tracker', icon: ListChecks, students: true, perm: ['PRACTICE_GRADE', 'LESSONS_MANAGE'] },
     { id: 'floor.dashboard', path: 'floor', label: 'Floor', icon: AlarmClock, perm: ['FLOOR_HELP'] },
     { id: 'staff.attendance', path: 'attendance', label: 'Attendance & hours', icon: Clock, students: true, perm: ['ATTENDANCE_CONFIRM'] },
-    { id: 'school.students', path: 'students', label: 'Students', icon: GraduationCap, students: true, perm: ['ATTENDANCE_CONFIRM', 'PRACTICE_GRADE'] },
+    { id: 'school.students', path: 'students', label: 'Students', icon: GraduationCap, students: true, perm: ['ATTENDANCE_CONFIRM', 'PRACTICE_GRADE', 'STUDENTS_MANAGE'] },
+    // Only instructors whose role may assign mentors (off by default).
+    { id: 'manager.approvals', path: 'approvals', label: 'Student mentors', icon: ClipboardCheck, students: true, perm: ['MENTORS_ASSIGN'] },
     { id: 'floor.help', path: 'help', label: 'Help & timers', icon: LifeBuoy },
     { id: 'staff.calendar', path: 'calendar', label: 'My calendar', icon: CalendarDays },
     { id: 'staff.services', path: 'services', label: 'My services', icon: Scissors },

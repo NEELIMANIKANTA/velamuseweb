@@ -29,9 +29,14 @@ export default function Approvals() {
   if (!user) return null;
   return (
     <>
-      <PageHeader title={isAdmin(user) ? 'Leave & approvals' : 'Approvals'}
-        sub={`Stylists' leave and students' leave for your salon, student consultations waiting for approval, and student ${w.mentor}s.`}
-        actions={picker} />
+      {access.canAny(['LEAVE_APPROVE_STAFF', 'LEAVE_APPROVE_STUDENTS']) ? (
+        <PageHeader title={isAdmin(user) ? 'Leave & approvals' : 'Approvals'}
+          sub={`Stylists' leave and students' leave for your salon, student consultations waiting for approval, and student ${w.mentor}s.`}
+          actions={picker} />
+      ) : (
+        // An instructor whose role may assign mentors: no leave here.
+        <PageHeader title={`Student ${w.mentor}s`} sub={`Choose who guides each student, and approve student consultations waiting for you.`} />
+      )}
       <div className="grid-2" style={{ alignItems: 'start' }}>
         {access.canAny(['LEAVE_APPROVE_STAFF', 'LEAVE_APPROVE_STUDENTS']) && (
           <div>

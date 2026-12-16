@@ -9,7 +9,7 @@ import { longDate } from '@/lib/format';
 import { Banner, Card, Empty, Field, Load, Modal, Pill, Section, Switch, useToast, type Tone } from '@/components/ui';
 
 /** A switch with its words beside it. */
-function Toggle(p: { checked: boolean; onChange: (v: boolean) => void; label: string; disabled?: boolean }) {
+export function Toggle(p: { checked: boolean; onChange: (v: boolean) => void; label: string; disabled?: boolean }) {
   return (
     <label className="row" style={{ gap: 12, cursor: p.disabled ? 'default' : 'pointer', alignItems: 'center' }}>
       <Switch {...p} />

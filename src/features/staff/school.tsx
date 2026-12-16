@@ -11,6 +11,7 @@ import { API_ROOT, api, errorText, tokenStore } from '@/lib/api';
 import { Avatar, Banner, Card, Chips, Confirm, Empty, Field, Load, Modal, PageHeader, Pill, Section, Stat, useToast, type Tone } from '@/components/ui';
 import { monthDay } from './shared';
 import { EnrolmentCard, type Enrolment } from './students';
+import { Toggle } from './addStudents';
 
 // ------------------------------------------------------------------ types
 
@@ -76,6 +77,7 @@ interface Settings {
   schedule: Record<string, number>;
   programmeWord: string;
   finishWord: string;
+  ownStudentsOnly: boolean;
   updatedAt: string | null;
   updatedByName: string | null;
 }
@@ -841,6 +843,15 @@ export function SchoolRules() {
                       <Chips label="Finish word" value={s.finishWord} onChange={(v) => d.canChange && setS({ ...s, finishWord: v })}
                         options={[{ value: 'Completed', label: 'Completed' }, { value: 'Graduated', label: 'Graduated' }]} />
                     </div>
+                  </div>
+                  <div className="stack" style={{ gap: 6 }}>
+                    <p className="small bold">Who sees which students</p>
+                    <Toggle label="Instructors see only their own students" checked={s.ownStudentsOnly} disabled={!d.canChange}
+                      onChange={(v) => setS({ ...s, ownStudentsOnly: v })} />
+                    <p className="tiny muted">
+                      Off: every instructor sees every student. On: an instructor sees only the students they mentor, in Students, the tracker,
+                      attendance, grading and approvals. Instructors whose role may add and remove students still see everyone. Help requests on the floor stay open to all.
+                    </p>
                   </div>
                   {s.updatedByName && <p className="tiny muted">Last changed by {s.updatedByName}</p>}
                   {d.canChange && (

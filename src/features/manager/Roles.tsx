@@ -56,7 +56,7 @@ const TEMPLATES: { name: string; description: string; baseRole: BaseRole; permis
     // Same as the server's standard "School Director" (everything a manager may do).
     name: 'School Director', baseRole: 'ROLE_MANAGER', description: 'Runs the school: approves all leave, manages the team and roles, and sees analytics and settings.',
     permissions: ['LEAVE_VIEW', 'LEAVE_APPROVE_STAFF', 'LEAVE_APPROVE_STUDENTS', 'MENTORS_ASSIGN', 'CONSULT_APPROVE', 'LESSONS_MANAGE',
-      'PRACTICE_GRADE', 'TEAM_MANAGE', 'ROLES_MANAGE', 'ANALYTICS_VIEW', 'SALON_SETTINGS', 'CONTENT_MANAGE', 'MEMBERSHIPS_MANAGE'],
+      'PRACTICE_GRADE', 'STUDENTS_MANAGE', 'TEAM_MANAGE', 'ROLES_MANAGE', 'ANALYTICS_VIEW', 'SALON_SETTINGS', 'CONTENT_MANAGE', 'MEMBERSHIPS_MANAGE'],
   },
   {
     name: 'Instructor', baseRole: 'ROLE_STYLIST', description: 'Teaches students and approves their consultations. Does not approve leave.',
