@@ -1,7 +1,10 @@
 // School Director dashboard: student progress, practical service totals, work waiting and instructor activity.
 import { Link, useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { AlertTriangle, ClipboardCheck, GraduationCap, ListChecks, Scissors } from 'lucide-react';
+import { AlertTriangle, ClipboardCheck, GraduationCap, ListChecks, Scissors, Users } from 'lucide-react';
+import { useAuth } from '@/lib/auth';
+import { longDate } from '@/lib/format';
+import { useSchoolChoice } from './shared';
 import { api } from '@/lib/api';
 import { Avatar, Card, Empty, Load, PageHeader, Pill, Section, Stat } from '@/components/ui';
 import { GoalBar, type TrackerRow } from '../staff/tracking';
@@ -43,19 +46,60 @@ interface Dashboard {
     lastActive: string | null;
   }[];
   activityDays: number;
+  enrolment: {
+    newThisMonth: number;
+    waitingApproval: number;
+    finishingSoon: number;
+    finishingSoonList: { userId: number; fullName: string; projected: string | null; percent: number }[];
+    completedThisYear: number;
+    finishWord: string;
+  };
 }
 
 export default function SchoolDashboard() {
   const navigate = useNavigate();
-  const q = useQuery({ queryKey: ['manager', 'school-dashboard'], queryFn: () => api.get<Dashboard>('/academy/school-dashboard') });
+  const { user } = useAuth();
+  const { admin, salonId, picker } = useSchoolChoice(user);
+  const q = useQuery({
+    queryKey: ['manager', 'school-dashboard', salonId ?? 'mine'],
+    queryFn: () => api.get<Dashboard>(`/academy/school-dashboard${admin && salonId != null ? `?salonId=${salonId}` : ''}`),
+    enabled: !admin || salonId != null,
+  });
+  const month = new Date().toISOString().slice(0, 7);
   return (
     <>
       <PageHeader eyebrow="School" title="School dashboard"
         sub="Student progress, practical services, work waiting and what each instructor did."
-        actions={<Link to="/app/tracker" className="btn btn-ghost"><ListChecks size={18} /> Student tracker</Link>} />
+        actions={<div className="row wrap" style={{ gap: 8 }}>
+          {picker}
+          <Link to="/app/tracker" className="btn btn-ghost"><ListChecks size={18} /> Student tracker</Link>
+        </div>} />
       <Load q={q}>
         {(d) => (
           <div className="stack-lg">
+            <Section title="Students" action={<Link className="small" to="/app/students"><Users size={14} aria-hidden="true" /> All students</Link>}>
+              <div className="grid-4">
+                <Stat label="New this month" value={d.enrolment.newThisMonth} hint="Start date this month" onClick={() => navigate(`/app/students?month=${month}`)} />
+                <Stat label="Waiting approval" value={d.enrolment.waitingApproval} hint="Signed up with your link" onClick={() => navigate('/app/students?tab=waiting')} />
+                <Stat label="Finishing soon" value={d.enrolment.finishingSoon} hint="Hours done, or due within 30 days" />
+                <Stat label={`${d.enrolment.finishWord} this year`} value={d.enrolment.completedThisYear} onClick={() => navigate('/app/students?tab=past')} />
+              </div>
+              {d.enrolment.finishingSoonList.length > 0 && (
+                <Card style={{ marginTop: 14 }}>
+                  <p className="small bold" style={{ marginBottom: 8 }}>Finishing soon</p>
+                  <div className="list">
+                    {d.enrolment.finishingSoonList.map((s) => (
+                      <Link key={s.userId} to={`/app/students/${s.userId}`} className="list-row" style={{ color: 'inherit', textDecoration: 'none' }}>
+                        <Avatar name={s.fullName} size={32} />
+                        <span className="grow bold small">{s.fullName}</span>
+                        <span className="tiny muted">{s.projected ? `About ${longDate(s.projected)}` : 'Hours done'} · {s.percent}%</span>
+                      </Link>
+                    ))}
+                  </div>
+                </Card>
+              )}
+            </Section>
+
             <Section title="Waiting on the team">
               <div className="grid-4">
                 <Stat label="Overdue assignments" value={d.work.overdue} hint={`${d.work.completed} of ${d.work.assigned} done`} onClick={() => navigate('/app/tracker')} />

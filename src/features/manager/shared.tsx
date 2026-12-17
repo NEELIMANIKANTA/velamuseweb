@@ -199,16 +199,47 @@ export function useSalonChoice(user: User | null, allowAll = false) {
   return { admin, salonId, picker, salons: salons.data ?? [] };
 }
 
+const SCHOOL_KEY = 'vela.adminSchool';
+export const isSchoolType = (t?: string) => t === 'ACADEMY' || t === 'HYBRID';
+
+/**
+ * The admin's school picker for the school pages (Students, School dashboard, Tracker, Attendance, School rules).
+ * Only schools are listed, and the choice is kept while moving between those pages. Others always see their own school.
+ */
+export function useSchoolChoice(user: User | null) {
+  const admin = isAdmin(user);
+  const salons = useSalons(admin);
+  const schools = (salons.data ?? []).filter((s) => isSchoolType(s.salonType));
+  const [picked, setPicked] = useState<number | null | undefined>(() => {
+    const v = admin ? sessionStorage.getItem(SCHOOL_KEY) : null;
+    return v ? Number(v) : undefined;
+  });
+  const choose = (v: number | null) => {
+    setPicked(v);
+    if (v == null) sessionStorage.removeItem(SCHOOL_KEY); else sessionStorage.setItem(SCHOOL_KEY, String(v));
+  };
+  let salonId: number | null | undefined;
+  if (!admin) salonId = user?.salonId ?? null;
+  else if (picked !== undefined && (!salons.data || schools.some((s) => s.salonId === picked))) salonId = picked;
+  else if (salons.data) salonId = schools.find((s) => s.salonId === user?.salonId)?.salonId ?? schools[0]?.salonId ?? null;
+  else salonId = salons.isError ? user?.salonId ?? null : undefined;
+  const picker = admin ? (
+    <SalonPicker salons={schools} value={salonId ?? null} onChange={choose} loading={salons.isLoading} label="School" />
+  ) : null;
+  return { admin, salonId, picker, salons: schools, noSchools: admin && !!salons.data && schools.length === 0 };
+}
+
 export function SalonPicker({
-  salons, value, onChange, allowAll, loading,
-}: { salons: SalonRow[]; value: number | null; onChange: (v: number | null) => void; allowAll?: boolean; loading?: boolean }) {
+  salons, value, onChange, allowAll, loading, label = 'Salon',
+}: { salons: SalonRow[]; value: number | null; onChange: (v: number | null) => void; allowAll?: boolean; loading?: boolean; label?: string }) {
+  const word = label.toLowerCase();
   return (
     <div className="mgr-picker">
-      <label htmlFor="mgr-salon" className="label">Salon</label>
+      <label htmlFor="mgr-salon" className="label">{label}</label>
       <select id="mgr-salon" className="select" value={value ?? ''} disabled={loading}
         onChange={(e) => onChange(e.target.value === '' ? null : Number(e.target.value))}>
-        {allowAll && <option value="">All salons</option>}
-        {!allowAll && value == null && <option value="">{loading ? 'Loading salons…' : 'Choose a salon'}</option>}
+        {allowAll && <option value="">All {word}s</option>}
+        {!allowAll && value == null && <option value="">{loading ? `Loading ${word}s…` : `Choose a ${word}`}</option>}
         {salons.map((s) => (
           <option key={s.salonId} value={s.salonId}>{s.name}</option>
         ))}

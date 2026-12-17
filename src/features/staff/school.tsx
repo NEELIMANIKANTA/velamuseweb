@@ -7,7 +7,10 @@ import { useMutation, useQuery, useQueryClient, type QueryKey } from '@tanstack/
 import {
   ArrowDown, ArrowLeft, ArrowUp, Check, Clock, Download, Flag, LogIn, LogOut, Pencil, Plus, Settings2, Sparkles, Trash2, Users, X,
 } from 'lucide-react';
-import { API_ROOT, api, errorText, tokenStore } from '@/lib/api';
+import { api, errorText } from '@/lib/api';
+import { downloadFile } from '@/lib/download';
+import { useAuth } from '@/lib/auth';
+import { useSchoolChoice } from '../manager/shared';
 import { Avatar, Banner, Card, Chips, Confirm, Empty, Field, Load, Modal, PageHeader, Pill, Section, Stat, useToast, type Tone } from '@/components/ui';
 import { monthDay } from './shared';
 import { EnrolmentCard, type Enrolment } from './students';
@@ -37,7 +40,7 @@ export interface AttEntry {
   canDelete: boolean;
 }
 
-interface Hours {
+export interface Hours {
   requiredHours: number;
   confirmedHours: number;
   transferHours: number;
@@ -57,7 +60,7 @@ interface Hours {
 
 interface Stage { id: number; name: string; description: string | null; hoursTarget: number | null; state?: 'DONE' | 'CURRENT' | 'NEXT' }
 
-interface Roadmap {
+export interface Roadmap {
   stages: Stage[];
   currentStageId: number | null;
   currentStage: string | null;
@@ -82,7 +85,7 @@ interface Settings {
   updatedByName: string | null;
 }
 
-interface StudentPage {
+export interface StudentPage {
   student: { userId: number; fullName: string; email: string };
   today: string;
   settings: Settings;
@@ -158,7 +161,7 @@ function HoursBar({ h }: { h: Hours }) {
 
 // ------------------------------------------------------------------ shared pieces
 
-function HoursStats({ h }: { h: Hours }) {
+export function HoursStats({ h }: { h: Hours }) {
   return (
     <div className="stack">
       <div className="grid-4">
@@ -178,7 +181,7 @@ function HoursStats({ h }: { h: Hours }) {
   );
 }
 
-function RoadmapView({ r, onMove, busy }: { r: Roadmap; onMove?: (stageId: number) => void; busy?: boolean }) {
+export function RoadmapView({ r, onMove, busy }: { r: Roadmap; onMove?: (stageId: number) => void; busy?: boolean }) {
   return (
     <div className="stack">
       <ol className="sch-roadmap" aria-label="Learning roadmap">
@@ -450,25 +453,10 @@ function RejectModal({ entry, onClose, onDone }: { entry: AttEntry | null; onClo
 // ------------------------------------------------------------------ staff: overview
 
 async function download(kind: string, q: string) {
-  const res = await fetch(`${API_ROOT}/school/export/${kind}${q}`, { headers: { Authorization: `Bearer ${tokenStore.get() ?? ''}` } });
-  if (!res.ok) {
-    let msg = `Export failed (${res.status})`;
-    try { msg = (await res.json()).message ?? msg; } catch { /* not JSON */ }
-    throw new Error(msg);
-  }
-  const blob = await res.blob();
-  const name = /filename="([^"]+)"/.exec(res.headers.get('Content-Disposition') ?? '')?.[1] ?? `vela-${kind}.csv`;
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = name;
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 2000);
+  return downloadFile(`/school/export/${kind}${q}`, `vela-${kind}.csv`);
 }
 
-function ExportModal({ open, onClose, classId, today }: { open: boolean; onClose: () => void; classId: string; today: string }) {
+function ExportModal({ open, onClose, classId, today, salonId }: { open: boolean; onClose: () => void; classId: string; today: string; salonId?: number | null }) {
   const toast = useToast();
   const [kind, setKind] = useState<'students' | 'attendance' | 'services'>('students');
   const monthAgo = new Date(new Date(`${today}T12:00:00`).getTime() - 29 * 86400000).toISOString().slice(0, 10);
@@ -480,6 +468,7 @@ function ExportModal({ open, onClose, classId, today }: { open: boolean; onClose
     try {
       const p = new URLSearchParams();
       if (classId !== 'all') p.set('classId', classId);
+      if (salonId != null) p.set('salonId', String(salonId));
       if (kind !== 'students') { p.set('from', from); p.set('to', to); }
       await download(kind, p.toString() ? `?${p}` : '');
       toast('Downloaded. Open it in Excel or Google Sheets.');
@@ -516,21 +505,34 @@ function ExportModal({ open, onClose, classId, today }: { open: boolean; onClose
   );
 }
 
+/** "?salonId=3" for the admin's chosen school, "" for everyone else. */
+const schoolParam = (admin: boolean, salonId: number | null | undefined, more?: URLSearchParams) => {
+  const p = new URLSearchParams(more);
+  if (admin && salonId != null) p.set('salonId', String(salonId));
+  const t = p.toString();
+  return t ? `?${t}` : '';
+};
+
 export function StaffAttendance() {
   const qc = useQueryClient();
   const toast = useToast();
   const navigate = useNavigate();
+  const { user } = useAuth();
+  const { admin, salonId, picker } = useSchoolChoice(user);
+  const pick = admin ? salonId : undefined;
   const [cls, setCls] = useState('all');
   const [exporting, setExporting] = useState(false);
   const [rejecting, setRejecting] = useState<AttEntry | null>(null);
+  useEffect(() => { setCls('all'); }, [salonId]);
   const q = useQuery({
-    queryKey: ['school', 'overview', cls],
-    queryFn: () => api.get<Overview>(`/school/overview${cls === 'all' ? '' : `?classId=${cls}`}`),
+    queryKey: ['school', 'overview', salonId ?? 'mine', cls],
+    queryFn: () => api.get<Overview>(`/school/overview${schoolParam(admin, salonId, cls === 'all' ? undefined : new URLSearchParams({ classId: cls }))}`),
+    enabled: !admin || salonId != null,
   });
   const canConfirm = !!q.data?.canConfirm;
   const pending = useQuery({
-    queryKey: ['school', 'pending'],
-    queryFn: () => api.get<AttEntry[]>('/school/attendance/pending'),
+    queryKey: ['school', 'pending', salonId ?? 'mine'],
+    queryFn: () => api.get<AttEntry[]>(`/school/attendance/pending${schoolParam(admin, salonId)}`),
     enabled: canConfirm,
   });
   const refresh = () => { qc.invalidateQueries({ queryKey: ['school'] }); };
@@ -546,6 +548,7 @@ export function StaffAttendance() {
       <PageHeader eyebrow="Academy" title="Attendance & hours"
         sub="Confirm hours, see each student's hours left and projected graduation, their roadmap stage and what they should practise."
         actions={<div className="row" style={{ gap: 8 }}>
+          {picker}
           {q.data?.canSettings && <Link to="/app/attendance/rules" className="btn btn-ghost btn-sm"><Settings2 size={16} /> School rules</Link>}
           <button className="btn btn-ghost btn-sm" onClick={() => setExporting(true)} disabled={!q.data}><Download size={16} /> Export</button>
         </div>} />
@@ -645,7 +648,7 @@ export function StaffAttendance() {
         </Load>
       </div>
       <RejectModal entry={rejecting} onClose={() => setRejecting(null)} onDone={refresh} />
-      {q.data && <ExportModal open={exporting} onClose={() => setExporting(false)} classId={cls} today={q.data.today} />}
+      {q.data && <ExportModal open={exporting} onClose={() => setExporting(false)} classId={cls} today={q.data.today} salonId={pick} />}
     </>
   );
 }
@@ -756,20 +759,24 @@ interface SettingsPage { settings: Settings; stages: Stage[]; canChange: boolean
 export function SchoolRules() {
   const qc = useQueryClient();
   const toast = useToast();
-  const q = useQuery({ queryKey: ['school', 'settings'], queryFn: () => api.get<SettingsPage>('/school/settings') });
+  const { user } = useAuth();
+  const { admin, salonId, picker } = useSchoolChoice(user);
+  const sp = schoolParam(admin, salonId);
+  const key = ['school', 'settings', salonId ?? 'mine'];
+  const q = useQuery({ queryKey: key, queryFn: () => api.get<SettingsPage>(`/school/settings${sp}`), enabled: !admin || salonId != null });
   const [s, setS] = useState<Settings | null>(null);
   const [stages, setStages] = useState<Stage[]>([]);
   useEffect(() => {
     if (q.data) { setS(q.data.settings); setStages(q.data.stages); }
   }, [q.data]);
   const saveRules = useMutation({
-    mutationFn: () => api.put<SettingsPage>('/school/settings', s),
-    onSuccess: (d) => { qc.setQueryData(['school', 'settings'], d); qc.invalidateQueries({ queryKey: ['school'] }); toast('School rules saved'); },
+    mutationFn: () => api.put<SettingsPage>(`/school/settings${sp}`, s),
+    onSuccess: (d) => { qc.setQueryData(key, d); qc.invalidateQueries({ queryKey: ['school'] }); toast('School rules saved'); },
     onError: (e) => toast(errorText(e), true),
   });
   const saveRoadmap = useMutation({
-    mutationFn: () => api.put<SettingsPage>('/school/roadmap', { stages: stages.map((x) => ({ id: x.id > 0 ? x.id : null, name: x.name, description: x.description, hoursTarget: x.hoursTarget })) }),
-    onSuccess: (d) => { qc.setQueryData(['school', 'settings'], d); qc.invalidateQueries({ queryKey: ['school'] }); toast('Roadmap saved'); },
+    mutationFn: () => api.put<SettingsPage>(`/school/roadmap${sp}`, { stages: stages.map((x) => ({ id: x.id > 0 ? x.id : null, name: x.name, description: x.description, hoursTarget: x.hoursTarget })) }),
+    onSuccess: (d) => { qc.setQueryData(key, d); qc.invalidateQueries({ queryKey: ['school'] }); toast('Roadmap saved'); },
     onError: (e) => toast(errorText(e), true),
   });
   const num = (v: string) => (v === '' ? 0 : Number(v));
@@ -783,7 +790,8 @@ export function SchoolRules() {
     <>
       <Link to="/app/attendance" className="btn btn-text btn-sm" style={{ paddingLeft: 0 }}><ArrowLeft size={16} /> Attendance & hours</Link>
       <PageHeader eyebrow="School" title="School rules"
-        sub="Required hours differ by state. Set yours, how hours count, the daily limit, and the stages of your learning roadmap." />
+        sub="Required hours differ by state. Set yours, how hours count, the daily limit, and the stages of your learning roadmap."
+        actions={picker} />
       <Load q={q}>
         {(d) => !s ? null : (
           <div className="stack-lg">

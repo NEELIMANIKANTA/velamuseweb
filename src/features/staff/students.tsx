@@ -4,16 +4,16 @@
 import { useEffect, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { FileSpreadsheet, GraduationCap, UserCog, History, Mail, PauseCircle, PlayCircle, QrCode, RotateCcw, Search, UserMinus, UserPlus, Users } from 'lucide-react';
+import { Download, FileSpreadsheet, GraduationCap, UserCog, History, Mail, PauseCircle, PlayCircle, QrCode, RotateCcw, Search, UserMinus, UserPlus, Users } from 'lucide-react';
 import { api, errorText } from '@/lib/api';
-import { useAccess } from '@/lib/access';
 import { useAuth } from '@/lib/auth';
 import { longDate } from '@/lib/format';
 import { Avatar, Banner, Card, Chips, Empty, Field, Load, Modal, PageHeader, Pill, Section, Spinner, useToast, type Tone } from '@/components/ui';
 import { AddStudentModal, ImportStudentsModal, ShareLink, SignUps, useJoinLink } from './addStudents';
 import { AssignModal, MoveModal, useAssignOptions, type AssignPerson } from './assignStudents';
 import { useMentorWords } from '@/lib/features';
-import { teamPath, useSalonChoice } from '../manager/shared';
+import { useSchoolChoice } from '../manager/shared';
+import { downloadFile } from '@/lib/download';
 
 // ------------------------------------------------------------------ types
 
@@ -75,6 +75,7 @@ interface StudentRow {
   doneHours: number;
   requiredHours: number;
   percent: number;
+  projected: string | null;
 }
 
 interface StudentList {
@@ -88,6 +89,8 @@ interface StudentList {
   mentorLeft: number;
   canAssignMentors: boolean;
   canAssignClasses: boolean;
+  programmes: string[];
+  signupsWaiting: number;
 }
 
 export const STATUS_TONE: Record<EnrolmentStatus, Tone> = {
@@ -102,14 +105,17 @@ const hrs = (n: number) => `${Math.round(n * 10) / 10} h`;
 
 // ------------------------------------------------------------------ the Students page
 
-type Tab = 'CURRENT' | 'ON_HOLD' | 'PAST' | 'SIGNUPS';
+type Tab = 'ACTIVE' | 'SIGNUPS' | 'ON_HOLD' | 'PAST';
 type PastFilter = 'PAST' | 'COMPLETED' | 'WITHDRAWN';
 
 export function Students() {
   const { user } = useAuth();
   const navigate = useNavigate();
-  const { admin, salonId, picker } = useSalonChoice(user);
-  const [tab, setTab] = useState<Tab>('CURRENT');
+  const { admin, salonId, picker } = useSchoolChoice(user);
+  const [tab, setTabState] = useState<Tab>(() => {
+    const t = new URLSearchParams(window.location.search).get('tab');
+    return t === 'waiting' ? 'SIGNUPS' : t === 'past' ? 'PAST' : t === 'on-hold' ? 'ON_HOLD' : 'ACTIVE';
+  });
   const [past, setPast] = useState<PastFilter>('PAST');
   const [text, setText] = useState('');
   const [search, setSearch] = useState('');
@@ -118,7 +124,14 @@ export function Students() {
   const [params, setParams] = useSearchParams();
   const mentorFilter = params.get('mentor') ?? '';
   const classFilter = params.get('class') ?? '';
-  const setFilter = (key: 'mentor' | 'class', v: string) => {
+  const setTab = (t: Tab) => {
+    setTabState(t);
+    if (params.has('tab')) { const n = new URLSearchParams(params); n.delete('tab'); setParams(n, { replace: true }); }
+  };
+  const programmeFilter = params.get('programme') ?? '';
+  const monthFilter = params.get('month') ?? '';
+  const filtered = !!(mentorFilter || classFilter || programmeFilter || monthFilter);
+  const setFilter = (key: 'mentor' | 'class' | 'programme' | 'month', v: string) => {
     const n = new URLSearchParams(params);
     if (v) n.set(key, v); else n.delete(key);
     setParams(n, { replace: true });
@@ -131,17 +144,33 @@ export function Students() {
     const t = window.setTimeout(() => setSearch(text.trim()), 300);
     return () => window.clearTimeout(t);
   }, [text]);
-  const status = tab === 'PAST' ? past : tab === 'SIGNUPS' ? 'CURRENT' : tab;
+  const status = tab === 'PAST' ? past : tab === 'SIGNUPS' ? 'ACTIVE' : tab;
+  const listParams = () => {
+    const p = new URLSearchParams({ status });
+    if (admin && salonId != null) p.set('salonId', String(salonId));
+    if (search) p.set('q', search);
+    if (mentorFilter) p.set('mentor', mentorFilter);
+    if (classFilter) p.set('classId', classFilter);
+    if (programmeFilter) p.set('programme', programmeFilter);
+    if (monthFilter) p.set('startMonth', monthFilter);
+    return p;
+  };
+  const toast = useToast();
+  const [exporting, setExporting] = useState(false);
+  const exportList = async () => {
+    setExporting(true);
+    try {
+      await downloadFile(`/school/students/export?${listParams()}`, 'vela-students.xlsx');
+      toast('Downloaded. Open it in Excel or Google Sheets.');
+    } catch (e) {
+      toast(errorText(e), true);
+    } finally {
+      setExporting(false);
+    }
+  };
   const q = useQuery({
-    queryKey: ['school', 'students', salonId ?? 'mine', status, search, mentorFilter, classFilter],
-    queryFn: () => {
-      const p = new URLSearchParams({ status });
-      if (admin && salonId != null) p.set('salonId', String(salonId));
-      if (search) p.set('q', search);
-      if (mentorFilter) p.set('mentor', mentorFilter);
-      if (classFilter) p.set('classId', classFilter);
-      return api.get<StudentList>(`/school/students?${p}`);
-    },
+    queryKey: ['school', 'students', salonId ?? 'mine', status, search, mentorFilter, classFilter, programmeFilter, monthFilter],
+    queryFn: () => api.get<StudentList>(`/school/students?${listParams()}`),
     enabled: !admin || salonId !== undefined,
     placeholderData: (prev) => prev,
   });
@@ -149,11 +178,10 @@ export function Students() {
   const manage = !!q.data?.canChange;
   const pick = admin ? salonId : undefined;
   const joinLink = useJoinLink(pick, manage);
-  const waiting = joinLink.data?.pending ?? 0;
+  const waiting = joinLink.data?.pending ?? q.data?.signupsWaiting ?? 0;
   const finish = q.data?.finishWord ?? 'Completed';
-  // People who manage the team open the full person page; everyone else opens the student's hours.
-  const access = useAccess();
-  const open = (id: number) => navigate(admin || access.can('TEAM_MANAGE') ? `${teamPath(user)}/${id}` : `/app/attendance/${id}`);
+  // Everyone opens the student's own page, with everything about them.
+  const open = (id: number) => navigate(`/app/students/${id}`);
   const w = useMentorWords(pick ?? user?.salonId);
   const canAssign = !!q.data && (q.data.canAssignMentors || q.data.canAssignClasses);
   const opts = useAssignOptions(pick, canAssign);
@@ -186,10 +214,10 @@ export function Students() {
         <div className="row wrap" style={{ gap: 10, justifyContent: 'space-between' }}>
           <Chips label="Students" value={tab} onChange={setTab}
             options={[
-              { value: 'CURRENT', label: `Current${c ? ` (${c.CURRENT})` : ''}` },
+              { value: 'ACTIVE', label: `Active${c ? ` (${c.ACTIVE})` : ''}` },
+              ...(manage ? [{ value: 'SIGNUPS' as Tab, label: <span className="row" style={{ gap: 6 }}><QrCode size={15} aria-hidden="true" /> Waiting approval ({waiting + (c?.WAITING ?? 0)})</span> }] : []),
               { value: 'ON_HOLD', label: `On hold${c ? ` (${c.ON_HOLD})` : ''}` },
               { value: 'PAST', label: `Past students${c ? ` (${c.PAST})` : ''}` },
-              ...(manage ? [{ value: 'SIGNUPS' as Tab, label: <span className="row" style={{ gap: 6 }}><QrCode size={15} aria-hidden="true" /> Sign-ups{waiting ? ` (${waiting})` : ''}</span> }] : []),
             ]} />
           {tab !== 'SIGNUPS' && <div role="search" style={{ position: 'relative', minWidth: 260 }}>
             <Search size={18} aria-hidden="true" style={{ position: 'absolute', left: 14, top: 14, color: 'var(--soft)' }} />
@@ -202,7 +230,7 @@ export function Students() {
             <span className="grow">
               {q.data.mentorLeft} student{q.data.mentorLeft === 1 ? ' needs' : 's need'} a new {w.mentor}: their {w.mentor} no longer teaches here.
             </span>
-            <button className="btn btn-sm btn-primary" onClick={() => { setTab('CURRENT'); setFilter('mentor', 'LEFT'); }}>Show them</button>
+            <button className="btn btn-sm btn-primary" onClick={() => { setTab('ACTIVE'); setFilter('mentor', 'LEFT'); }}>Show them</button>
           </Banner>
         )}
         {tab !== 'SIGNUPS' && mentorFilter === 'LEFT' && (opts.data?.left.length ?? 0) > 0 && (
@@ -213,14 +241,32 @@ export function Students() {
             ))}
           </Banner>
         )}
-        {tab !== 'SIGNUPS' && opts.data && (
+        {tab !== 'SIGNUPS' && q.data && (
           <div className="row wrap" style={{ gap: 10 }}>
+            {(q.data.programmes.length > 0 || programmeFilter) && (
+              <label className="row small" style={{ gap: 8 }}>
+                <span className="muted">{q.data.programmeWord}</span>
+                <select className="input" style={{ width: 'auto', minWidth: 170 }} aria-label={`Filter by ${q.data.programmeWord.toLowerCase()}`} value={programmeFilter}
+                  onChange={(e) => setFilter('programme', e.target.value)}>
+                  <option value="">All</option>
+                  {q.data.programmes.map((p) => <option key={p} value={p}>{p}</option>)}
+                  {programmeFilter && programmeFilter !== 'NONE' && !q.data.programmes.some((p) => p.toLowerCase() === programmeFilter.toLowerCase()) && <option value={programmeFilter}>{programmeFilter}</option>}
+                  <option value="NONE">No {q.data.programmeWord.toLowerCase()}</option>
+                </select>
+              </label>
+            )}
+            <label className="row small" style={{ gap: 8 }}>
+              <span className="muted">Started in</span>
+              <input className="input" type="month" style={{ width: 'auto' }} aria-label="Filter by start month" value={monthFilter}
+                onChange={(e) => setFilter('month', e.target.value)} />
+            </label>
+            {opts.data && <>
             <label className="row small" style={{ gap: 8 }}>
               <span className="muted">{w.Mentor}</span>
               <select className="input" style={{ width: 'auto', minWidth: 190 }} aria-label={`Filter by ${w.mentor}`} value={mentorFilter}
                 onChange={(e) => setFilter('mentor', e.target.value)}>
                 <option value="">Everyone</option>
-                <option value="NONE">No {w.mentor}{q.data && mentorFilter === '' && tab === 'CURRENT' ? ` (${q.data.needsMentor})` : ''}</option>
+                <option value="NONE">No {w.mentor}{q.data && mentorFilter === '' && tab === 'ACTIVE' ? ` (${q.data.needsMentor})` : ''}</option>
                 {(opts.data.left.length > 0 || mentorFilter === 'LEFT') && <option value="LEFT">{w.Mentor} left</option>}
                 {opts.data.instructors.map((i) => <option key={i.userId} value={i.userId}>{i.fullName} ({i.students})</option>)}
               </select>
@@ -235,11 +281,16 @@ export function Students() {
                 </select>
               </label>
             )}
-            {(mentorFilter || classFilter) && (
-              <button className="btn btn-text btn-sm" onClick={() => { const n = new URLSearchParams(params); n.delete('mentor'); n.delete('class'); setParams(n, { replace: true }); }}>
+            </>}
+            {filtered && (
+              <button className="btn btn-text btn-sm" onClick={() => { const n = new URLSearchParams(params); ['mentor', 'class', 'programme', 'month'].forEach((k) => n.delete(k)); setParams(n, { replace: true }); }}>
                 Clear filters
               </button>
             )}
+            <span className="grow" />
+            <button className="btn btn-ghost btn-sm" disabled={exporting || q.data.students.length === 0} onClick={exportList}>
+              <Download size={16} /> {exporting ? 'Exporting…' : 'Export to Excel'}
+            </button>
           </div>
         )}
         {canAssign && picked.length > 0 && tab !== 'SIGNUPS' && (
@@ -263,10 +314,10 @@ export function Students() {
         <Load q={q}>
           {(d) => d.students.length === 0 ? (
             <Empty icon={tab === 'PAST' ? <GraduationCap size={40} /> : <Users size={40} />}
-              title={search || mentorFilter || classFilter ? 'No students match' : tab === 'PAST' ? 'No past students yet' : tab === 'ON_HOLD' ? 'No one is on hold' : 'No students yet'}
+              title={search || filtered ? 'No students match' : tab === 'PAST' ? 'No past students yet' : tab === 'ON_HOLD' ? 'No one is on hold' : 'No students yet'}
               message={tab === 'PAST' ? `Students you mark ${finish.toLowerCase()} or withdraw appear here, with all their hours and records.`
-                : tab === 'CURRENT' && !search && manage ? 'Add students one by one, from a CSV or Excel file, or share your registration link.' : undefined}
-              action={tab === 'CURRENT' && !search && manage ? <button className="btn btn-primary" onClick={() => setAdding(true)}><UserPlus size={16} /> Add student</button> : undefined} />
+                : tab === 'ACTIVE' && !search && !filtered && manage ? 'Add students one by one, from a CSV or Excel file, or share your registration link.' : undefined}
+              action={tab === 'ACTIVE' && !search && !filtered && manage ? <button className="btn btn-primary" onClick={() => setAdding(true)}><UserPlus size={16} /> Add student</button> : undefined} />
           ) : (
             <div className="table-wrap">
               <table className="table">

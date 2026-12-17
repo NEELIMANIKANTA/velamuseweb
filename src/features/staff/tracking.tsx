@@ -1,11 +1,13 @@
 // Student tracking: the instructor's assignment tracker, one student's progress, practical services
 // (mannequin, mock or real client) with goals and skill grades, and the student's own "My services".
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient, type QueryKey } from '@tanstack/react-query';
 import { ArrowLeft, Check, ClipboardList, GalleryVerticalEnd, Pencil, Plus, Scissors, Trash2, Users } from 'lucide-react';
 import { api, errorText } from '@/lib/api';
 import { useAccess } from '@/lib/access';
+import { useAuth } from '@/lib/auth';
+import { useSchoolChoice } from '../manager/shared';
 import {
   Avatar, Card, Chips, Confirm, Empty, Field, Load, Modal, PageHeader, Pill, Section, Segmented, Stat, useToast, type Tone,
 } from '@/components/ui';
@@ -140,16 +142,26 @@ export function GoalBar({ value, label }: { value: number | null; label?: string
 export function StaffTracker() {
   const access = useAccess();
   const navigate = useNavigate();
+  const { user } = useAuth();
+  const { admin, salonId, picker } = useSchoolChoice(user);
   const [cls, setCls] = useState<string>('all');
+  useEffect(() => { setCls('all'); }, [salonId]);
   const q = useQuery({
-    queryKey: ['staff', 'tracker', cls],
-    queryFn: () => api.get<Tracker>(`/academy/tracker${cls === 'all' ? '' : `?classId=${cls}`}`),
+    queryKey: ['staff', 'tracker', salonId ?? 'mine', cls],
+    queryFn: () => {
+      const p = new URLSearchParams();
+      if (admin && salonId != null) p.set('salonId', String(salonId));
+      if (cls !== 'all') p.set('classId', cls);
+      return api.get<Tracker>(`/academy/tracker${p.toString() ? `?${p}` : ''}`);
+    },
+    enabled: !admin || salonId != null,
   });
   const canRecord = access.can('PRACTICE_GRADE');
   return (
     <>
       <PageHeader eyebrow="Academy" title="Student tracker"
-        sub="Assignments, practice and practical services for each student. Open a student to see details or record services." />
+        sub="Assignments, practice and practical services for each student. Open a student to see details or record services."
+        actions={picker} />
       <div className="stack-lg">
         {q.data && q.data.classes.length > 0 && (
           <Chips label="Class" value={cls} onChange={setCls}
