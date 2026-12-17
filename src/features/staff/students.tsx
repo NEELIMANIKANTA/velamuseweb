@@ -2,15 +2,17 @@
 // completed (or graduated) or withdrawn. Nothing is deleted: finishing or leaving keeps every hour and record,
 // lists the student under Past students, and can be undone with Restore.
 import { useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { FileSpreadsheet, GraduationCap, History, Mail, PauseCircle, PlayCircle, QrCode, RotateCcw, Search, UserMinus, UserPlus, Users } from 'lucide-react';
+import { FileSpreadsheet, GraduationCap, UserCog, History, Mail, PauseCircle, PlayCircle, QrCode, RotateCcw, Search, UserMinus, UserPlus, Users } from 'lucide-react';
 import { api, errorText } from '@/lib/api';
 import { useAccess } from '@/lib/access';
 import { useAuth } from '@/lib/auth';
 import { longDate } from '@/lib/format';
 import { Avatar, Banner, Card, Chips, Empty, Field, Load, Modal, PageHeader, Pill, Section, Spinner, useToast, type Tone } from '@/components/ui';
 import { AddStudentModal, ImportStudentsModal, ShareLink, SignUps, useJoinLink } from './addStudents';
+import { AssignModal, MoveModal, useAssignOptions, type AssignPerson } from './assignStudents';
+import { useMentorWords } from '@/lib/features';
 import { teamPath, useSalonChoice } from '../manager/shared';
 
 // ------------------------------------------------------------------ types
@@ -65,7 +67,11 @@ interface StudentRow {
   finishedOn: string | null;
   statusSince: string | null;
   statusReason: string | null;
+  mentorUserId: number | null;
   mentorName: string | null;
+  mentorLeft: boolean;
+  classIds: number[];
+  classes: string[];
   doneHours: number;
   requiredHours: number;
   percent: number;
@@ -78,6 +84,10 @@ interface StudentList {
   counts: Record<string, number>;
   students: StudentRow[];
   canChange: boolean;
+  needsMentor: number;
+  mentorLeft: number;
+  canAssignMentors: boolean;
+  canAssignClasses: boolean;
 }
 
 export const STATUS_TONE: Record<EnrolmentStatus, Tone> = {
@@ -105,17 +115,31 @@ export function Students() {
   const [search, setSearch] = useState('');
   const [adding, setAdding] = useState(false);
   const [importing, setImporting] = useState(false);
+  const [params, setParams] = useSearchParams();
+  const mentorFilter = params.get('mentor') ?? '';
+  const classFilter = params.get('class') ?? '';
+  const setFilter = (key: 'mentor' | 'class', v: string) => {
+    const n = new URLSearchParams(params);
+    if (v) n.set(key, v); else n.delete(key);
+    setParams(n, { replace: true });
+    setPicked([]);
+  };
+  const [picked, setPicked] = useState<number[]>([]);
+  const [assigning, setAssigning] = useState(false);
+  const [moving, setMoving] = useState<AssignPerson | null>(null);
   useEffect(() => {
     const t = window.setTimeout(() => setSearch(text.trim()), 300);
     return () => window.clearTimeout(t);
   }, [text]);
   const status = tab === 'PAST' ? past : tab === 'SIGNUPS' ? 'CURRENT' : tab;
   const q = useQuery({
-    queryKey: ['school', 'students', salonId ?? 'mine', status, search],
+    queryKey: ['school', 'students', salonId ?? 'mine', status, search, mentorFilter, classFilter],
     queryFn: () => {
       const p = new URLSearchParams({ status });
       if (admin && salonId != null) p.set('salonId', String(salonId));
       if (search) p.set('q', search);
+      if (mentorFilter) p.set('mentor', mentorFilter);
+      if (classFilter) p.set('classId', classFilter);
       return api.get<StudentList>(`/school/students?${p}`);
     },
     enabled: !admin || salonId !== undefined,
@@ -130,6 +154,14 @@ export function Students() {
   // People who manage the team open the full person page; everyone else opens the student's hours.
   const access = useAccess();
   const open = (id: number) => navigate(admin || access.can('TEAM_MANAGE') ? `${teamPath(user)}/${id}` : `/app/attendance/${id}`);
+  const w = useMentorWords(pick ?? user?.salonId);
+  const canAssign = !!q.data && (q.data.canAssignMentors || q.data.canAssignClasses);
+  const opts = useAssignOptions(pick, canAssign);
+  const rows = q.data?.students ?? [];
+  const pickedRows = rows.filter((s) => picked.includes(s.userId));
+  const allPicked = rows.length > 0 && rows.every((s) => picked.includes(s.userId));
+  const toggle = (id: number) => setPicked((l) => (l.includes(id) ? l.filter((x) => x !== id) : [...l, id]));
+  useEffect(() => { setPicked([]); }, [tab, past, search, salonId]);
 
   return (
     <>
@@ -165,6 +197,60 @@ export function Students() {
               style={{ paddingLeft: 42 }} value={text} onChange={(e) => setText(e.target.value)} />
           </div>}
         </div>
+        {tab !== 'SIGNUPS' && q.data?.canAssignMentors && q.data.mentorLeft > 0 && mentorFilter !== 'LEFT' && (
+          <Banner tone="warn">
+            <span className="grow">
+              {q.data.mentorLeft} student{q.data.mentorLeft === 1 ? ' needs' : 's need'} a new {w.mentor}: their {w.mentor} no longer teaches here.
+            </span>
+            <button className="btn btn-sm btn-primary" onClick={() => { setTab('CURRENT'); setFilter('mentor', 'LEFT'); }}>Show them</button>
+          </Banner>
+        )}
+        {tab !== 'SIGNUPS' && mentorFilter === 'LEFT' && (opts.data?.left.length ?? 0) > 0 && (
+          <Banner tone="warn">
+            <span className="grow">Move all of a former {w.mentor}'s students at once, or pick students below and assign them.</span>
+            {opts.data!.left.map((l) => (
+              <button key={l.userId} className="btn btn-sm btn-ghost" onClick={() => setMoving(l)}>Move {l.fullName}'s {l.students} student{l.students === 1 ? '' : 's'}</button>
+            ))}
+          </Banner>
+        )}
+        {tab !== 'SIGNUPS' && opts.data && (
+          <div className="row wrap" style={{ gap: 10 }}>
+            <label className="row small" style={{ gap: 8 }}>
+              <span className="muted">{w.Mentor}</span>
+              <select className="input" style={{ width: 'auto', minWidth: 190 }} aria-label={`Filter by ${w.mentor}`} value={mentorFilter}
+                onChange={(e) => setFilter('mentor', e.target.value)}>
+                <option value="">Everyone</option>
+                <option value="NONE">No {w.mentor}{q.data && mentorFilter === '' && tab === 'CURRENT' ? ` (${q.data.needsMentor})` : ''}</option>
+                {(opts.data.left.length > 0 || mentorFilter === 'LEFT') && <option value="LEFT">{w.Mentor} left</option>}
+                {opts.data.instructors.map((i) => <option key={i.userId} value={i.userId}>{i.fullName} ({i.students})</option>)}
+              </select>
+            </label>
+            {opts.data.classes.length > 0 && (
+              <label className="row small" style={{ gap: 8 }}>
+                <span className="muted">Class</span>
+                <select className="input" style={{ width: 'auto', minWidth: 170 }} aria-label="Filter by class" value={classFilter}
+                  onChange={(e) => setFilter('class', e.target.value)}>
+                  <option value="">All classes</option>
+                  {opts.data.classes.map((c) => <option key={c.id} value={c.id}>{c.name} ({c.students})</option>)}
+                </select>
+              </label>
+            )}
+            {(mentorFilter || classFilter) && (
+              <button className="btn btn-text btn-sm" onClick={() => { const n = new URLSearchParams(params); n.delete('mentor'); n.delete('class'); setParams(n, { replace: true }); }}>
+                Clear filters
+              </button>
+            )}
+          </div>
+        )}
+        {canAssign && picked.length > 0 && tab !== 'SIGNUPS' && (
+          <div className="banner info" role="region" aria-label="Selected students" style={{ position: 'sticky', top: 72, zIndex: 5 }}>
+            <span className="grow bold small">{picked.length} selected</span>
+            <button className="btn btn-sm btn-primary" onClick={() => setAssigning(true)}><UserCog size={16} /> Assign</button>
+            <button className="btn btn-sm btn-ghost" onClick={() => setPicked([])}>Clear</button>
+          </div>
+        )}
+        <AssignModal open={assigning} onClose={() => setAssigning(false)} students={pickedRows} salonId={pick} onDone={() => setPicked([])} />
+        <MoveModal open={!!moving} onClose={() => setMoving(null)} from={moving} salonId={pick} />
         {tab === 'SIGNUPS' ? <SignUps salonId={pick} /> : <>
         {tab === 'PAST' && (
           <Chips label="Past students" value={past} onChange={setPast}
@@ -177,7 +263,7 @@ export function Students() {
         <Load q={q}>
           {(d) => d.students.length === 0 ? (
             <Empty icon={tab === 'PAST' ? <GraduationCap size={40} /> : <Users size={40} />}
-              title={search ? 'No students match' : tab === 'PAST' ? 'No past students yet' : tab === 'ON_HOLD' ? 'No one is on hold' : 'No students yet'}
+              title={search || mentorFilter || classFilter ? 'No students match' : tab === 'PAST' ? 'No past students yet' : tab === 'ON_HOLD' ? 'No one is on hold' : 'No students yet'}
               message={tab === 'PAST' ? `Students you mark ${finish.toLowerCase()} or withdraw appear here, with all their hours and records.`
                 : tab === 'CURRENT' && !search && manage ? 'Add students one by one, from a CSV or Excel file, or share your registration link.' : undefined}
               action={tab === 'CURRENT' && !search && manage ? <button className="btn btn-primary" onClick={() => setAdding(true)}><UserPlus size={16} /> Add student</button> : undefined} />
@@ -186,18 +272,29 @@ export function Students() {
               <table className="table">
                 <thead>
                   <tr>
+                    {canAssign && (
+                      <th style={{ width: 36 }}>
+                        <input type="checkbox" aria-label="Select all students shown" checked={allPicked}
+                          onChange={() => setPicked(allPicked ? [] : rows.map((s) => s.userId))} />
+                      </th>
+                    )}
                     <th>Student</th>
                     <th>{d.programmeWord}</th>
                     <th>Status</th>
                     <th>Started</th>
                     <th>{tab === 'PAST' ? 'Finished' : 'Since'}</th>
-                    <th>Mentor</th>
+                    <th>{w.Mentor} and classes</th>
                     <th>Hours</th>
                   </tr>
                 </thead>
                 <tbody>
                   {d.students.map((s) => (
-                    <tr key={s.userId} className="clickable" onClick={() => open(s.userId)}>
+                    <tr key={s.userId} className="clickable" onClick={() => open(s.userId)} aria-selected={picked.includes(s.userId) || undefined}>
+                      {canAssign && (
+                        <td onClick={(e) => e.stopPropagation()}>
+                          <input type="checkbox" aria-label={`Select ${s.fullName}`} checked={picked.includes(s.userId)} onChange={() => toggle(s.userId)} />
+                        </td>
+                      )}
                       <td>
                         <span className="row" style={{ gap: 10 }}>
                           <Avatar name={s.fullName} url={s.avatarUrl} size={32} />
@@ -214,7 +311,10 @@ export function Students() {
                       </td>
                       <td className="small">{s.startDate ? longDate(s.startDate) : <span className="muted">–</span>}</td>
                       <td className="small">{tab === 'PAST' ? longDate(s.finishedOn) : s.statusSince ? longDate(s.statusSince) : '–'}</td>
-                      <td className="small">{s.mentorName ?? <span className="muted">None</span>}</td>
+                      <td className="small">
+                        {s.mentorLeft ? <Pill tone="warn">{s.mentorName} left</Pill> : s.mentorName ?? <span className="muted">None</span>}
+                        {s.classes.length > 0 && <span className="tiny muted" style={{ display: 'block' }}>{s.classes.join(', ')}</span>}
+                      </td>
                       <td className="small num" style={{ whiteSpace: 'nowrap' }}>{hrs(s.doneHours)} of {s.requiredHours} h</td>
                     </tr>
                   ))}
