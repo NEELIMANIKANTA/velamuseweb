@@ -12,6 +12,7 @@ import {
   Avatar, Card, Chips, Confirm, Empty, Field, Load, Modal, PageHeader, Pill, Section, Segmented, Stat, useToast, type Tone,
 } from '@/components/ui';
 import { monthDay } from './shared';
+import { usePlacementChoices } from './placements';
 
 // ------------------------------------------------------------------ types
 
@@ -33,6 +34,9 @@ export interface ServiceEntry {
   confirmedByName: string | null;
   createdAt: string;
   canChange: boolean;
+  placementId?: number | null;
+  /** Done at a partner salon on placement (the salon confirms it). */
+  placeName?: string | null;
 }
 
 export interface ServiceRow {
@@ -430,14 +434,15 @@ function EntryRow({ e, showStudent, onConfirm, onEdit, onRemove }: {
           {showStudent && e.studentName ? `${e.studentName}: ` : ''}{e.quantity > 1 ? `${e.quantity} × ` : ''}{e.service}
         </p>
         <p className="tiny muted">
-          {[monthDay(e.performedOn), SETTING_LABEL[e.setting], sourceText(e),
+          {[monthDay(e.performedOn), SETTING_LABEL[e.setting], e.placeName ? `at ${e.placeName}` : '', sourceText(e),
             e.status === 'CONFIRMED' && e.confirmedByName && e.source === 'MANUAL' && e.confirmedByName !== e.addedByName ? `Confirmed by ${e.confirmedByName}` : '']
             .filter(Boolean).join(' · ')}
         </p>
         {e.note && <p className="tiny">{e.note}</p>}
       </div>
       <Pill tone={e.status === 'PENDING' ? 'warn' : 'ok'}>{e.status === 'PENDING' ? 'Waiting' : 'Counted'}</Pill>
-      {onConfirm && <button className="btn btn-primary btn-sm" onClick={onConfirm}><Check size={16} /> Confirm</button>}
+      {onConfirm && !(e.placeName && e.status === 'PENDING') && <button className="btn btn-primary btn-sm" onClick={onConfirm}><Check size={16} /> Confirm</button>}
+      {onConfirm && e.placeName && e.status === 'PENDING' && <span className="tiny muted">{e.placeName} confirms</span>}
       {onEdit && <button className="icon-btn" aria-label={`Edit ${e.service} on ${monthDay(e.performedOn)}`} onClick={onEdit}><Pencil size={16} /></button>}
       {onRemove && <button className="icon-btn" aria-label={`Remove ${e.service} on ${monthDay(e.performedOn)}`} onClick={onRemove}><Trash2 size={16} /></button>}
     </div>
@@ -463,16 +468,20 @@ function LogModal({ entry, studentId, names, today, staff, onClose, onSaved }: {
   const [date, setDate] = useState(entry?.performedOn ?? today);
   const [qty, setQty] = useState(String(entry?.quantity ?? 1));
   const [note, setNote] = useState(entry?.note ?? '');
+  // a student on placement can log a service done at the salon (the salon confirms it)
+  const placements = usePlacementChoices(!staff && !entry);
+  const [place, setPlace] = useState('');
   const service = choice === OTHER ? other.trim() : choice;
   const n = Number(qty);
   const valid = !!service && Number.isInteger(n) && n >= 1 && n <= 50 && !!date && date <= today;
   const save = useMutation({
     mutationFn: () => {
-      const body = { studentId, service, setting, performedOn: date, quantity: n, note: note.trim() };
+      const body = { studentId, service, setting, performedOn: date, quantity: n, note: note.trim(), placementId: place ? Number(place) : null };
       return entry ? api.put(`/academy/services/log/${entry.id}`, body) : api.post('/academy/services/log', body);
     },
     onSuccess: () => {
-      toast(entry ? 'Entry saved' : staff ? 'Service recorded' : 'Added. Your instructor will confirm it.');
+      const at = placements.find((p) => String(p.id) === place);
+      toast(entry ? 'Entry saved' : staff ? 'Service recorded' : at ? `Added. ${at.salonName} will confirm it.` : 'Added. Your instructor will confirm it.');
       onSaved();
       onClose();
     },
@@ -498,6 +507,14 @@ function LogModal({ entry, studentId, names, today, staff, onClose, onSaved }: {
             <input id="svc-other" className="input" maxLength={80} value={other} onChange={(e) => setOther(e.target.value)} placeholder="e.g. Braids" />
           </Field>
         )}
+        {placements.length > 0 && (
+          <Field label="Done at" htmlFor="svc-place">
+            <select id="svc-place" className="select" value={place} onChange={(e) => setPlace(e.target.value)}>
+              <option value="">My school</option>
+              {placements.map((p) => <option key={p.id} value={p.id}>{p.salonName} (placement)</option>)}
+            </select>
+          </Field>
+        )}
         <Field label="Where" htmlFor="svc-setting">
           <Segmented label="Where" value={setting} onChange={setSetting}
             options={(Object.keys(SETTING_LABEL) as Setting[]).map((s) => ({ value: s, label: SETTING_LABEL[s] }))} />
@@ -513,7 +530,7 @@ function LogModal({ entry, studentId, names, today, staff, onClose, onSaved }: {
         <Field label="Note (optional)" htmlFor="svc-note">
           <input id="svc-note" className="input" maxLength={300} value={note} onChange={(e) => setNote(e.target.value)} placeholder="e.g. Clinic floor, station 4" />
         </Field>
-        {!staff && <p className="tiny muted">It counts once your instructor confirms it.</p>}
+        {!staff && <p className="tiny muted">It counts once {place ? placements.find((p) => String(p.id) === place)?.salonName ?? 'the salon' : 'your instructor'} confirms it.</p>}
       </div>
     </Modal>
   );

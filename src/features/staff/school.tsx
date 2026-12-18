@@ -15,6 +15,7 @@ import { Avatar, Banner, Card, Chips, Confirm, Empty, Field, Load, Modal, PageHe
 import { monthDay } from './shared';
 import { EnrolmentCard, type Enrolment } from './students';
 import { Toggle } from './addStudents';
+import { MyPlacements, type PlacementRow } from './placements';
 
 // ------------------------------------------------------------------ types
 
@@ -38,6 +39,9 @@ export interface AttEntry {
   confirmedByName: string | null;
   rejectReason: string | null;
   canDelete: boolean;
+  placementId?: number | null;
+  /** Hours at a partner salon on placement. */
+  placeName?: string | null;
 }
 
 export interface Hours {
@@ -103,6 +107,7 @@ export interface StudentPage {
   progress: { startDate: string | null; transferHours: number; stageId: number | null };
   canConfirm?: boolean;
   message?: string;
+  placements?: PlacementRow[];
 }
 
 interface OverviewRow {
@@ -305,10 +310,11 @@ export function MyHours() {
   const [adding, setAdding] = useState(false);
   const [removing, setRemoving] = useState<AttEntry | null>(null);
   const act = useMutation({
-    mutationFn: (what: 'clock-in' | 'clock-out' | 'check-in') => api.post<StudentPage>(`/school/me/${what}`),
+    mutationFn: (what: 'clock-in' | 'clock-out' | 'check-in' | PlacementRow) => typeof what === 'string'
+      ? api.post<StudentPage>(`/school/me/${what}`) : api.post<StudentPage>(`/school/me/clock-in?placementId=${what.id}`),
     onSuccess: (d, what) => {
       qc.setQueryData(key, d);
-      toast(what === 'clock-in' ? 'Clocked in' : what === 'check-in' ? 'Marked here. Your instructor confirms the hours.' : d.message ?? 'Clocked out');
+      toast(typeof what !== 'string' ? `Clocked in at ${what.salonName}` : what === 'clock-in' ? 'Clocked in' : what === 'check-in' ? 'Marked here. Your instructor confirms the hours.' : d.message ?? 'Clocked out');
     },
     onError: (e) => toast(errorText(e), true),
   });
@@ -337,7 +343,7 @@ export function MyHours() {
                 <div className="grow" style={{ minWidth: 0 }}>
                   {d.settings.countBy === 'CLOCK' ? (
                     <>
-                      <p className="bold">{d.open ? `Clocked in since ${d.open.start}` : 'Not clocked in'}</p>
+                      <p className="bold">{d.open ? `Clocked in${d.open.placeName ? ` at ${d.open.placeName}` : ''} since ${d.open.start}` : 'Not clocked in'}</p>
                       <p className="tiny muted">Today: {hrs(d.todayHours)} recorded · limit {d.settings.maxHoursPerDay} h a day</p>
                     </>
                   ) : (
@@ -358,6 +364,7 @@ export function MyHours() {
                 )}
               </div>
             </Card>
+            <MyPlacements list={d.placements ?? []} clockedIn={!!d.open} busy={act.isPending} onClockIn={(p) => act.mutate(p)} />
             <Section title="Hours">
               <HoursStats h={d.hours} />
             </Section>
@@ -400,16 +407,16 @@ function EntryList({
             <div className="grow" style={{ minWidth: 180 }}>
               <p className="bold small">{monthDay(e.day)} · {e.status === 'OPEN' ? 'in progress' : len(e)}</p>
               <p className="tiny muted">
-                {[entryTimes(e), e.start && (e.source === 'MISSED' || e.source === 'STAFF') ? SOURCE_LABEL[e.source] : '', e.autoClosed ? 'clocked out automatically' : '',
+                {[e.placeName ? `at ${e.placeName}` : '', entryTimes(e), e.start && (e.source === 'MISSED' || e.source === 'STAFF') ? SOURCE_LABEL[e.source] : '', e.autoClosed ? 'clocked out automatically' : '',
                   e.status === 'REJECTED' && e.rejectReason ? `Not counted: ${e.rejectReason}` : e.note ?? '',
                   e.confirmedByName && e.status === 'CONFIRMED' ? `Confirmed by ${e.confirmedByName}` : ''].filter(Boolean).join(' · ')}
               </p>
             </div>
             <Pill tone={STATUS_INFO[e.status].tone}>{STATUS_INFO[e.status].label}</Pill>
-            {staff && e.status === 'PENDING' && onConfirm && (
+            {staff && e.status === 'PENDING' && onConfirm && !e.placeName && (
               <button className="btn btn-ghost btn-sm" disabled={busy} onClick={() => onConfirm(e)} aria-label={`Confirm ${monthDay(e.day)}`}><Check size={16} /> Confirm</button>
             )}
-            {staff && (e.status === 'PENDING' || e.status === 'CONFIRMED') && onReject && (
+            {staff && (e.status === 'CONFIRMED' || (e.status === 'PENDING' && !e.placeName)) && onReject && (
               <button className="btn btn-text btn-sm" disabled={busy} onClick={() => onReject(e)} aria-label={`Don't count ${monthDay(e.day)}`}><X size={16} /> Don't count</button>
             )}
             {staff && e.status !== 'OPEN' && onEdit && (

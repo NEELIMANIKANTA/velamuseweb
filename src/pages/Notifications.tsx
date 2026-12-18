@@ -39,6 +39,8 @@ const TARGETS: Record<string, string[]> = {
   hours: ['hours'],
   'photo-consent': ['photo-requests'],
   portfolio: ['portfolio'],
+  // partner salons and student placements; students go to My hours (My placement)
+  placements: ['placements', 'hours'],
 };
 
 export default function NotificationsPage() {

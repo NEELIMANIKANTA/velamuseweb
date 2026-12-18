@@ -3,7 +3,7 @@ import {
   BarChart3, BookOpen, CalendarDays, ClipboardCheck, Cog, FileClock, GraduationCap, Home, LayoutDashboard, ListChecks,
   Plane, Scissors, ShieldCheck, Sparkles, Store, Sun, User as UserIcon, Users, Video, Wrench, Armchair, Eye, Building2, Bot, ListTree,
   CreditCard, Gauge, Mail, BadgeDollarSign, BadgePercent, Package, ToggleRight, TrendingUp, GalleryHorizontalEnd, Images, KeyRound, School, LifeBuoy, AlarmClock, Clock,
-  Search, GalleryVerticalEnd, Megaphone, FileUp, Send, MessageSquare,
+  Search, GalleryVerticalEnd, Megaphone, FileUp, Send, MessageSquare, Handshake,
 } from 'lucide-react';
 import type { Role } from '@/lib/types';
 import type { Permission } from '@/lib/access';
@@ -20,11 +20,16 @@ export interface NavItem {
   perm?: Permission[];
   /** Student and academy places: hidden at a salon (not a school) that has no students. */
   students?: boolean;
+  /** Also shown, without the permission, to a stylist mentoring a placed student. */
+  orMentor?: boolean;
   /** Hidden when this feature switch is off for the person's business (admins always see it). */
   feature?: 'marketing';
 }
 
 const marketing: NavItem = { id: 'marketing.home', path: 'marketing', label: 'Marketing', icon: Send, perm: ['MARKETING_MANAGE'], feature: 'marketing' };
+
+/** Placements at partner salons: the school places students, the salon accepts them; mentors see their placed students. */
+const placements: NavItem = { id: 'school.placements', path: 'placements', label: 'Placements', icon: Handshake, perm: ['PLACEMENTS_MANAGE'], orMentor: true };
 
 const APPROVALS: Permission[] = ['LEAVE_APPROVE_STAFF', 'LEAVE_APPROVE_STUDENTS', 'MENTORS_ASSIGN', 'CONSULT_APPROVE'];
 
@@ -62,6 +67,7 @@ export const NAV: Record<Role, NavItem[]> = {
     { id: 'school.students', path: 'students', label: 'Students', icon: GraduationCap, students: true, perm: ['ATTENDANCE_CONFIRM', 'PRACTICE_GRADE', 'STUDENTS_MANAGE'] },
     // Only instructors whose role may assign mentors (off by default).
     { id: 'manager.approvals', path: 'approvals', label: 'Student mentors', icon: ClipboardCheck, students: true, perm: ['MENTORS_ASSIGN'] },
+    placements,
     { id: 'floor.help', path: 'help', label: 'Help & timers', icon: LifeBuoy },
     { id: 'staff.calendar', path: 'calendar', label: 'My calendar', icon: CalendarDays },
     { id: 'staff.services', path: 'services', label: 'My services', icon: Scissors },
@@ -81,6 +87,7 @@ export const NAV: Record<Role, NavItem[]> = {
     { id: 'school.students', path: 'students', label: 'Students', icon: GraduationCap, students: true },
     { id: 'staff.tracker', path: 'tracker', label: 'Student tracker', icon: ListChecks, students: true },
     { id: 'staff.attendance', path: 'attendance', label: 'Attendance & hours', icon: Clock, students: true, perm: ['ATTENDANCE_CONFIRM', 'ANALYTICS_VIEW'] },
+    placements,
     { id: 'floor.dashboard', path: 'floor', label: 'Floor', icon: AlarmClock, perm: ['FLOOR_HELP'] },
     { id: 'manager.roster', path: 'roster', label: 'Roster', icon: Armchair },
     { id: 'manager.team', path: 'team', label: 'Team', icon: Users },
@@ -109,6 +116,7 @@ export const NAV: Record<Role, NavItem[]> = {
     { id: 'manager.school', path: 'school', label: 'School dashboard', icon: School },
     { id: 'staff.tracker', path: 'tracker', label: 'Student tracker', icon: ListChecks },
     { id: 'staff.attendance', path: 'attendance', label: 'Attendance & hours', icon: Clock },
+    placements,
     { id: 'manager.roles', path: 'roles', label: 'Roles', icon: KeyRound },
     { id: 'manager.analytics', path: 'analytics', label: 'Analytics', icon: BarChart3, primary: true },
     { id: 'admin.salons', path: 'salons', label: 'Salons', icon: Building2 },
@@ -148,8 +156,8 @@ export function navFor(role: Role | undefined): NavItem[] {
 }
 
 /** The nav for this role, without places the person's custom role doesn't allow. */
-export function visibleNav(role: Role | undefined, canAny: (p: Permission[]) => boolean, students = true, features?: Partial<Features>): NavItem[] {
-  return navFor(role).filter((n) => (!n.perm || canAny(n.perm)) && (students || !n.students || role === 'ROLE_ADMIN')
+export function visibleNav(role: Role | undefined, canAny: (p: Permission[]) => boolean, students = true, features?: Partial<Features>, mentoring = false): NavItem[] {
+  return navFor(role).filter((n) => (!n.perm || canAny(n.perm) || (n.orMentor && mentoring)) && (students || !n.students || role === 'ROLE_ADMIN')
     && (!n.feature || role === 'ROLE_ADMIN' || features?.[n.feature] !== false));
 }
 

@@ -15,6 +15,7 @@ import ProfilePage from '@/pages/Profile';
 import { BrandMark } from '@/components/BrandMark';
 import NotificationsPage from '@/pages/Notifications';
 import { InviteBanner, SchoolPicker } from '@/lib/schools';
+import { usePlacementSummary } from '@/features/staff/placements';
 
 export function useUnread() {
   const { user } = useAuth();
@@ -39,6 +40,8 @@ export default function AppShell() {
   const access = useAccess();
   const students = useStudentFeatures(user?.salonId);
   const features = useFeatures(user?.activeRole === 'ROLE_ADMIN' ? null : user?.salonId);
+  // a stylist mentoring a placed student sees Placements without the permission
+  const mentoring = (usePlacementSummary(user?.activeRole === 'ROLE_STYLIST').data?.mentoring ?? 0) > 0;
 
   useEffect(() => {
     window.scrollTo(0, 0);
@@ -58,7 +61,7 @@ export default function AppShell() {
   }, [qc, toast, navigate, student]);
 
   if (!user) return <Navigate to="/login" replace state={{ from: loc.pathname }} />;
-  const nav = visibleNav(user.activeRole, access.canAny, students, features);
+  const nav = visibleNav(user.activeRole, access.canAny, students, features, mentoring);
   const current = nav.find((n) => loc.pathname === `/app/${n.path}` || loc.pathname.startsWith(`/app/${n.path}/`));
   const primary = nav.filter((n) => n.primary);
   const bell = (

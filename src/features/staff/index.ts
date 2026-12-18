@@ -2,6 +2,7 @@ import type { FeatureRoute } from '../routes';
 import { StudentProgress } from './tracking';
 import { SchoolRules, StudentAttendance } from './school';
 import { StudentProfile } from './studentProfile';
+import { PlacementDetail } from './placements';
 
 export { StaffBookings, StaffCalendar } from './bookings';
 export { StylistToday } from './today';
@@ -12,6 +13,7 @@ export { StudentLessons, StudentPractice } from './student';
 export { StaffTracker, StudentServices } from './tracking';
 export { HelpTimers, FloorDashboard } from './floor';
 export { MyHours, StaffAttendance } from './school';
+export { Placements } from './placements';
 export { Students } from './students';
 
 export const routes: FeatureRoute[] = [
@@ -20,4 +22,5 @@ export const routes: FeatureRoute[] = [
   { path: 'attendance/rules', Component: SchoolRules },
   { path: 'attendance/:studentId', Component: StudentAttendance },
   { path: 'students/:studentId', Component: StudentProfile },
+  { path: 'placements/:id', Component: PlacementDetail },
 ];
