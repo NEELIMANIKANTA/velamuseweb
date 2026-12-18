@@ -32,9 +32,18 @@ interface SubResult {
   planName?: string;
 }
 
+interface CourseResult {
+  courseId?: number;
+  courseTitle?: string;
+  status?: string;
+  active?: boolean;
+  amount?: number | null;
+  forSchool?: boolean;
+}
+
 type State =
   | { kind: 'checking' }
-  | { kind: 'paid'; booking?: BookingResult; sub?: SubResult; pkg?: PackageResult }
+  | { kind: 'paid'; booking?: BookingResult; sub?: SubResult; pkg?: PackageResult; course?: CourseResult }
   | { kind: 'waiting' }
   | { kind: 'failed'; message: string };
 
@@ -45,7 +54,8 @@ export default function PaymentReturn() {
   const [params] = useSearchParams();
   const { user } = useAuth();
   const qc = useQueryClient();
-  const kind = params.get('kind') === 'booking' ? 'booking' : params.get('kind') === 'package' ? 'package' : 'subscription';
+  const kind = params.get('kind') === 'booking' ? 'booking' : params.get('kind') === 'package' ? 'package'
+    : params.get('kind') === 'course' ? 'course' : 'subscription';
   const sessionId = params.get('session_id') ?? '';
   const ref = params.get('ref') ?? undefined;
   const [state, setState] = useState<State>({ kind: 'checking' });
@@ -55,7 +65,7 @@ export default function PaymentReturn() {
   const check = useCallback(async () => {
     window.clearTimeout(timer.current);
     setState({ kind: 'checking' });
-    if (!sessionId || ((kind === 'booking' || kind === 'package') && !ref)) {
+    if (!sessionId || ((kind === 'booking' || kind === 'package' || kind === 'course') && !ref)) {
       setState({ kind: 'failed', message: "This link is missing the payment details. If you paid, it will show in the app shortly." });
       return;
     }
@@ -69,6 +79,17 @@ export default function PaymentReturn() {
         }
         if (r.paymentStatus === 'EXPIRED') {
           setState({ kind: 'failed', message: 'The time we held for you ran out before the payment finished, so the booking was released. Please book again.' });
+          return;
+        }
+      } else if (kind === 'course') {
+        const r = await api.post<CourseResult>('/public/payments/verify', { kind, sessionId, ref }, { auth: false });
+        if (r.active) {
+          setState({ kind: 'paid', course: r });
+          qc.invalidateQueries({ queryKey: ['market'] });
+          return;
+        }
+        if ((r.status ?? '').toUpperCase() === 'CANCELED') {
+          setState({ kind: 'failed', message: 'This checkout expired before it was finished. No payment was taken.' });
           return;
         }
       } else if (kind === 'package') {
@@ -111,7 +132,9 @@ export default function PaymentReturn() {
   const signedIn = !!user;
   // Clients buy memberships; stylists, managers and schools buy plans.
   const member = user?.activeRole === 'ROLE_CLIENT';
-  const next = kind === 'booking'
+  const next = kind === 'course'
+    ? { to: `/app/marketplace${state.kind === 'paid' && state.course?.courseId ? `/${state.course.courseId}` : ''}`, label: 'Open the course' }
+    : kind === 'booking'
     ? { to: '/app/bookings', label: 'Go to my bookings' }
     : kind === 'package'
       ? { to: '/app/membership#packages', label: 'Go to my packages' }
@@ -153,6 +176,21 @@ export default function PaymentReturn() {
             <dl>
               {state.pkg.packageName && (<><dt>Package</dt><dd>{state.pkg.packageName}</dd></>)}
               {state.pkg.amount != null && (<><dt>Paid</dt><dd>{money(state.pkg.amount)}</dd></>)}
+            </dl>
+          </>
+        )}
+        {state.kind === 'paid' && state.course && (
+          <>
+            <span className="icon ok"><CheckCircle2 size={32} aria-hidden="true" /></span>
+            <h1 style={{ fontSize: 24 }}>{state.course.forSchool ? 'The course is your school\'s now' : 'Your course is ready'}</h1>
+            <p className="muted">
+              {state.course.forSchool
+                ? 'Everyone at your school can open it. Add it to your Academy to assign it to classes.'
+                : 'Open it in the Marketplace and start with step 1.'}
+            </p>
+            <dl>
+              {state.course.courseTitle && (<><dt>Course</dt><dd>{state.course.courseTitle}</dd></>)}
+              {state.course.amount != null && (<><dt>Paid</dt><dd>{money(state.course.amount)}</dd></>)}
             </dl>
           </>
         )}

@@ -1,0 +1,28 @@
+/* The lesson marketplace */
+.mk-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 16px; }
+.mk-tile { display: flex; flex-direction: column; padding: 0; overflow: hidden; text-decoration: none; color: inherit; min-width: 0; }
+.mk-tile:hover { box-shadow: var(--shadow); }
+.mk-tile-body { display: flex; flex-direction: column; gap: 6px; padding: 14px; min-width: 0; }
+.mk-cover { aspect-ratio: 16 / 9; width: 100%; background: var(--warm); display: grid; place-items: center; color: var(--bronze); overflow: hidden; }
+.mk-cover img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.mk-cover.small { width: 96px; flex: none; border-radius: 10px; }
+.mk-progress { height: 6px; border-radius: 999px; background: var(--warm); overflow: hidden; }
+.mk-progress span { display: block; height: 100%; background: var(--bronze); border-radius: inherit; }
+.mk-filters { display: grid; grid-template-columns: 2fr repeat(4, minmax(0, 1fr)); gap: 10px; }
+@media (max-width: 900px) { .mk-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); } .mk-filters > :first-child { grid-column: 1 / -1; } }
+.mk-hero { display: grid; grid-template-columns: minmax(0, 340px) minmax(0, 1fr); gap: 20px; align-items: start; }
+@media (max-width: 760px) { .mk-hero { grid-template-columns: minmax(0, 1fr); } }
+.mk-hero .mk-cover { border-radius: 16px; }
+.mk-step { display: flex; align-items: center; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--line); min-width: 0; }
+.mk-step:last-child { border-bottom: 0; }
+.mk-step-num { width: 30px; height: 30px; flex: none; border-radius: 50%; display: grid; place-items: center; background: var(--warm); font-weight: 800; font-size: 13px; }
+.mk-step-num.done { background: var(--bronze); color: #fff; }
+.mk-step button.link { text-align: left; background: none; border: 0; padding: 0; cursor: pointer; font: inherit; color: inherit; }
+.mk-player { background: #000; border-radius: 12px; overflow: hidden; }
+.mk-player video { width: 100%; max-height: 60vh; display: block; }
+.mk-body { white-space: pre-wrap; line-height: 1.55; }
+.mk-tabs { overflow-x: auto; }
+.mk-cat-sub { padding-left: 22px; }
+.mk-search { position: relative; display: block; min-width: 0; }
+.mk-search > svg { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); color: var(--muted); pointer-events: none; }
+.mk-search > .input { padding-left: 38px; }

@@ -11,7 +11,7 @@ import './staff.css';
 export interface VideoAsset {
   id: string;
   /** FILE = a lesson document or picture, PHOTO = a practice photo. */
-  kind: 'LESSON' | 'PRACTICE' | 'FILE' | 'PHOTO';
+  kind: 'LESSON' | 'PRACTICE' | 'FILE' | 'PHOTO' | 'COURSE_VIDEO' | 'COURSE_FILE';
   sizeBytes?: number | null;
   durationSeconds?: number | null;
   streamPath?: string | null;
@@ -217,7 +217,7 @@ function readDuration(file: File): Promise<number | null> {
  * Uploads a lesson or practice video (max 100 MB) with progress 0..1.
  * Returns the stored video: {id, kind, sizeBytes, durationSeconds, streamPath}.
  */
-export async function uploadVideo(file: File, kind: 'LESSON' | 'PRACTICE', onProgress: (p: number) => void): Promise<VideoAsset> {
+export async function uploadVideo(file: File, kind: 'LESSON' | 'PRACTICE' | 'COURSE_VIDEO', onProgress: (p: number) => void): Promise<VideoAsset> {
   if (file.size > MAX_VIDEO_BYTES) {
     throw new ApiError(`This video is ${(file.size / (1024 * 1024)).toFixed(0)} MB. Please record a shorter clip (the limit is 100 MB).`, 400);
   }

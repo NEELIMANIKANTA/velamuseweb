@@ -3,7 +3,7 @@ import {
   BarChart3, BookOpen, CalendarDays, ClipboardCheck, Cog, FileClock, GraduationCap, Home, LayoutDashboard, ListChecks,
   Plane, Scissors, ShieldCheck, Sparkles, Store, Sun, User as UserIcon, Users, Video, Wrench, Armchair, Eye, Building2, Bot, ListTree,
   CreditCard, Gauge, Mail, BadgeDollarSign, BadgePercent, Package, ToggleRight, TrendingUp, GalleryHorizontalEnd, Images, KeyRound, School, LifeBuoy, AlarmClock, Clock,
-  Search, GalleryVerticalEnd, Megaphone, FileUp, Send, MessageSquare, Handshake,
+  Search, GalleryVerticalEnd, Megaphone, FileUp, Send, MessageSquare, Handshake, ShoppingBag,
 } from 'lucide-react';
 import type { Role } from '@/lib/types';
 import type { Permission } from '@/lib/access';
@@ -31,6 +31,9 @@ const marketing: NavItem = { id: 'marketing.home', path: 'marketing', label: 'Ma
 /** Placements at partner salons: the school places students, the salon accepts them; mentors see their placed students. */
 const placements: NavItem = { id: 'school.placements', path: 'placements', label: 'Placements', icon: Handshake, perm: ['PLACEMENTS_MANAGE'], orMentor: true };
 
+/** The lesson marketplace: courses from Vela Muse and approved educators, services, teaching and selling. */
+const marketplace: NavItem = { id: 'market.home', path: 'marketplace', label: 'Marketplace', icon: ShoppingBag };
+
 const APPROVALS: Permission[] = ['LEAVE_APPROVE_STAFF', 'LEAVE_APPROVE_STUDENTS', 'MENTORS_ASSIGN', 'CONSULT_APPROVE'];
 
 const profile: NavItem = { id: 'profile', path: 'profile', label: 'Profile', icon: UserIcon, primary: true };
@@ -49,6 +52,7 @@ export const NAV: Record<Role, NavItem[]> = {
   ROLE_STUDENT: [
     { id: 'student.lessons', path: 'lessons', label: 'Lessons', icon: BookOpen, primary: true },
     { id: 'student.practice', path: 'practice', label: 'Practice', icon: Video, primary: true },
+    marketplace,
     { id: 'student.services', path: 'my-services', label: 'My services', icon: Scissors },
     { id: 'student.hours', path: 'hours', label: 'My hours', icon: Clock, primary: true },
     { id: 'floor.help', path: 'help', label: 'Help & timers', icon: LifeBuoy },
@@ -62,6 +66,7 @@ export const NAV: Record<Role, NavItem[]> = {
     { id: 'consult.hub', path: 'consult', label: 'Clients', icon: Users, primary: true },
     { id: 'staff.academy', path: 'academy', label: 'Academy', icon: GraduationCap, primary: true, students: true },
     { id: 'staff.tracker', path: 'tracker', label: 'Student tracker', icon: ListChecks, students: true, perm: ['PRACTICE_GRADE', 'LESSONS_MANAGE'] },
+    marketplace,
     { id: 'floor.dashboard', path: 'floor', label: 'Floor', icon: AlarmClock, perm: ['FLOOR_HELP'] },
     { id: 'staff.attendance', path: 'attendance', label: 'Attendance & hours', icon: Clock, students: true, perm: ['ATTENDANCE_CONFIRM'] },
     { id: 'school.students', path: 'students', label: 'Students', icon: GraduationCap, students: true, perm: ['ATTENDANCE_CONFIRM', 'PRACTICE_GRADE', 'STUDENTS_MANAGE'] },
@@ -83,6 +88,7 @@ export const NAV: Record<Role, NavItem[]> = {
     { id: 'staff.bookings', path: 'bookings', label: 'Bookings', icon: CalendarDays, primary: true },
     { id: 'staff.academy', path: 'academy', label: 'Academy', icon: GraduationCap, primary: true, students: true },
     { id: 'manager.analytics', path: 'analytics', label: 'Analytics', icon: BarChart3, primary: true, perm: ['ANALYTICS_VIEW'] },
+    marketplace,
     { id: 'manager.school', path: 'school', label: 'School dashboard', icon: School, perm: ['ANALYTICS_VIEW'], students: true },
     { id: 'school.students', path: 'students', label: 'Students', icon: GraduationCap, students: true },
     { id: 'staff.tracker', path: 'tracker', label: 'Student tracker', icon: ListChecks, students: true },
@@ -125,6 +131,7 @@ export const NAV: Record<Role, NavItem[]> = {
     { id: 'staff.services', path: 'services', label: 'Services', icon: Scissors },
     { id: 'manager.settings', path: 'hours', label: 'Hours & chairs', icon: Cog },
     { id: 'staff.academy', path: 'academy', label: 'Academy', icon: GraduationCap },
+    marketplace,
     { id: 'admin.ai', path: 'ai', label: 'AI settings', icon: Bot },
     { id: 'admin.aiusage', path: 'ai-usage', label: 'AI usage', icon: Gauge },
     { id: 'admin.consultopts', path: 'consult-options', label: 'Consultation questions', icon: ListTree },

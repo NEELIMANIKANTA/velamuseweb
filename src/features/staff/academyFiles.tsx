@@ -42,8 +42,8 @@ export const MAX_PRACTICE_PHOTOS = 6;
 const MAX_FILE_BYTES = 25 * 1024 * 1024;
 const MAX_PHOTO_BYTES = 15 * 1024 * 1024;
 
-/** A lesson file (FILE) or a practice photo (PHOTO). */
-export async function uploadAcademyFile(file: File, kind: 'FILE' | 'PHOTO'): Promise<VideoAsset> {
+/** A lesson file (FILE), a practice photo (PHOTO) or a marketplace course file or cover (COURSE_FILE). */
+export async function uploadAcademyFile(file: File, kind: 'FILE' | 'PHOTO' | 'COURSE_FILE'): Promise<VideoAsset> {
   const max = kind === 'PHOTO' ? MAX_PHOTO_BYTES : MAX_FILE_BYTES;
   if (file.size > max) {
     throw new ApiError(`${file.name} is ${(file.size / (1024 * 1024)).toFixed(0)} MB. The limit is ${max / (1024 * 1024)} MB.`, 400);

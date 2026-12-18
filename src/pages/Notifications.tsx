@@ -41,6 +41,8 @@ const TARGETS: Record<string, string[]> = {
   portfolio: ['portfolio'],
   // partner salons and student placements; students go to My hours (My placement)
   placements: ['placements', 'hours'],
+  // the lesson marketplace: courses, educators, services, reviews and sales
+  market: ['marketplace'],
 };
 
 export default function NotificationsPage() {
