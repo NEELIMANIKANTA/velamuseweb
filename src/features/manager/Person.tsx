@@ -12,6 +12,7 @@ import { useAccess } from '@/lib/access';
 import { isAdmin, licenseLabel, teamPath, type MentorBoard } from './shared';
 import { PersonModal } from './personForm';
 import { CustomRoleCard } from './PersonRoles';
+import { SchoolsCard } from './otherSchools';
 import { EnrolmentCard } from '../staff/students';
 
 /** One person: details, edit, roles, account on/off, license verification, mentor and devices. */
@@ -86,6 +87,7 @@ export default function Person() {
           {u.roles.includes('ROLE_STUDENT') && u.salonId != null && <EnrolmentCard userId={u.userId} />}
           {u.roles.includes('ROLE_STUDENT') && <MentorCard u={u} />}
           <CustomRoleCard u={u} />
+          {isAdmin(me) && !u.roles.includes('ROLE_ADMIN') && <SchoolsCard userId={u.userId} />}
         </div>
         <div className="stack-lg">
           <Devices userId={u.userId} />

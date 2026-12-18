@@ -14,6 +14,7 @@ import { FeatureRouter } from './FeatureRouter';
 import ProfilePage from '@/pages/Profile';
 import { BrandMark } from '@/components/BrandMark';
 import NotificationsPage from '@/pages/Notifications';
+import { InviteBanner, SchoolPicker } from '@/lib/schools';
 
 export function useUnread() {
   const { user } = useAuth();
@@ -102,6 +103,7 @@ export default function AppShell() {
             <BrandMark size={30} />
           </div>
           <span className="title grow ellipsis">{current?.label ?? (loc.pathname.endsWith('notifications') ? 'Notifications' : '')}</span>
+          <SchoolPicker />
           {user.roles.length > 1 && (
             <button className="btn btn-ghost btn-sm" onClick={() => setSwitching(true)} aria-label="Switch role">
               <Repeat size={16} />
@@ -116,6 +118,7 @@ export default function AppShell() {
           {bell}
         </div>
         <main className="content" id="main">
+          <InviteBanner />
           <Suspense fallback={<Spinner />}>
             <Routes>
               <Route index element={<Navigate to={homePath(user.activeRole)} replace />} />

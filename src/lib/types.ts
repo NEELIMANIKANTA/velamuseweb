@@ -173,6 +173,9 @@ export interface AppNotification {
   link?: string | null;
   read: boolean;
   createdAt?: string;
+  /** The school or salon it's about (people in several schools see its name). */
+  salonId?: number | null;
+  salonName?: string | null;
 }
 
 export interface Device {

@@ -13,6 +13,7 @@ const PublicSummary = lazy(() => import('@/features/consultation/Summary').then(
 const PublicPortfolio = lazy(() => import('@/features/growth/portfolio').then((m) => ({ default: m.PublicPortfolio })));
 const Unsubscribe = lazy(() => import('@/features/marketing/Unsubscribe'));
 const JoinSchool = lazy(() => import('@/pages/JoinSchool'));
+const SchoolInvite = lazy(() => import('@/pages/SchoolInvite'));
 
 export default function App() {
   const { user, ready } = useAuth();
@@ -35,6 +36,8 @@ export default function App() {
         <Route path="/u/:token" element={<Unsubscribe />} />
         {/* A school's student registration link (from its QR code); the token is the key and the school can turn it off. */}
         <Route path="/join/:token" element={<JoinSchool />} />
+        {/* An invite to join another school with the same sign-in, from the invite email (the token is the key). */}
+        <Route path="/school-invite/:token" element={<SchoolInvite />} />
         <Route path="/app/*" element={<AppShell />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>

@@ -30,7 +30,8 @@ interface FormData {
 }
 
 interface CheckResult {
-  result: 'NEW' | 'CLIENT' | 'STUDENT' | 'PAST' | 'PENDING' | 'OTHER' | 'PHONE' | 'INVALID';
+  /** INVITE: an account at another school; they can be invited and join when they accept. INVITED: already invited. */
+  result: 'NEW' | 'CLIENT' | 'STUDENT' | 'PAST' | 'PENDING' | 'OTHER' | 'PHONE' | 'INVALID' | 'INVITE' | 'INVITED';
   ok: boolean;
   message: string;
   userId: number | null;
@@ -122,20 +123,39 @@ export function AddStudentModal({ open, onClose, salonId }: { open: boolean; onC
     },
     onError: (e) => setError(errorText(e)),
   });
+  // An account at another school: one login across schools, so they're invited and join when they accept.
+  const invite = useMutation({
+    mutationFn: () => api.post<{ message: string; emailed: boolean; fullName: string }>('/memberships/invite', {
+      email: v.email.trim(), role: 'ROLE_STUDENT', salonId: salonId ?? undefined,
+      programme: v.programme.trim() || null, startDate: v.startDate || null,
+    }),
+    onSuccess: (r) => {
+      setDone({ userId: 0, fullName: r.fullName, result: 'INVITED', emailSent: r.emailed, message: r.message });
+      qc.invalidateQueries({ queryKey: ['memberships'] });
+    },
+    onError: (e) => setError(errorText(e)),
+  });
+  const inviting = check?.result === 'INVITE';
   const f = form.data;
   const blocked = check != null && !check.ok;
   const canSave = v.fullName.trim().length >= 2 && v.email.trim().length > 3 && !blocked && !add.isPending;
 
   return (
-    <Modal open={open} onClose={onClose} title={done ? `${done.fullName} is added` : 'Add a student'}
+    <Modal open={open} onClose={onClose} title={done ? (done.result === 'INVITED' ? `${done.fullName} is invited` : `${done.fullName} is added`) : 'Add a student'}
       actions={done ? <>
         <button className="btn btn-ghost" onClick={() => { setDone(null); setV(empty); setCheck(null); }}><UserPlus size={16} /> Add another</button>
         <button className="btn btn-primary" onClick={onClose}>Done</button>
       </> : <>
         <button className="btn btn-ghost" onClick={onClose}>Cancel</button>
-        <button className="btn btn-primary" disabled={!canSave} onClick={() => { setError(null); add.mutate(); }}>
-          {add.isPending ? 'Adding…' : 'Add student'}
-        </button>
+        {inviting ? (
+          <button className="btn btn-primary" disabled={invite.isPending} onClick={() => { setError(null); invite.mutate(); }}>
+            {invite.isPending ? 'Sending…' : 'Send invite'}
+          </button>
+        ) : (
+          <button className="btn btn-primary" disabled={!canSave} onClick={() => { setError(null); add.mutate(); }}>
+            {add.isPending ? 'Adding…' : 'Add student'}
+          </button>
+        )}
       </>}>
       {done ? (
         <div className="stack">
@@ -177,7 +197,7 @@ export function AddStudentModal({ open, onClose, salonId }: { open: boolean; onC
               {f?.instructors.map((i) => <option key={i.userId} value={i.userId}>{i.fullName}</option>)}
             </select>
           </Field>
-          {check?.result !== 'CLIENT' && (
+          {check?.result !== 'CLIENT' && !inviting && (
             <Toggle checked={sendWelcome} onChange={setSendWelcome}
               label={f && !f.emailReady ? 'Send a welcome email (email isn\'t set up: you\'ll get a link to share)' : 'Send a welcome email with a link to choose a password'} />
           )}
@@ -191,7 +211,7 @@ export function AddStudentModal({ open, onClose, salonId }: { open: boolean; onC
 
 interface ImportRow {
   row: number;
-  status: 'NEW' | 'CLIENT' | 'STUDENT' | 'PAST' | 'PENDING' | 'OTHER' | 'PHONE' | 'ERROR';
+  status: 'NEW' | 'CLIENT' | 'STUDENT' | 'PAST' | 'PENDING' | 'OTHER' | 'PHONE' | 'ERROR' | 'INVITE' | 'INVITED';
   message: string;
   warning?: string;
   name: string | null;
@@ -219,6 +239,9 @@ const ROW_LABEL: Record<ImportRow['status'], [string, Tone]> = {
   PAST: ['Past student', 'neutral'],
   PENDING: ['Waiting approval', 'warn'],
   OTHER: ['Has an account', 'warn'],
+  // at another school: skipped here, invite them one by one (Add a student)
+  INVITE: ['At another school', 'warn'],
+  INVITED: ['Invited', 'neutral'],
   PHONE: ['Phone in use', 'warn'],
   ERROR: ['Problem', 'danger'],
 };

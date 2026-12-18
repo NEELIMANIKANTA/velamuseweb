@@ -2,13 +2,14 @@ import { useState } from 'react';
 import { useAssignments, type RoleAssignment } from './PersonRoles';
 import { useNavigate } from 'react-router-dom';
 import { keepPreviousData, useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Globe, MapPinOff, Phone, Search, Store, UserPlus, Users, X } from 'lucide-react';
+import { Globe, MailPlus, MapPinOff, Phone, Search, Store, UserPlus, Users, X } from 'lucide-react';
 import { api, errorText } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import type { User } from '@/lib/types';
 import { Avatar, Card, Confirm, Empty, ErrorState, PageHeader, Pill, Spinner, useToast } from '@/components/ui';
 import { isAdmin, isManager, licenseLabel, type UserPage } from './shared';
 import { PersonModal } from './personForm';
+import { InviteModal, OtherSchoolsCard } from './otherSchools';
 
 const ROLE_SHORT: Record<string, string> = {
   ROLE_ADMIN: 'Admin', ROLE_MANAGER: 'Manager', ROLE_STYLIST: 'Stylist', ROLE_STUDENT: 'Student', ROLE_CLIENT: 'Client',
@@ -44,6 +45,7 @@ export default function Team() {
   const [page, setPage] = useState(0);
   const [size, setSize] = useState(10);
   const [adding, setAdding] = useState(false);
+  const [inviting, setInviting] = useState(false);
   const [toggling, setToggling] = useState<User | null>(null);
 
   const list = useQuery({
@@ -93,7 +95,10 @@ export default function Team() {
     <>
       <PageHeader eyebrow={manager ? me?.salonName ?? undefined : 'All salons'} title={isAdmin(me) ? 'Users' : 'Team'}
         sub="Browse the team, give people roles, and manage salon staff."
-        actions={<button className="btn btn-primary" onClick={() => setAdding(true)}><UserPlus size={18} /> Add person</button>} />
+        actions={<>
+          {!isAdmin(me) && <button className="btn btn-ghost" onClick={() => setInviting(true)}><MailPlus size={18} /> Invite existing account</button>}
+          <button className="btn btn-primary" onClick={() => setAdding(true)}><UserPlus size={18} /> Add person</button>
+        </>} />
 
       <form className="row" role="search" style={{ marginBottom: 12 }} onSubmit={(e) => { e.preventDefault(); submitSearch(typed); }}>
         <div className="grow" style={{ position: 'relative' }}>
@@ -155,7 +160,10 @@ export default function Team() {
         </div>
       )}
 
+      {!isAdmin(me) && <OtherSchoolsCard />}
+
       <PersonModal open={adding} onClose={() => setAdding(false)} />
+      {inviting && <InviteModal open onClose={() => setInviting(false)} />}
       <Confirm open={!!toggling} onClose={() => setToggling(null)} danger={toggling?.active}
         title={toggling?.active ? 'Turn this account off?' : 'Turn this account on?'}
         confirm={toggling?.active ? 'Turn off' : 'Turn on'} busy={toggle.isPending}

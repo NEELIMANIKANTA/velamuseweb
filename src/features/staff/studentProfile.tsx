@@ -7,7 +7,7 @@ import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { dateTime, longDate } from '@/lib/format';
 import { useMentorWords } from '@/lib/features';
-import { Avatar, Card, Empty, Load, PageHeader, Pill, Section, Stat, toneFor } from '@/components/ui';
+import { Avatar, Banner, Card, Empty, Load, PageHeader, Pill, Section, Stat, toneFor } from '@/components/ui';
 import { teamPath } from '../manager/shared';
 import { EnrolmentCard, STATUS_TONE, type Enrolment, type EnrolmentStatus } from './students';
 import { HoursStats, RoadmapView, type StudentPage } from './school';
@@ -16,6 +16,8 @@ interface Change { at: string | null; what: string; note: string | null; byName:
 
 interface Profile extends Enrolment {
   userId: number;
+  /** Set when the student has moved on to another school: their record here is kept as it is, read-only. */
+  nowAt?: string | null;
   fullName: string;
   email: string;
   phone: string | null;
@@ -76,10 +78,13 @@ export function StudentProfile() {
             sub={[d.email, d.phone].filter(Boolean).join(' · ')}
             actions={<div className="row wrap" style={{ gap: 8 }}>
               <Link className="btn btn-ghost btn-sm" to={`/app/attendance/${d.userId}`}><Clock size={16} /> Hours & attendance</Link>
-              <Link className="btn btn-ghost btn-sm" to={`/app/tracker/${d.userId}`}><ListChecks size={16} /> Lessons & services</Link>
+              {!d.nowAt && <Link className="btn btn-ghost btn-sm" to={`/app/tracker/${d.userId}`}><ListChecks size={16} /> Lessons & services</Link>}
               {d.canSeeAccount && <Link className="btn btn-ghost btn-sm" to={`${teamPath(user)}/${d.userId}`}><UserCog size={16} /> Account & role</Link>}
             </div>} />
           <div className="stack-lg">
+            {d.nowAt && (
+              <Banner tone="info"><span>{d.fullName} is at {d.nowAt} now. Their record here is kept as it is, and only {d.nowAt} can change their place there.</span></Banner>
+            )}
             <div className="grid-2" style={{ alignItems: 'start' }}>
               <EnrolmentCard userId={d.userId} />
               <Section title={`${w.Mentor} and classes`}>
@@ -104,7 +109,7 @@ export function StudentProfile() {
               ) : <p className="small muted">{hours.isLoading ? 'Loading hours…' : 'Hours aren\'t available for your role.'}</p>}
             </Section>
 
-            <Section title="Practice and grades" action={<Link className="small" to={`/app/tracker/${d.userId}`}>Open</Link>}>
+            <Section title="Practice and grades" action={!d.nowAt && <Link className="small" to={`/app/tracker/${d.userId}`}>Open</Link>}>
               <div className="grid-4">
                 <Stat label="Practice sent" value={d.practice.submitted} />
                 <Stat label="Waiting for a grade" value={d.practice.waiting} />

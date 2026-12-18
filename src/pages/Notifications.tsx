@@ -7,6 +7,7 @@ import { useAuth } from '@/lib/auth';
 import { navFor } from '@/shell/nav';
 import type { AppNotification } from '@/lib/types';
 import { Empty, Load, PageHeader } from '@/components/ui';
+import { useMySchools, useSwitchSchool } from '@/lib/schools';
 
 const ICON: Record<string, typeof Bell> = {
   REMINDER: Clock, WAITLIST: CalendarCheck, REBOOK: RotateCcw, PRACTICE: Star, CONSULTATION: ShieldCheck, LEAVE: Plane, BOOKING: CalendarDays,
@@ -50,6 +51,10 @@ export default function NotificationsPage() {
     qc.invalidateQueries({ queryKey: ['unread'] });
   };
   const readAll = useMutation({ mutationFn: () => api.post('/notifications/read-all'), onSuccess: refresh });
+  // People in several schools see which school each one is about; opening one from another school switches to it.
+  const schools = useMySchools().data?.schools ?? [];
+  const several = schools.length > 1;
+  const sw = useSwitchSchool();
 
   async function open(n: AppNotification) {
     if (!n.read) {
@@ -59,6 +64,10 @@ export default function NotificationsPage() {
         /* still navigate */
       }
       refresh();
+    }
+    if (several && n.salonId && n.salonId !== user?.salonId && schools.some((s) => s.salonId === n.salonId)) {
+      sw.mutate(n.salonId);
+      return;
     }
     // nav tabs, plus the booking screen for clients (not a tab of its own)
     const paths = [...navFor(user?.activeRole).map((x) => x.path), ...(user?.activeRole === 'ROLE_CLIENT' ? ['book'] : [])];
@@ -90,7 +99,10 @@ export default function NotificationsPage() {
                         {!n.read && <span style={{ width: 9, height: 9, borderRadius: 5, background: 'var(--champagne)' }} />}
                       </span>
                       <span className="small muted" style={{ display: 'block', marginTop: 3 }}>{n.body}</span>
-                      <span className="tiny soft" style={{ display: 'block', marginTop: 6 }}>{ago(n.createdAt)}</span>
+                      <span className="tiny soft" style={{ display: 'block', marginTop: 6 }}>
+                        {ago(n.createdAt)}
+                        {several && n.salonName && <> · <span className="bold">{n.salonName}</span></>}
+                      </span>
                     </span>
                   </button>
                 );

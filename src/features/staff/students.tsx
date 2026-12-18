@@ -52,6 +52,8 @@ interface EnrolmentDetail extends Enrolment {
   needsPassword: boolean;
   history: EnrolmentEvent[];
   canChange: boolean;
+  /** At another school now: this record is read-only. */
+  nowAt?: string | null;
 }
 
 interface StudentRow {
@@ -76,6 +78,8 @@ interface StudentRow {
   requiredHours: number;
   percent: number;
   projected: string | null;
+  /** At another school now (one login across schools): their record here is read-only. */
+  nowAt?: string | null;
 }
 
 interface StudentList {
@@ -359,6 +363,7 @@ export function Students() {
                       <td>
                         <Pill tone={STATUS_TONE[s.status]}>{s.label}</Pill>
                         {s.statusReason && s.status !== 'ACTIVE' && <span className="tiny muted" style={{ display: 'block', maxWidth: 200 }}>{s.statusReason}</span>}
+                        {s.nowAt && <span className="tiny bold" style={{ display: 'block', maxWidth: 200 }}>Now at {s.nowAt}</span>}
                       </td>
                       <td className="small">{s.startDate ? longDate(s.startDate) : <span className="muted">–</span>}</td>
                       <td className="small">{tab === 'PAST' ? longDate(s.finishedOn) : s.statusSince ? longDate(s.statusSince) : '–'}</td>
@@ -436,7 +441,7 @@ export function EnrolmentCard({ userId }: { userId: number }) {
             {e.status === 'ON_HOLD' && e.statusSince && <Row label="On hold since" value={longDate(e.statusSince)} />}
             {e.statusReason && <Row label="Reason" value={e.statusReason} />}
             {e.statusByName && e.status !== 'ACTIVE' && <Row label="Changed by" value={e.statusByName} />}
-            {e.past && <Row label="Account" value={e.accountActive ? 'On (they have another role)' : 'Off'} />}
+            {e.past && <Row label="Account" value={e.nowAt ? `On (at ${e.nowAt} now)` : e.accountActive ? 'On (they have another role)' : 'Off'} />}
             {e.needsPassword && !e.past && <Row label="Sign-in" value="Hasn't chosen a password yet" />}
           </div>
           {e.canChange && e.needsPassword && !e.past && (

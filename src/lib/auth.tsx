@@ -9,6 +9,8 @@ interface Ctx {
   register: (input: { fullName: string; email: string; password: string; phone?: string; countryCode?: string }) => Promise<User>;
   googleLogin: (idToken: string, remember: boolean) => Promise<User>;
   switchRole: (role: Role) => Promise<User>;
+  /** Takes a new sign-in (after switching school or accepting an invite). */
+  adopt: (r: AuthResponse) => User;
   refresh: () => Promise<void>;
   setUser: (u: User) => void;
   logout: () => void;
@@ -110,6 +112,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         ),
       switchRole: async (role) => {
         const r = await api.post<AuthResponse>('/auth/switch-role', { targetRole: role });
+        let remember = true;
+        try {
+          remember = localStorage.getItem('vela.remember') !== '0';
+        } catch {
+          /* ignore */
+        }
+        return accept(r, remember);
+      },
+      adopt: (r) => {
         let remember = true;
         try {
           remember = localStorage.getItem('vela.remember') !== '0';
