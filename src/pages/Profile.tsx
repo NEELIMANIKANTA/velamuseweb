@@ -7,6 +7,7 @@ import { Link } from 'react-router-dom';
 import { api, errorText, serverUrl } from '@/lib/api';
 import { useMentorWords } from '@/lib/features';
 import { hasRole, useAuth } from '@/lib/auth';
+import { useAccess } from '@/lib/access';
 import { useTheme, type ThemeMode } from '@/lib/theme';
 import { ago, longDate, ROLE_LABEL } from '@/lib/format';
 import { LEGAL } from '@/lib/legal';
@@ -17,6 +18,7 @@ import { COUNTRY_CODES, phoneExample } from '@/features/admin/shared';
 
 export default function ProfilePage() {
   const { user, logout } = useAuth();
+  const access = useAccess();
   const [switching, setSwitching] = useState(false);
   if (!user) return null;
   const staff = hasRole(user, 'ROLE_STYLIST', 'ROLE_MANAGER');
@@ -82,7 +84,7 @@ export default function ProfilePage() {
           {user.roles.length > 1 && (
             <Card>
               <div className="row between wrap">
-                <div className="row"><Repeat size={18} /><div><p className="bold">Your roles</p><p className="small muted">{user.roles.map((r) => ROLE_LABEL[r]).join(' · ')}</p></div></div>
+                <div className="row"><Repeat size={18} /><div><p className="bold">Your roles</p><p className="small muted">{access.views.map((v) => v.label).join(' · ')}</p></div></div>
                 <button className="btn btn-ghost btn-sm" onClick={() => setSwitching(true)}>Switch role</button>
               </div>
             </Card>
@@ -105,6 +107,7 @@ export default function ProfilePage() {
 
 function Identity({ user }: { user: User }) {
   const { setUser } = useAuth();
+  const access = useAccess();
   const toast = useToast();
   const file = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
@@ -137,7 +140,7 @@ function Identity({ user }: { user: User }) {
           <h2 style={{ fontSize: 22 }}>{user.fullName}</h2>
           <p className="muted small">{user.email}</p>
           <div className="row wrap" style={{ marginTop: 8, gap: 6 }}>
-            {user.roles.map((r) => <Pill key={r} tone={r === user.activeRole ? 'dark' : 'neutral'}>{ROLE_LABEL[r]}</Pill>)}
+            {access.views.map((v) => <Pill key={`${v.role}:${v.customRoleId ?? ''}`} tone={v.current ? 'dark' : 'neutral'}>{v.label}</Pill>)}
           </div>
         </div>
       </div>

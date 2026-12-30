@@ -8,7 +8,8 @@ interface Ctx {
   login: (email: string, password: string, remember: boolean) => Promise<User>;
   register: (input: { fullName: string; email: string; password: string; phone?: string; countryCode?: string }) => Promise<User>;
   googleLogin: (idToken: string, remember: boolean) => Promise<User>;
-  switchRole: (role: Role) => Promise<User>;
+  /** customRoleId: for admins, the named role to look at the app as (for example "Instructor"). */
+  switchRole: (role: Role, customRoleId?: number | null) => Promise<User>;
   /** Takes a new sign-in (after switching school or accepting an invite). */
   adopt: (r: AuthResponse) => User;
   refresh: () => Promise<void>;
@@ -110,8 +111,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           ),
           remember,
         ),
-      switchRole: async (role) => {
-        const r = await api.post<AuthResponse>('/auth/switch-role', { targetRole: role });
+      switchRole: async (role, customRoleId) => {
+        const r = await api.post<AuthResponse>('/auth/switch-role', { targetRole: role, customRoleId: customRoleId ?? null });
         let remember = true;
         try {
           remember = localStorage.getItem('vela.remember') !== '0';
@@ -141,6 +142,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
 export const useAuth = () => useContext(AuthCtx);
 
+/**
+ * The roles the signed-in person is using the app as. An admin who switched to another role is that role alone
+ * (the server treats them the same way), so they see exactly what a person with that role sees.
+ */
+export function actingRoles(u: User | null | undefined): Role[] {
+  if (!u) return [];
+  const held = u.roles ?? [];
+  const viewing = held.includes('ROLE_ADMIN') && !!u.activeRole && u.activeRole !== 'ROLE_ADMIN' && held.includes(u.activeRole);
+  return viewing ? [u.activeRole] : held;
+}
+
+/** For the signed-in person: follows the role they are using the app as. */
 export function hasRole(u: User | null | undefined, ...roles: Role[]) {
-  return !!u && roles.some((r) => u.roles?.includes(r));
+  const acting = actingRoles(u);
+  return roles.some((r) => acting.includes(r));
 }

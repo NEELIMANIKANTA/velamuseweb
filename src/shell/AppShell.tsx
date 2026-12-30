@@ -4,7 +4,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Bell, ChevronDown, LifeBuoy, LogOut, Repeat } from 'lucide-react';
 import { useAuth } from '@/lib/auth';
 import { api, setPaymentRequiredHandler } from '@/lib/api';
-import { useAccess } from '@/lib/access';
+import { ACCESS_KEY, useAccess } from '@/lib/access';
 import { useFeatures, useStudentFeatures } from '@/lib/features';
 import type { Role } from '@/lib/types';
 import { Avatar, Modal, Spinner, useToast } from '@/components/ui';
@@ -155,29 +155,36 @@ export function RoleSwitcher({ open, onClose }: { open: boolean; onClose: () => 
   const { user, switchRole } = useAuth();
   const toast = useToast();
   const navigate = useNavigate();
-  const [busy, setBusy] = useState<Role | null>(null);
+  const [busy, setBusy] = useState<string | null>(null);
   const access = useAccess();
+  const qc = useQueryClient();
   if (!user) return null;
   return (
     <Modal open={open} onClose={onClose} title="Switch role">
       <p className="muted">You have more than one role. Choose how you want to use Vela Muse now.</p>
       <div className="stack" style={{ marginTop: 16 }}>
-        {user.roles.map((r) => {
+        {access.views.map((v) => {
+          const r: Role = v.role;
+          const key = `${v.role}:${v.customRoleId ?? ''}`;
           const Icon = ROLE_ICON[r];
-          const active = r === user.activeRole;
+          const active = v.current;
           return (
             <button
-              key={r}
+              key={key}
               className={`card ${active ? '' : 'link'}`}
               style={{ display: 'flex', alignItems: 'center', gap: 12, textAlign: 'left', cursor: active ? 'default' : 'pointer', borderColor: active ? 'var(--champagne)' : undefined }}
               disabled={!!busy || active}
               onClick={async () => {
-                setBusy(r);
+                setBusy(key);
                 try {
-                  const u = await switchRole(r);
+                  const u = await switchRole(r, v.customRoleId);
+                  // What this person may see has changed: ask again for what the last role loaded, a moment
+                  // later, once the page it was on has gone (its requests would be refused for the new role).
+                  qc.removeQueries({ queryKey: ACCESS_KEY });
                   onClose();
                   navigate(homePath(u.activeRole));
-                  toast(`Now using Vela Muse as ${access.roleName(r)}`);
+                  setTimeout(() => void qc.invalidateQueries(), 400);
+                  toast(`Now using Vela Muse as ${v.label}`);
                 } catch (e) {
                   toast((e as Error).message, true);
                 } finally {
@@ -186,8 +193,8 @@ export function RoleSwitcher({ open, onClose }: { open: boolean; onClose: () => 
               }}
             >
               <span className="avatar"><Icon size={18} /></span>
-              <span className="grow bold">{access.roleName(r)}</span>
-              {active ? <span className="pill ok">Current</span> : busy === r ? <span className="spinner" style={{ width: 18, height: 18 }} /> : null}
+              <span className="grow bold">{v.label}</span>
+              {active ? <span className="pill ok">Current</span> : busy === key ? <span className="spinner" style={{ width: 18, height: 18 }} /> : null}
             </button>
           );
         })}
