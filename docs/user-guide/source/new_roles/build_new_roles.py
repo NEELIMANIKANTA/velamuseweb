@@ -7,7 +7,7 @@ HERE = pathlib.Path(__file__).parent
 sys.path.insert(0, str(HERE.parent))
 sys.path.insert(0, str(HERE))
 import build as web  # styles, cover, PDF export of the other role guides
-import content as C
+import school_content as C
 
 SHOTS, FIGS, OUT_HTML = HERE / 'shots', HERE / 'figs', HERE / 'out'
 FIGS.mkdir(exist_ok=True); OUT_HTML.mkdir(exist_ok=True)
@@ -106,10 +106,10 @@ so each has those pages plus the school pages its permissions allow. Your school
     return first + start
 
 
-def chapter(key, app):
+def chapter(key, app, own_page=False):
     r = C.ROLES[key]
     label, items = ('Your tabs', ' · '.join(r['tabs'])) if app else ('Your menu', ', '.join(r['menu']))
-    opening = 'style="margin-top:9mm"' if app else 'class="chapter"'
+    opening = 'style="margin-top:9mm"' if app and not own_page else 'class="chapter"'
     head = (f'<section {opening}><div class="chapter-head"><div class="eyebrow">{r["name"]} {"· app guide" if app else "guide"}</div><h2>{r["name"]}</h2>'
             f'<p class="lead">{md(r["summary"])}</p><p style="font-size:9.5pt;margin:0"><strong>{label}:</strong> {html.escape(items)}</p></div>')
     return head + ''.join(section(*s, app) for s in (C.APP_CHAPTERS if app else C.CHAPTERS)[key]) + '</section>'
